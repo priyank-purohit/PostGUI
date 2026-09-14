@@ -38,6 +38,18 @@ Rebuild the PDF after editing any fragment:
 report/build.py        # -> ~/Code/Reports/PostGUI-Modernization-Report.pdf
 ```
 
+A `post-commit` hook rebuilds the PDF automatically whenever a commit touches
+`report/batches/`, `report/assets/`, or `report/build.py`, so the document stays current
+without anyone remembering to regenerate it. Commits that touch nothing under `report/` skip
+the rebuild. The hook always exits 0 — a failed report build can never look like a failed
+commit, it just prints the error.
+
+`.git/hooks` is not tracked by git, so after a fresh clone install it once:
+
+```bash
+report/hooks/install.sh
+```
+
 ## Running the app
 
 ```bash
