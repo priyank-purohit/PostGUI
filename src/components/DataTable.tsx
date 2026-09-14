@@ -16,7 +16,7 @@ import { describeFailure } from "../api/messages";
 import type { JsonValue, PrimaryKeyEntry, TableRow } from "../api/schemas";
 import * as lib from "../utils/library";
 import type { QueryField } from "../utils/library";
-import Downloads from "./Downloads.js";
+import Downloads from "./Downloads";
 import EditCard from "./EditCard.js";
 
 /**
