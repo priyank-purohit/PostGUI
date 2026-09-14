@@ -112,7 +112,7 @@ component in `src/components` predates that distinction.
 ## Linting and formatting
 
 ```bash
-pnpm lint             # eslint . --max-warnings 2072
+pnpm lint             # eslint . --max-warnings 1491
 pnpm format           # biome format --write .
 ```
 
@@ -125,14 +125,17 @@ expression". ADR 0001, decisions 4 and 5.
 
 Three things about it are deliberate and easy to mistake for sloppiness:
 
-- **The warning count is pinned.** `--max-warnings 2072` is a ratchet, not a target. Every
+- **The warning count is pinned.** `--max-warnings 1491` is a ratchet, not a target. Every
   2019 file is linted at `warn` rather than `error`, so the whole inventory stays visible
   without blocking the batch that has to fix it -- but the number can only go down. If your
-  change adds warnings, `pnpm lint` fails; fix them, or say why the baseline moved.
+  change adds warnings, `pnpm lint` fails; fix them, or say why the baseline moved. It was
+  2072 after batch 2 and 1491 after batch 3.
 - **Which files get the grace period is an explicit list**, not a glob: `.js`/`.jsx`
-  everywhere, plus the seven pre-2026 TypeScript files named in `legacyTypeScriptFiles`, and
+  everywhere, plus the five pre-2026 TypeScript files named in `legacyTypeScriptFiles`, and
   only for the rules they already trip. Any **new** `.ts`/`.tsx` file is held to the full
-  standard from its first line. Batch 10 deletes both lists.
+  standard from its first line. Batch 10 deletes both lists. (`src/utils/library.ts` and
+  `src/components/LeftPane.tsx` came off the list in batch 3 and are now held to the full
+  standard.)
 - **`as` is banned** (`consistent-type-assertions`, `assertionStyle: "never"`). `as const`
   is exempt -- the rule skips const assertions -- and `satisfies` is the preferred
   alternative. The escape hatch is an `eslint-disable` comment, and
@@ -150,20 +153,38 @@ pnpm test               # vitest run
 pnpm test:watch         # vitest
 ```
 
-Vitest with jsdom, configured in the `test` block of `vite.config.ts`. Render smoke tests
-only -- 5 files, 10 tests, for `App`, `LeftPane`, `RightPane`, `DataTable` and `LoginDialog`.
+Vitest with jsdom, configured in the `test` block of `vite.config.ts`. 10 files, 64 tests:
+render smoke tests for `App`, `LeftPane`, `RightPane`, `DataTable` and `LoginDialog`, plus
+batch 3's boundary suite -- `src/api/schemas.test.ts` (the Zod schemas against captured real
+PostgREST responses), `client.test.ts` (the failure taxonomy), `messages.test.ts`,
+`queries.test.ts` (cancellation and deduplication) and `src/components/DbSchema.test.tsx`.
 
-They need no backend: `src/setupTests.js` swaps axios's own `adapter` for the fake PostgREST
-in `src/testUtils/postgrest.js`. That is deliberately framework-agnostic -- no `vi.mock`, no
-msw -- which is why the suite moved from jest to Vitest without a rewrite. Keep it that way.
-The `window.$` / `window.download` stubs it used to need are gone: those are real imports
-now.
+They need no backend: `src/setupTests.js` installs the fake PostgREST in
+`src/testUtils/postgrest.js` by swapping `globalThis.fetch`. That is deliberately
+framework-agnostic -- no `vi.mock`, no msw -- which is why the suite moved from jest to
+Vitest without a rewrite. Keep it that way. (Batch 2 swapped axios's `adapter` instead;
+batch 3 replaced axios with `fetch`, so the hook moved but the principle did not.)
+
+## The PostgREST boundary lives in `src/api/`
+
+Everything that crosses the network goes through `src/api/client.ts` (`fetch` +
+`AbortController`), is validated by `src/api/schemas.ts` (Zod), fails as one of the six
+kinds in `src/api/errors.ts`, and is explained to the user by `src/api/messages.ts`.
+TanStack Query sits on top in `src/api/queries.ts`, used imperatively
+(`queryClient.query` / `cancelQueries`) because every component is still a React 16 class.
+**Do not add `useQuery` before batch 4 lands React 18** -- its hooks call
+`React.useSyncExternalStore`, which React 16.13 does not have.
+
+`axios` and `axios-cancel` are gone. If you need a new endpoint, add it to `client.ts` with
+a schema; do not call `fetch` from a component.
 
 ## Backend: offline by default, or run it locally
 
-With no backend, the UI loads but the schema tree is empty and a "Foreign keys function
-does not exist in database" toast appears. That is the expected **offline** state, not a
-regression.
+With no backend, the UI loads with an empty schema tree and a toast reading
+"Cannot reach the database at http://localhost:3001/. The server may be down, or the URL in
+config.json may be wrong." That is the expected **offline** state, not a regression.
+(Before batch 3 that toast said "Foreign keys function does not exist in database", which
+was wrong in three different ways at once.)
 
 For real data, use the **`backend-dev`** skill — PostgreSQL + PostgREST + the pagila
 sample database, in Docker:
