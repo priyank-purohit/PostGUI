@@ -1,6 +1,6 @@
 # PostGUI
 
-React 18 single-page app (Vite 7, pnpm, mixed TS/JS) that front-ends any PostgreSQL
+React 18 single-page app (Vite 7, pnpm, MUI 7, mixed TS/JS) that front-ends any PostgreSQL
 database via a PostgREST API. Dormant since ~2019; now being revived.
 
 ## Branch policy
@@ -112,7 +112,7 @@ component in `src/components` predates that distinction.
 ## Linting and formatting
 
 ```bash
-pnpm lint             # eslint . --max-warnings 1474
+pnpm lint             # eslint . --max-warnings 1473
 pnpm format           # biome format --write .
 ```
 
@@ -125,11 +125,11 @@ expression". ADR 0001, decisions 4 and 5.
 
 Three things about it are deliberate and easy to mistake for sloppiness:
 
-- **The warning count is pinned.** `--max-warnings 1474` is a ratchet, not a target. Every
+- **The warning count is pinned.** `--max-warnings 1473` is a ratchet, not a target. Every
   2019 file is linted at `warn` rather than `error`, so the whole inventory stays visible
   without blocking the batch that has to fix it -- but the number can only go down. If your
   change adds warnings, `pnpm lint` fails; fix them, or say why the baseline moved. It was
-  2072 after batch 2, 1491 after batch 3 and 1474 after batch 4.
+  2072 after batch 2, 1491 after batch 3, 1474 after batch 4 and 1473 after batch 5.
 - **`eslint-plugin-react-hooks` is on, but only `rules-of-hooks` and `exhaustive-deps`.**
   Version 7 folded the React Compiler's lint rules into the same `recommended` preset;
   those describe a target this codebase has not reached and belong with batch 10, which
@@ -237,6 +237,44 @@ made the conversions behaviour-preserving, both documented at each call site:
 
 `RightPane.js`'s sixteen string refs became one `createRef()`. StrictMode reports string
 refs on every mount, so they could not stay; batch 7 deletes the component regardless.
+
+## MUI 7, and the theme that exists only to pin v4's defaults
+
+Batch 5 replaced Material-UI v4 with `@mui/material` 7 on emotion. Three things about the
+result are easy to misread:
+
+- **There is no JSS, and there never was any application JSS.** The batch brief expected a
+  `makeStyles`/`withStyles` → `sx`/`styled` conversion; the tree contains neither, and
+  never contained a `MuiThemeProvider` either. Every component styles itself with inline
+  `style={{...}}` off a `const styleSheet = {...}` at the bottom of the file. Emotion is
+  installed because `@mui/material` requires it, not because anything here writes `sx` --
+  though new code may.
+- **`src/components/App.tsx` creates the theme, and its contents are a compatibility
+  shim.** MUI v5 changed four defaults that no source file mentions: `palette.primary`
+  (indigo → blue), `palette.secondary` (pink → purple), `Checkbox`/`Radio`/`Switch` colour
+  (`secondary` → `primary`) and `Button` colour (`default` → `primary`). Inheriting them
+  repaints the app -- and breaks it against itself, because `Navigation.js` hardcodes
+  `indigo[500]`/`pink[500]` for the feature-discovery overlays and `DbSchema.tsx`
+  hardcodes `indigo[100]`/`indigo[400]` for the selected table. The theme restores v4's
+  values at v4's own shades. **Do not delete it to "use the modern defaults" without also
+  fixing those five hardcoded call sites** -- and when a batch does restyle the UI on
+  purpose, deleting `theme.components` is the right move.
+- **`@fontsource/roboto` imports are `latin-<weight>.css`, not `<weight>.css`.** The bare
+  modules pull in all eight subsets (64 font files instead of 8) for coverage
+  `typeface-roboto` never had. The comment in `App.tsx` says how to add more.
+
+Two v5 behaviour changes are visible and were **not** worked around, because both are the
+documented upstream behaviour:
+
+- `Menu` opens *below* its anchor instead of over it (`getContentAnchorEl` was removed in
+  v5). The database picker in the left pane is where you see it.
+- `autoFocus` on a field inside a `Dialog` now actually works. v4's `TrapFocus` took focus
+  to the dialog paper after mount and defeated it, so the login dialog's email field and
+  the New Row dialog's Submit button have both started focusing on open.
+
+MUI's `latest` is 9.x. This project is deliberately on 7, which is what ADR 0001 names and
+what `@mui/x-data-grid` accepts (`^7.3.0 || ^9.0.0`). v7 → v9 is a small follow-up; v4 → v7
+was not.
 
 ## Backend: offline by default, or run it locally
 
