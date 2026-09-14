@@ -72,19 +72,11 @@ under `.claude/.run/` and knows how to wait for a rebuild.
 - **`pnpm-workspace.yaml` carries install policy**, not workspace members: pnpm 10+ reads
   `allowBuilds` (esbuild's postinstall) and `patchedDependencies` from there rather than
   from `package.json`.
-- **There is one patch**, `patches/jQuery-QueryBuilder@2.5.2.patch`. `public/` used to hold
-  a copy of `query-builder.standalone.js` that had been edited by hand to add
-  `autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"` to the
-  rule value input. Importing the npm package would have dropped that silently, so the edit
-  is re-applied as a patch. Do not "clean it up".
-- **`src/vendor/` holds the two globals** that `public/index.html` used to inject via
-  `<script>` tags. `jquery.js` imports jQuery and also publishes `window.$`/`window.jQuery`
-  (jQuery-QueryBuilder's UMD wrapper reads the global whenever it is not evaluated as
-  CommonJS, which is what Vitest does), and `queryBuilder.js` loads the plugin on top.
-  Import `dist/js/query-builder.js`, **not** `query-builder.standalone.js` — the standalone
-  is three UMD modules concatenated, and the first one sets `module.exports` to `undefined`,
-  which breaks the two after it under any bundler. See the comment in
-  `src/vendor/queryBuilder.js`.
+- **There are no patches and no vendored globals any more.** Batch 2 carried
+  `patches/jQuery-QueryBuilder@2.5.2.patch` and `src/vendor/{jquery,queryBuilder}.js`,
+  which existed to make a jQuery plugin importable by a bundler and to publish
+  `window.$` for its UMD wrapper. Batch 7 removed the plugin, so `patchedDependencies`
+  is gone from `pnpm-workspace.yaml` along with all three files.
 
 ## Type checking is a separate step, on purpose
 
@@ -103,7 +95,7 @@ that died on modern Node, so the build parked at `Files successfully emitted, wa
 typecheck results...` forever and type errors were silently never reported at all.)
 
 `tsconfig.json` is `strict` with `noUncheckedIndexedAccess`, `allowJs` and `checkJs: false`
-— the 14 remaining `.js` files compile but are not checked, until batch 10. One setting
+— the 13 remaining `.js` files compile but are not checked, until batch 10. One setting
 there is load-bearing at runtime: **`useDefineForClassFields: false`**. esbuild reads it
 from `tsconfig.json`, and it decides whether class property initializers compile to
 assignment (what babel-preset-react-app did) or `Object.defineProperty`. Every class
@@ -112,7 +104,7 @@ component in `src/components` predates that distinction.
 ## Linting and formatting
 
 ```bash
-pnpm lint             # eslint . --max-warnings 1108
+pnpm lint             # eslint . --max-warnings 874
 pnpm format           # biome format --write .
 ```
 
@@ -125,12 +117,13 @@ expression". ADR 0001, decisions 4 and 5.
 
 Three things about it are deliberate and easy to mistake for sloppiness:
 
-- **The warning count is pinned.** `--max-warnings 1108` is a ratchet, not a target. Every
+- **The warning count is pinned.** `--max-warnings 874` is a ratchet, not a target. Every
   2019 file is linted at `warn` rather than `error`, so the whole inventory stays visible
   without blocking the batch that has to fix it -- but the number can only go down. If your
   change adds warnings, `pnpm lint` fails; fix them, or say why the baseline moved. It was
-  2072 after batch 2, 1491 after batch 3, 1474 after batch 4, 1473 after batch 5 and 1108
-  after batch 6, which converted `DataTable.js` (365 of them) to TypeScript.
+  2072 after batch 2, 1491 after batch 3, 1474 after batch 4, 1473 after batch 5, 1108
+  after batch 6, which converted `DataTable.js` (365 of them) to TypeScript, and 874 after
+  batch 7, which converted `RightPane.js` (229) and deleted `src/vendor/jquery.js` (2).
 - **`eslint-plugin-react-hooks` is on, but only `rules-of-hooks` and `exhaustive-deps`.**
   Version 7 folded the React Compiler's lint rules into the same `recommended` preset;
   those describe a target this codebase has not reached and belong with batch 10, which
@@ -159,17 +152,19 @@ pnpm test               # vitest run
 pnpm test:watch         # vitest
 ```
 
-Vitest with jsdom, configured in the `test` block of `vite.config.ts`. 11 files, 74 tests:
+Vitest with jsdom, configured in the `test` block of `vite.config.ts`. 13 files, 143 tests:
 render smoke tests for `App`, `LeftPane`, `RightPane` and `LoginDialog`, batch 6's
 `DataTable.test.tsx` (row keying, the no-primary-key fallback, read-only cells),
 batch 3's boundary suite -- `src/api/schemas.test.ts` (the Zod schemas against captured real
 PostgREST responses), `client.test.ts` (the failure taxonomy), `messages.test.ts`,
-`queries.test.ts` (row cancellation) and `src/components/DbSchema.test.tsx` -- and batch
+`queries.test.ts` (row cancellation) and `src/components/DbSchema.test.tsx` -- batch
 4's `src/api/hooks.test.tsx` (the four `Read<T>` states, deduplication, token-keyed
-caching, abort-on-unmount).
+caching, abort-on-unmount), and batch 7's `src/utils/queryRules.test.ts` (the saved-query
+schema against 20 kinds of malformed input, the jQuery-QueryBuilder conversion, and the
+composed PostgREST filter) and `src/utils/library.test.ts` (the column type mapping).
 
-Three of them are regression pins worth knowing about before you touch a lifecycle or
-the grid:
+Five of them are regression pins worth knowing about before you touch a lifecycle,
+the grid or the query builder:
 
 - **`src/App.test.js` asserts that React's legacy-lifecycle warning names *no*
   component.** `src/setupTests.js` captures those warnings through
@@ -189,6 +184,17 @@ the grid:
   `componentDidUpdate` conversion made `state.table` and `props.table` chase each other
   forever through `setState` callbacks -- which React's update-depth guard never catches,
   because no render is involved. The symptom was a hung test run, not a failure.
+- **`RightPane.test.tsx`'s "the re-render guard"** counts row reads. It is the same class
+  of loop one component down, and until batch 7 nothing pinned it: the guard was
+  `if (prevProps === this.props) return;` in `RightPane.componentDidUpdate`, and the only
+  test that fails when a guard of this kind is removed was `DbSchema`'s. The guard is two
+  dependency arrays now. Widen one and "does not re-read rows when its own state changes"
+  fails with `expected 2 to be 1`; remove one entirely and the run hangs, exactly as batch
+  4's did.
+- **`library.test.ts`'s type mapping** pins the fix for the white screen. Every OpenAPI
+  type that is not one of the four it recognises -- including a column PostgREST gives no
+  `type` at all -- has to read as text. Pass one through unmapped and `/` stops
+  rendering.
 
 They need no backend: `src/setupTests.js` installs the fake PostgREST in
 `src/testUtils/postgrest.js` by swapping `globalThis.fetch`. That is deliberately
@@ -208,9 +214,11 @@ TanStack Query sits on top in two layers. `src/api/hooks.ts` is the one to reach
 and this application needs, because `config.json` can switch the foreign-key and
 primary-key endpoints off entirely, and a database that was never asked has not failed.
 `src/api/queries.ts` keeps the `QueryClient`, the cache keys, and `queryRows` /
-`cancelRowQueries` / `invalidateRowQueries`, which are still imperative: rows are fetched on a button press
-against a freshly composed URL, which is a command rather than a subscription, and batch
-7 rewrites that component anyway.
+`cancelRowQueries` / `invalidateRowQueries`. Rows are the one read that is not a
+subscription: they are fetched on a button press against a freshly composed URL, which is
+a command, so `RightPane` wraps `queryRows` in a `useMutation` rather than a `useQuery`.
+Going through `queryRows` rather than `fetchRows` is what keeps the request in TanStack's
+cache with a signal TanStack owns, so `cancelRowQueries()` can abort it.
 
 A class component cannot call a hook. The pattern used in `DbSchema.tsx` is a small
 function-component wrapper that calls the hooks and passes the results down as props to
@@ -246,8 +254,17 @@ made the conversions behaviour-preserving, both documented at each call site:
   **pre-update** state -- but `this.props` inside a `setState` callback was already the
   new one, because the callback runs after the commit.
 
-`RightPane.js`'s sixteen string refs became one `createRef()`. StrictMode reports string
-refs on every mount, so they could not stay; batch 7 deletes the component regardless.
+`RightPane.js`'s sixteen string refs became one `createRef()`; batch 7 deleted the whole
+component and the `<div>` they pointed at.
+
+**One class-component idiom survives, and its function-component equivalent is a
+dependency array.** `componentDidUpdate` fires after a component's own `setState`, so a
+component that calls `setState` from inside it loops forever -- invisibly, because no
+render is involved and React's update-depth guard never trips. `prevProps === this.props`
+is the identity test that says "the parent sent these". A `useEffect` does not need it: it
+runs when a *named* value changes, so a `setState` that does not touch that value cannot
+re-trigger it, and `react-hooks/exhaustive-deps` checks the list. `RightPane.tsx` is the
+worked example, and `RightPane.test.tsx` pins it -- which is more than the guard ever had.
 
 ## The data grid is `@mui/x-data-grid`, and three things about it are load-bearing
 
@@ -273,6 +290,49 @@ Two things it does **not** do, both deliberate: **multi-column sorting** is gone
 tier forces `disableMultipleColumnsSorting`, so this is not a setting), and the grid is
 **483 kB of the 1.5 MB bundle** -- measured against a build with the `DataGrid` element
 stubbed out. It is a lazy-loadable leaf and batch 11 should treat it as one.
+
+## The query builder is `react-querybuilder`, and the saved format is its own
+
+Batch 7 replaced `jQuery-QueryBuilder` 2.5 with `react-querybuilder` 8 plus
+`@react-querybuilder/material`, and converted `RightPane.js` to `RightPane.tsx`. jQuery is
+gone from the project, along with `dot`, `src/vendor/`, `patches/` and
+`src/styles/QueryBuilder.css`.
+
+- **`src/utils/queryRules.ts` owns what a query *is*.** One Zod schema, one operator
+  table, one function that composes a PostgREST filter. A saved query arrives from
+  `localStorage.localHistory` or the `?query=` parameter of a shared link — both editable
+  by anyone — so it is a boundary in exactly the sense `src/api/schemas.ts` is, and
+  `parseSavedQuery` is the only way in. It answers `null` for every kind of wrong instead
+  of throwing three frames later.
+- **The saved format was migrated, and old queries are converted on read.** What is stored
+  now is react-querybuilder's `RuleGroupType` (`combinator`, `rules`, `not`);
+  jQuery-QueryBuilder's (`condition`, `valid`, a duplicated `id`/`field`, a `type` and an
+  `input` per rule) is still accepted and converted. Nothing rewrites `localStorage` in
+  place. `toSavedQuery` strips the builder's internal UUIDs before a query is written down,
+  which is worth ~55 characters per rule in a shared link.
+- **The column type mapping is total, and that is why `/` renders.** `getQueryFields`
+  (`src/utils/library.ts`) maps `integer`, `number`/`numeric`, `boolean` and `array`, and
+  everything else — including a column PostgREST gives no `type` at all — reads as text.
+  The old `getQBFilters` passed unrecognised types straight through to a plugin that
+  validates against a closed list and throws; `film.special_features` is `text[]`, so the
+  landing route was a white screen. Array columns get PostgREST's `cs`/`cd`/`ov` operators
+  and the two null tests. There is no `=` on an array and no string `contains`; the
+  reasons are on `defaultOperatorsFor`.
+- **Rows are a `useMutation`, not a `useQuery`.** Pressing Submit twice against an
+  unchanged URL has to ask the server twice, which a query keyed on that URL will not do.
+  The mutation function still goes through `queryRows`, so the request still carries a
+  TanStack-owned `AbortSignal` and `cancelRowQueries()` still aborts it. `refreshRows`
+  therefore survives — batch 6's note that it could be deleted assumed `useQuery`.
+- **The rows carry the table they came from.** `RowsView.table` exists because the grid
+  keys every row by the *current* table's primary keys: clear the rows from an effect and
+  there is one render in which the table is new and the rows are old, and several rows get
+  the same id. Compare `view.table === table` before rendering anything derived from rows.
+- **The Material adapter hardcodes `variant="contained" color="secondary"`** on every
+  action button, which in this theme is the Submit FAB's pink. `styleSheet.queryBuilder`
+  restyles them and repoints react-querybuilder's four CSS custom properties at the theme.
+  It imports `query-builder.css`, not the layout-only file: diffed, the full one adds only
+  a border and background on `.ruleGroup`, the drag-and-drop indicators, and the colour of
+  the branch lines the layout file draws but never makes visible.
 
 ## MUI 7, and the theme that exists only to pin v4's defaults
 
@@ -333,16 +393,9 @@ Postgres is published on **5434**, not 5432, because this machine's d1g1t stacks
 
 The stack runs **PostgREST v16.3 against PostgreSQL 18**, pinned in
 `.claude/backend/docker-compose.yml`. Batch 4a raised it from v12.2.3 and re-verified the
-whole contract — see `report/batches/04a-verification.md`. Two things about it will look
-like breakage and are not:
+whole contract — see `report/batches/04a-verification.md`. One thing about it will look
+like breakage and is not:
 
-- **`http://127.0.0.1:8771/` is a white screen with the backend up.** The landing view
-  selects the first table in the OpenAPI `definitions`, which on a fresh `reset` is `film`.
-  `film.special_features` is `text[]`, PostgREST types it `"array"`, `getQBFilters`
-  (`src/utils/library.ts:264-272`) passes the string straight to jQuery-QueryBuilder, and
-  it throws `ConfigError: Invalid type "array"` — unhandled, so the whole tree unmounts.
-  Pre-existing (PostgREST 12.2.3 emits the identical document); batch 7 owns it. Navigate
-  to `/db/0/table/actor/` instead.
 - **Every successful row write is followed by a "Error committing CHANGE LOG!" snackbar.**
   The write landed; the *audit* POST to `/change_log` 404s because the local backend never
   creates that table. See the `backend-dev` skill.

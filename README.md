@@ -74,7 +74,9 @@ Search feature can be used to find a table or column quickly. To search for a sp
   <img src="/docs/images/query.png">
 </p>
 
-Integration of the [JS Query Builder](https://querybuilder.js.org/) in this web application makes it easily usable by users unfamiliar with SQL programming language. Query options can be used to fine tune the data being extracted from the database, and to ensure the full result is being shown (exact row count feature).
+The visual query builder ([react-querybuilder](https://react-querybuilder.js.org/), with the Material UI adapter) makes the application usable by anyone unfamiliar with SQL: pick a column, pick an operator, type a value, and nest AND/OR groups as deeply as the question needs. Operators are chosen per column from the database's own schema — comparisons and `in` for numbers, `contains`/`in` for text, and PostgreSQL's containment, contained-by and overlap operators for array columns. Query options fine-tune what comes back, and the exact row count feature confirms the full result is being shown.
+
+It replaced the jQuery plugin [jQuery-QueryBuilder](https://querybuilder.js.org/) in batch 7 of the modernization programme, which removed jQuery from the project entirely.
 
 #### Data Table
 

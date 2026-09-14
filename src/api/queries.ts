@@ -6,12 +6,12 @@
  * v5's hooks call `React.useSyncExternalStore`. Batch 4 landed React 18 and moved the
  * three schema reads to `useQuery` in `src/api/hooks.ts`.
  *
- * What still calls `queryRows` imperatively, and why: rows are fetched when the user
- * presses Submit, against a URL the query builder has just composed, with `staleTime: 0`
- * so pressing it twice asks the server twice. That is a command, not a subscription --
- * `useMutation` is the closer fit, and `RightPane` is rewritten wholesale in batch 7 for
- * react-querybuilder, so the rows path is deliberately left alone here rather than
- * converted twice.
+ * Rows are the one read that is not a subscription, and batch 7 settled what to do about
+ * it: they are fetched when the user presses Submit, against a URL the query builder has
+ * just composed, with `staleTime: 0` so pressing it twice asks the server twice. That is
+ * a command, so `RightPane` wraps `queryRows` in a `useMutation`. It wraps *this* rather
+ * than calling `fetchRows` directly because the cache entry is what gives the request a
+ * signal `cancelQueries` can abort.
  *
  * What the client buys either way:
  *
@@ -118,11 +118,11 @@ export function cancelRowQueries(): Promise<void> {
  * mutation. This is half of that fix. The other half has to be an explicit refetch
  * (`RightPane.refreshRows`), and the reason is worth writing down rather than
  * rediscovering: invalidation repaints a component only through an *observer*, and rows
- * have none -- they are fetched imperatively through `queryRows` against a URL the query
- * builder has just composed, which is a command rather than a subscription (see the note
- * at the top of this file). Batch 7 rewrites `RightPane` for react-querybuilder and is
- * where the rows move onto `useQuery`; at that point the refetch here becomes redundant
- * and this call alone is enough.
+ * have none -- they are a mutation, which is a command rather than a subscription (see
+ * the note at the top of this file). Batch 6 expected batch 7 to move them onto
+ * `useQuery` and delete the refetch; batch 7 found it cannot, because pressing Submit
+ * twice against an unchanged URL must ask the server twice and a query keyed on that URL
+ * would not.
  *
  * It is not redundant *today* even though `queryRows` sets `staleTime: 0`. An entry that
  * is merely stale can still be handed to a caller while a background refetch runs, and

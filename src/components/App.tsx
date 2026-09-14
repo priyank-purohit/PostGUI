@@ -53,8 +53,8 @@ let auth: Nullable<Auth> = null;
  * Material-UI v4 had no theme here at all: no `MuiThemeProvider`, no `createMuiTheme`,
  * so every component read the library's built-in default and the only styling in the
  * tree was inline `style={{...}}` objects. This is the v5+ shape -- one place that owns
- * palette, typography and component defaults, which batch 6 needs for
- * `@mui/x-data-grid` and batch 7 for the query builder.
+ * palette, typography and component defaults, which `@mui/x-data-grid` (batch 6) and
+ * `@react-querybuilder/material` (batch 7) both read.
  *
  * It carries exactly one thing, and it is not a redesign: **the palette v4 defaulted
  * to.** MUI v5 changed the built-in default from indigo/pink to blue/purple, so an
