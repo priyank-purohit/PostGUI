@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "chrome-headless": {
+      "type": "stdio",
+      "command": "bash",
+      "args": [
+        "-c",
+        "exec \"${CLAUDE_PROJECT_DIR:-$PWD}/.claude/scripts/chrome-mcp.sh\""
+      ]
+    }
+  }
+}

@@ -50,3 +50,12 @@ jspm_packages
 
 #Webstorm dir
 .idea
+
+# Claude Code local working data (config + skill ARE tracked)
+.claude/screenshots
+.claude/.run
+.claude/settings.local.json
+
+# Pagila sample data, fetched on demand by .claude/scripts/backend.sh
+.claude/backend/sql/10-pagila-schema.sql
+.claude/backend/sql/11-pagila-data.sql

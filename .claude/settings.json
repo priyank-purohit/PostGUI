@@ -1,0 +1,11 @@
+{
+  "includeCoAuthoredBy": false,
+  "attribution": {
+    "commit": "",
+    "sessionUrl": false,
+    "pr": ""
+  },
+  "enabledMcpjsonServers": [
+    "chrome-headless"
+  ]
+}
