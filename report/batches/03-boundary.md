@@ -3,7 +3,7 @@ batch: 3
 name: Type the PostgREST boundary
 phase: A — Foundation
 status: complete
-commits: aa932ae, 00be151, 3d330d8, 2e450c9, 5f389bf
+commits: aa932ae, 00be151, 3d330d8, 2e450c9, 5f389bf, f080e3f
 ---
 
 ## Purpose
