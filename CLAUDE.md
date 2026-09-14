@@ -63,7 +63,9 @@ port and `strictPort` live in `vite.config.ts`, so `pnpm dev` and `devserver.sh`
 drift apart. `devserver.sh` exists for detached, scripted use — it writes a pid and a log
 under `.claude/.run/` and knows how to wait for a rebuild.
 
-`pnpm build` writes `dist/`; `pnpm preview` serves it on the same port.
+`pnpm build` writes `dist/`; `pnpm preview` serves it on the same port. `pnpm build` also
+enforces the bundle budget -- see "Code splitting" below -- so it fails when the initial load
+grows.
 
 ### pnpm specifics worth knowing
 
@@ -143,9 +145,14 @@ Four things about it are worth knowing:
   every one of them "a prop changed, so reset the state derived from it". The rule is
   right that an effect is not the best expression of that, but the first two are the
   load-bearing architecture of batches 7 and 9, pinned by `RightPane.test.tsx` and
-  `router.test.tsx`. The sites are listed in `eslint.config.js`; batch 11 owns them. It
-  is named once there rather than disabled eight times at the call sites, so that it
-  reads as one piece of outstanding work rather than eight local decisions.
+  `router.test.tsx`. The sites are listed in `eslint.config.js`. It is named once there
+  rather than disabled eight times at the call sites, so that it reads as one piece of
+  outstanding work rather than eight local decisions. **Batch 11 was assigned it and did
+  not do it**, on the grounds that re-expressing those five as a `key` or as derived state
+  is a design change to how this application decides what is on screen, not a lint fix --
+  and batch 11 was already doing four other things. Re-measured at the end of batch 11:
+  still exactly eight, same five files. Whoever picks it up now has 29 end-to-end tests to
+  check against, which batch 11 did not.
 - **`as` is banned** (`consistent-type-assertions`, `assertionStyle: "never"`). `as const`
   is exempt -- the rule skips const assertions -- and `satisfies` is the preferred
   alternative. The escape hatch is an `eslint-disable` comment, and
@@ -163,7 +170,9 @@ pnpm test               # vitest run
 pnpm test:watch         # vitest
 ```
 
-Vitest with jsdom, configured in the `test` block of `vite.config.ts`. 19 files, 249 tests:
+Vitest with jsdom, configured in the `test` block of `vite.config.ts`. **21 files, 258
+tests** -- and a separate Playwright suite, `pnpm test:e2e`, which is described further down.
+The Vitest suite needs no backend and the Playwright one needs nothing else:
 render smoke tests for `App`, `LeftPane`, `RightPane` and `LoginDialog`, batch 6's
 `DataTable.test.tsx` (row keying, the no-primary-key fallback, read-only cells),
 batch 3's boundary suite -- `src/api/schemas.test.ts` (the Zod schemas against captured real
@@ -177,7 +186,9 @@ batch 8's `src/utils/exportFormats.test.ts` (34: every quirk of the CSV, XML, JS
 and clipboard output, and the file-name generator) and `src/utils/download.test.ts` (8),
 and batch 9's `src/router.test.tsx` (10, which render the whole application and then read
 `window.location`), `src/utils/appSearch.test.ts` (18), `src/utils/queryHistory.test.ts`
-(22) and `src/components/HistoryPane.test.tsx` (11).
+(22) and `src/components/HistoryPane.test.tsx` (11), and batch 11's `src/utils/debounce.test.ts` (4)
+and `src/data/models/configModel.test.ts` (5, the runtime-configuration precedence -- see
+"Deployment").
 
 Six of them are regression pins worth knowing about before you touch a lifecycle,
 the grid, the query builder or the address bar:
@@ -358,9 +369,11 @@ Batch 6 replaced `react-table@6` with `@mui/x-data-grid` 9 (MIT tier) and conver
   with no primary key fall back to `#<index>` and are read-only.
 
 Two things it does **not** do, both deliberate: **multi-column sorting** is gone (the MIT
-tier forces `disableMultipleColumnsSorting`, so this is not a setting), and the grid is
-**483 kB of the 1.5 MB bundle** -- measured against a build with the `DataGrid` element
-stubbed out. It is a lazy-loadable leaf and batch 11 should treat it as one.
+tier forces `disableMultipleColumnsSorting`, so this is not a setting), and the grid is the
+heaviest thing in the tree -- 407 kB raw with its virtualizer and internals. Batch 11 made it
+a lazy chunk; see "Code splitting" below. `RightPane` imports it through
+`lazy(() => import("./DataTable"))`, so **a test that touches the grid has to `await` it**
+(`RightPane.test.tsx` uses `findByText`, not `getByText`).
 
 ## The query builder is `react-querybuilder`, and the saved format is its own
 
@@ -404,6 +417,15 @@ gone from the project, along with `dot`, `src/vendor/`, `patches/` and
   It imports `query-builder.css`, not the layout-only file: diffed, the full one adds only
   a border and background on `.ruleGroup`, the drag-and-drop indicators, and the colour of
   the branch lines the layout file draws but never makes visible.
+- **The builder lives in `src/components/QueryBuilderPane.tsx`** since batch 11, so that it
+  can be its own chunk. `RightPane` loads it with `lazy()`; the stylesheet moved with it and
+  Vite emits it as the chunk's own CSS.
+- **Every selector it draws needs an explicit accessible name, and `translations` is not
+  enough.** The adapter puts `translations.<control>.title` on the wrapping `FormControl`,
+  not on the `role="combobox"` node, so `QueryBuilderPane` wraps `MaterialValueSelector` and
+  `MaterialValueEditor` in `controlElements` to put the title on the control itself
+  (`inputProps` for the selector, `extraProps.slotProps.htmlInput` for the editor). Without
+  it the combinator between two rules announces as "AND, combobox".
 
 ## The export path is `src/utils/exportFormats.ts`, and it owns the bytes
 
@@ -470,6 +492,13 @@ be linked to.
   effect that reads rows is keyed on the address, so Back and Forward step through the
   queries that were run, and the ten-row preview a freshly selected table gets is the
   state the URL expresses by saying nothing (`preview`).
+- **Two row requests can be in flight at once, and `latestRequestUrl` is what orders them.**
+  The effect falls back to an unfiltered ten-row preview while `columns` is still empty and
+  issues the real query when they arrive; a `useMutation` does not cancel its predecessor.
+  Logging in re-runs the effect (the OpenAPI document is keyed on the token), and before
+  batch 11 a late-landing preview could replace a query's results **while the address still
+  said the query** -- about one run in six. `onSuccess` and `onError` drop anything whose
+  URL is not the current one. `RowsView.table` guards the analogous mistake one level up.
 - **Sort order and page number are deliberately *not* in the URL.** `DataGrid` is keyed
   on `table` (see above) so a table change remounts it and discards uncontrolled grid
   state by design; making sort and page survive that would undo the reset. And route
@@ -576,6 +605,122 @@ authenticated edit user but still 23 anonymously** — the shipped script grants
 `edituser` alone, so `anon` and `readuser` never see it. `src/api/schemas.test.ts`'s
 `toHaveLength(23)` was never affected either way: it reads the PostgREST **7.0.1** document
 captured on `origin/v2` in 2021, not this stack. Details in the `backend-dev` skill.
+
+## Code splitting, and the budget that keeps it
+
+Batch 11 split the bundle and put a budget in the build so it cannot silently grow back.
+
+- **Two `lazy()` boundaries, both in `RightPane.tsx`**: `./DataTable` (the grid, 512 kB of
+  chunk) and `./QueryBuilderPane` (the builder, 130 kB plus a 23 kB stylesheet). They are
+  where the weight is. A route-level split would buy nothing -- every address in
+  `router.tsx` resolves to the same three-pane shell and this pane is inside all of them.
+- **`ChunkPlaceholder.tsx` is the `<Suspense>` fallback.** It reserves the height its call
+  site passes so the card does not collapse and jump, and it is a `role="status"`
+  `aria-live` region so the swap is not silent to a screen reader.
+- **The numbers.** Initial load (what `dist/index.html` references) is **828.15 kB raw /
+  259.68 kB gzipped**; total shipped is 1,502.24 kB / 460.22 kB. Batch 10 shipped 1,574.76
+  kB / 483.92 kB in a single chunk, all of it blocking first paint.
+- **The budget is a Vite plugin**, `BUNDLE_BUDGET` in `vite.config.ts`, enforced in
+  `closeBundle`. It measures the *initial load* the way a browser experiences it, not the
+  size of `dist/` -- counting a lazily-imported chunk would make a split look like a
+  regression -- plus a second total-shipped budget that catches weight added and then hidden
+  behind a `lazy()`. It writes `dist/bundle-report.json` and fails the build with the
+  offending number. Raising it is a decision; write down what bought the bytes.
+- **`lodash` is gone.** Two call sites imported `debounce` and lodash is CommonJS, so Rollup
+  pulled in the whole library: 71.98 kB raw / 26.53 kB gzipped for twenty lines.
+  `src/utils/debounce.ts` is those twenty lines and says in its header which lodash
+  semantics it deliberately does not reproduce.
+- **The largest thing left in the entry chunk after React and MUI is `zod`**, at 97 kB raw /
+  27 kB gzipped. `zod/mini` would cut it and means rewriting every schema in the repository.
+  Measured, named, not attempted.
+
+## End-to-end tests: Playwright, against the real stack
+
+```bash
+.claude/scripts/backend.sh up     # PostgreSQL + PostgREST + pagila
+pnpm test:e2e                     # = pnpm build && playwright test
+pnpm test:e2e:ui                  # the interactive runner
+```
+
+29 tests in `e2e/`, added by batch 11 and wired into CI as a second job (the four gates run
+without a database; this one needs one).
+
+- **Against the production build, not the dev server.** `webServer` runs `pnpm preview` over
+  `dist/`, which is the only way to exercise the `lazy()` chunks as Rollup emitted them.
+  `pnpm test:e2e` builds first.
+- **`e2e/globalSetup.ts` checks the preconditions it cannot create** -- PostgREST answering
+  and `change_log` existing -- and fails with the command to run rather than letting a
+  missing backend surface as a selector timeout inside the first spec.
+- **Serial, one worker.** `e2e/edit.spec.ts` writes to the shared database.
+- **`e2e/helpers.ts` navigates rather than clicks**, because batch 9 gave every view an
+  address. The builder is driven by hand only in `query.spec.ts`, where it is what is under
+  test.
+- **`e2e/export.spec.ts` instruments `URL.createObjectURL` and replaces
+  `HTMLAnchorElement.prototype.click`**, because a page-initiated download is inert in the
+  sandbox and waiting for a `download` event hangs. It is batch 8's recipe as a test.
+- **The suite is in `tsconfig.json`'s `include`**, so `pnpm typecheck` checks it and
+  `pnpm lint` holds it to the same `strictTypeChecked` rules as the application. The login
+  helper parses PostgREST's response with the application's own `loginResponseSchema`, which
+  doubles as a check that batch 3's schema still matches the live server.
+- **Playwright's own bundled Chromium.** Never `channel: "chrome"` -- see the browser note
+  at the bottom of this file.
+
+## Accessibility
+
+Audited in batch 11 with `@axe-core/playwright`; `e2e/a11y.spec.ts` scans five states and
+asserts **zero violations, with no suppression list**. Four things there are load-bearing:
+
+- **`LeftPane` renders `<nav>` and `RightPane` renders `<main>`.** Both are block-level, so
+  the float layout is unchanged; without them 38 nodes sat outside any landmark.
+- **`DbSchema`'s element ids are namespaced** (`schema-table-<name>`,
+  `schema-column-<table>-<name>`). They used to be the bare table and column names, which
+  gave the document 36 duplicate ids -- and pagila's `customer.email` collided with
+  `LoginDialog`'s `id="email"`, so **the login form's fields had no accessible name at all**.
+  Do not put a raw database identifier in the `id` attribute.
+- **A `List`'s children must be real `<li>`s with no role.** `ListItemButton component="li"`
+  is *not* the fix -- an `<li role="button">` is not a list item, and axe flags both `list`
+  and `aria-allowed-role`. Wrap in `<ListItem disablePadding>`. Same for `Divider`: wrap it
+  in a bare `<li>`.
+- **`Circles` is a `role="dialog"` when open and `aria-hidden` when closed**, takes focus on
+  open, returns it on close, and Escape dismisses it. It is deliberately not `aria-modal`
+  and deliberately not focus-trapped; the reasoning is on `Circles.open()`.
+- **Contrast:** `secondary.main` (`pink.A400`) is 4.18:1 on white, so text buttons and
+  outlined chips use `secondary.dark` through `theme.components`. Do not "fix" this by
+  changing `secondary.main` -- see the MUI section above for what that breaks.
+
+Not covered, and worth knowing: no screen-reader testing, and the data grid's own keyboard
+model is unaudited beyond axe finding nothing in it.
+
+## Deployment
+
+ADR 0002. The artifact is a Docker image -- `dist/` behind nginx, running unprivileged on
+8080.
+
+```bash
+docker build -t postgui .
+docker run --rm -p 8080:8080 -e POSTGUI_CONFIG="$(cat my-config.json)" postgui
+```
+
+**The configuration is decided at `docker run`, not at `docker build`.** `src/data/config.json`
+is a build-time import, so `index.html` loads `/postgui-config.js` -- a *classic* script, which
+runs before the deferred module script -- and `configModel.ts`'s `resolveConfig` prefers
+`window.__POSTGUI_CONFIG__` when it is set and valid. `public/postgui-config.js` in the
+repository sets nothing, so `pnpm build` and every test behave exactly as before;
+`docker/entrypoint.sh` rewrites it at container start from `POSTGUI_CONFIG` or a mounted
+`/config.json`. An override that does not match the schema is reported and **falls back to
+the bundled configuration** rather than to nothing.
+
+Two things in `docker/nginx.conf` are easy to break:
+
+- **`try_files $uri /index.html`** is the SPA fallback every address in `router.tsx` needs.
+  It is the one line carried verbatim from `scripts/Sample NGINX Config File.txt`.
+- **`add_header` is inherited from the enclosing block only when the current block declares
+  none.** The security headers live in `docker/security-headers.conf` and are `include`d in
+  every `location` that sets any header of its own, because the first version put them in
+  `server` and every HTML response silently carried none.
+
+The image terminates no TLS and proxies no PostgREST; both are deliberate and both are
+argued in the ADR.
 
 ## Shell gotchas on this machine
 
