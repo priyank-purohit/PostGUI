@@ -29,6 +29,8 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 
 import Snackbar from '@mui/material/Snackbar';
+import { indigo, pink, red } from '@mui/material/colors';
+import { ThemeProvider, createTheme } from '@mui/material/styles';
 
 import { queryClient } from '../api/queries';
 import { OpenApiDefinitions, PrimaryKeyEntry } from '../api/schemas';
@@ -43,6 +45,74 @@ import RightPane from './RightPane.js';
 
 import * as lib from "../utils/library";
 let auth: Nullable<Auth> = null;
+
+/**
+ * The application's MUI theme.
+ *
+ * Material-UI v4 had no theme here at all: no `MuiThemeProvider`, no `createMuiTheme`,
+ * so every component read the library's built-in default and the only styling in the
+ * tree was inline `style={{...}}` objects. This is the v5+ shape -- one place that owns
+ * palette, typography and component defaults, which batch 6 needs for
+ * `@mui/x-data-grid` and batch 7 for the query builder.
+ *
+ * It carries exactly one thing, and it is not a redesign: **the palette v4 defaulted
+ * to.** MUI v5 changed the built-in default from indigo/pink to blue/purple, so an
+ * upgrade with an empty theme repaints the app bar, the submit FAB, every Chip and
+ * every focused text field. That is not a neutral change here, because this codebase
+ * hardcodes the v4 defaults in its own components: `Navigation.js` paints the
+ * feature-discovery overlays `indigo[500]` and `pink[500]`, and `DbSchema.tsx` paints
+ * the selected table `indigo[100]` with an `indigo[400]` icon. Take v5's default and
+ * those five call sites stop matching the chrome they were picked to match -- an indigo
+ * overlay over a blue app bar, an indigo row highlight beside a purple FAB. Restoring
+ * the palette keeps PostGUI looking like PostGUI and keeps that intent in one place,
+ * where batch 6 or a later brand decision can change it once.
+ *
+ * The shade choices are v4's `createPalette` defaults, not eyeballed: primary from
+ * `indigo` at 300/500/700, secondary from `pink` at A200/A400/A700, error from `red` at
+ * 300/500/700.
+ *
+ * Hoisted to module scope deliberately: `createTheme()` inside `render` would build a
+ * new theme object on every render and invalidate emotion's cache with it.
+ */
+const theme = createTheme({
+  palette: {
+    primary: { light: indigo[300], main: indigo[500], dark: indigo[700] },
+    secondary: { light: pink.A200, main: pink.A400, dark: pink.A700 },
+    error: { light: red[300], main: red[500], dark: red[700] },
+  },
+  /**
+   * The other default v5 changed: selection controls. `Checkbox`, `Radio` and `Switch`
+   * all defaulted to `color="secondary"` in v4 and to `color="primary"` in v5+, so an
+   * upgrade silently turns every unmarked one from pink to indigo -- the file-format
+   * radios and "Include table headers" in the download card, and the "Enable table edit
+   * feature" switch. The two call sites that *do* name a colour (`RightPane`'s exact-row-
+   * count checkbox asks for `primary`, `Downloads`' column picker for `secondary`) were
+   * written against the v4 default and still mean what they say; an explicit prop beats
+   * `defaultProps`, so they are unaffected either way.
+   */
+  components: {
+    MuiCheckbox: { defaultProps: { color: "secondary" } },
+    MuiRadio: { defaultProps: { color: "secondary" } },
+    MuiSwitch: { defaultProps: { color: "secondary" } },
+    /**
+     * `Button`'s default colour was `"default"` in v4 -- near-black text, or a grey[300]
+     * background when contained -- and is `"primary"` in v5+. v5 also deleted the value
+     * `"default"`, and its replacement is `"inherit"`, which MUI renders identically
+     * (Button's `containedInherit` variant is literally `grey[300]` with contrast text).
+     *
+     * Seven Buttons in this tree never named a colour and so were relying on that v4
+     * default: RESET in the download card, REMOVE ALL in the edit card, Cancel and Reset
+     * in the New Row dialog, and the two amber contained buttons in the history pane
+     * (whose inline `background` would have stayed amber while the label turned white).
+     * Every other Button says `color="primary"`, `"secondary"` or `"inherit"` out loud,
+     * and an explicit prop wins over `defaultProps`, so none of them move.
+     *
+     * This is a compatibility default, not a design choice: whichever batch restyles the
+     * UI deliberately should delete it and let the seven sites pick colours on purpose.
+     */
+    MuiButton: { defaultProps: { color: "inherit" } },
+  },
+});
 
 interface IAppProps {}
 
@@ -377,63 +447,65 @@ export default class Layout extends React.Component<IAppProps, IAppState> {
     let publicDBStatus =
       lib.getDbConfig(this.state.dbIndex, "publicDbAcessType") || "read";
     return (
-      <QueryClientProvider client={queryClient}>
-        <Navigation
-          {...this.state}
-          changeSearchTerm={this.changeSearchTerm}
-          toggleLeftPane={this.toggleLeftPane}
-          toggleHistoryPane={this.toggleHistoryPane}
-          setUserEmailPassword={this.setUserEmailPassword}
-          publicDBStatus={publicDBStatus}
-          handleLogoutClick={this.handleLogoutClick}
-        />
-
-        <div className="bodyDiv">
-          <LeftPane
+      <ThemeProvider theme={theme}>
+        <QueryClientProvider client={queryClient}>
+          <Navigation
             {...this.state}
             changeSearchTerm={this.changeSearchTerm}
-            changeDbIndex={this.changeDbIndex}
-            changeTable={this.changeTable}
-            changeColumns={this.changeColumns}
-            changeDbSchemaDefinitions={this.changeDbSchemaDefinitions}
-            changeDbPkInfo={this.changeDbPkInfo}
-            changeVisibleColumns={this.changeVisibleColumns}
+            toggleLeftPane={this.toggleLeftPane}
+            toggleHistoryPane={this.toggleHistoryPane}
+            setUserEmailPassword={this.setUserEmailPassword}
             publicDBStatus={publicDBStatus}
+            handleLogoutClick={this.handleLogoutClick}
           />
-          <RightPane
-            {...this.state}
-            changeRules={this.changeRules}
-            addToHistory={this.addToHistory}
-            publicDBStatus={publicDBStatus}
-          />
-          <HistoryPane
-            {...this.state}
-            closeHistoryPane={this.closeHistoryPane}
-            changeTable={this.changeTable}
-            changeRules={this.changeRules}
-            publicDBStatus={publicDBStatus}
-          />
-        </div>
 
-        {/*
-          Bug 1's user-visible half. A failed login now says why -- wrong password,
-          unreachable server, or a login() whose response does not carry a usable
-          tokenExpiry -- instead of leaving the UI looking logged out for no stated
-          reason (or, worse, logged in for an hour it invented itself).
-        */}
-        <Snackbar
-          anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
-          open={this.state.loginError !== null}
-          onClose={this.dismissLoginError}
-          autoHideDuration={12000}
-          message={
-            <span id="login-error-message">{this.state.loginError}</span>
-          }
-          slotProps={{
-            content: { "aria-describedby": "login-error-message" }
-          }}
-        />
-      </QueryClientProvider>
+          <div className="bodyDiv">
+            <LeftPane
+              {...this.state}
+              changeSearchTerm={this.changeSearchTerm}
+              changeDbIndex={this.changeDbIndex}
+              changeTable={this.changeTable}
+              changeColumns={this.changeColumns}
+              changeDbSchemaDefinitions={this.changeDbSchemaDefinitions}
+              changeDbPkInfo={this.changeDbPkInfo}
+              changeVisibleColumns={this.changeVisibleColumns}
+              publicDBStatus={publicDBStatus}
+            />
+            <RightPane
+              {...this.state}
+              changeRules={this.changeRules}
+              addToHistory={this.addToHistory}
+              publicDBStatus={publicDBStatus}
+            />
+            <HistoryPane
+              {...this.state}
+              closeHistoryPane={this.closeHistoryPane}
+              changeTable={this.changeTable}
+              changeRules={this.changeRules}
+              publicDBStatus={publicDBStatus}
+            />
+          </div>
+
+          {/*
+            Bug 1's user-visible half. A failed login now says why -- wrong password,
+            unreachable server, or a login() whose response does not carry a usable
+            tokenExpiry -- instead of leaving the UI looking logged out for no stated
+            reason (or, worse, logged in for an hour it invented itself).
+          */}
+          <Snackbar
+            anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
+            open={this.state.loginError !== null}
+            onClose={this.dismissLoginError}
+            autoHideDuration={12000}
+            message={
+              <span id="login-error-message">{this.state.loginError}</span>
+            }
+            slotProps={{
+              content: { "aria-describedby": "login-error-message" }
+            }}
+          />
+        </QueryClientProvider>
+      </ThemeProvider>
     );
   }
 }
