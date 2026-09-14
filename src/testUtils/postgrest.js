@@ -1,10 +1,9 @@
 /**
- * A tiny stand-in for a PostgREST server, plus the browser globals PostGUI expects
- * a real page to have already provided.
+ * A tiny stand-in for a PostgREST server.
  *
- * Deliberately framework-agnostic: no `jest.mock()`, no `msw`, nothing that has to be
- * re-learned when this suite moves to Vitest. Network faking is done through axios's
- * own `adapter` hook, and the globals are plain assignments to `window`.
+ * Deliberately framework-agnostic: no `jest.mock()`, no `msw`, nothing that had to be
+ * re-learned when this suite moved from jest to Vitest in batch 2. Network faking is done
+ * through axios's own `adapter` hook, which both runners leave alone.
  *
  * Fixture shapes are copied from a real pagila-backed PostgREST instance
  * (see .claude/skills/backend-dev), trimmed to two tables.
@@ -164,46 +163,10 @@ export function installPostgrestMock(axios) {
 }
 
 /**
- * PostGUI loads jQuery and the jQuery-QueryBuilder plugin from `public/index.html`
- * script tags, not from the bundle, so `window.$` simply does not exist under a test
- * renderer. RightPane calls `window.$(el).queryBuilder(...)` in componentDidMount AND
- * (unguarded) in componentWillUnmount, so without this stub every unmount throws.
- *
- * Replacing this pair of globals with a real import is part of the planned
- * react-querybuilder migration; until then, tests need the same globals the page has.
- */
-export function installJQueryStub(win) {
-  var target = win || window;
-  var previousJQuery = target.$;
-  var previousDownload = target.download;
-
-  function queryBuilder(method) {
-    if (method === "getRules") {
-      return { condition: "AND", rules: [], valid: true };
-    }
-    return undefined;
-  }
-  // RightPane writes to `$(el).queryBuilder.constructor.DEFAULTS.{operators,lang}`.
-  queryBuilder.constructor = { DEFAULTS: { operators: [], lang: {} } };
-
-  var api = { queryBuilder: queryBuilder, on: function () { return api; } };
-  target.$ = function () { return api; };
-  target.jQuery = target.$;
-  // `public/download.js`, used by the Downloads pane.
-  target.download = function () {};
-
-  return function restore() {
-    target.$ = previousJQuery;
-    target.jQuery = previousJQuery;
-    target.download = previousDownload;
-  };
-}
-
-/**
  * `src/components/App.tsx` calls `ReactDOM.render(..., document.getElementById("root"))`
  * at module scope, so merely importing it needs a #root element to exist. (That import
  * time side effect is itself a bug -- index.js renders App a second time -- but fixing it
- * belongs to the component rewrite, not here.)
+ * belongs to the component rewrite in batch 4, not here.)
  */
 export function ensureRootElement(doc) {
   var d = doc || document;
