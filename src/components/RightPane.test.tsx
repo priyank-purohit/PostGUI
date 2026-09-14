@@ -135,7 +135,8 @@ describe("rendering", () => {
     renderPane(<RightPane {...props} />);
 
     expect(screen.getByText("Query Builder")).toBeDefined();
-    // "Options" also appears in the Downloads pane that DataTable renders below.
+    // "Options" also appears in the Downloads pane that DataTable renders below -- when
+    // its chunk has landed, which on this synchronous assertion it has not.
     expect(screen.getAllByText("Options").length).toBeGreaterThan(0);
   });
 
@@ -150,7 +151,10 @@ describe("rendering", () => {
   it("offers the selected table's columns to the builder", async () => {
     const { container } = renderPane(<RightPane {...props} />);
 
-    fireEvent.click(screen.getByText("Add rule"));
+    // `findBy`, not `getBy`: batch 11 put the builder behind a `lazy()` boundary, so it
+    // arrives a microtask after the pane rather than with it. Nothing else about the
+    // assertion changed -- the wait is for the chunk, not for the behaviour.
+    fireEvent.click(await screen.findByText("Add rule"));
 
     // Scoped to the builder: the grid below renders an `actor_id` column header too.
     // The Material adapter's field selector is a MUI `Select`, so what is in the DOM
@@ -199,7 +203,8 @@ describe("the re-render guard", () => {
       target: { value: "50" },
     });
     fireEvent.click(screen.getByLabelText("Get exact row count"));
-    fireEvent.click(screen.getByText("Add rule"));
+    // See the note on the builder's `lazy()` boundary above.
+    fireEvent.click(await screen.findByText("Add rule"));
 
     await new Promise((resolve) => setTimeout(resolve, 100));
 

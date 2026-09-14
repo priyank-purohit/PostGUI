@@ -1,8 +1,10 @@
 /// <reference types="vitest/config" />
-import { appendFileSync } from "node:fs";
+import { appendFileSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { gzipSync } from "node:zlib";
 
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 
 /**
  * The React Compiler's build log, when `REACT_COMPILER_LOG` names a file.
@@ -29,6 +31,183 @@ const compilerLogger = compilerLogPath
       },
     }
   : null;
+
+
+/**
+ * The performance budget, enforced by `pnpm build` -- which means by CI, because CI runs
+ * it.
+ *
+ * ## Why a budget at all
+ *
+ * The bundle grew in six of the seven batches before this one and nothing noticed, because
+ * nothing was watching: Rollup's own `chunkSizeWarningLimit` prints a suggestion and exits
+ * 0. By batch 10 the application shipped as **one 1,550.99 kB chunk**, every byte of it
+ * blocking the first paint. Batch 11 split it (see `RightPane.tsx`) and dropped `lodash`;
+ * this is what stops the next batch putting it back.
+ *
+ * ## What is measured
+ *
+ * **`initialGzip` is the number that matters**, and it is measured the way a browser
+ * experiences it: the entry script and stylesheet that `dist/index.html` actually
+ * references, plus anything it pulls in with a `modulepreload` link -- *not* the total
+ * size of `dist/`. A lazily-imported chunk costs a user nothing until something asks for
+ * it, and counting it would make a split look like a regression.
+ *
+ * `totalGzip` is the second line of defence: it catches weight *added* and then hidden
+ * behind a `lazy()`, which `initialGzip` alone would happily wave through.
+ *
+ * ## The numbers
+ *
+ * Headroom is deliberately small -- a budget with 50% slack is a budget that never fires.
+ * These are roughly 6% above the measurements at the end of batch 11:
+ *
+ *   initial  824.51 kB raw / 258.32 kB gzipped
+ *   total  1,497.92 kB raw / 458.34 kB gzipped
+ *
+ * Raising one is a decision, not a fix. Write down what bought the bytes.
+ */
+const BUNDLE_BUDGET = {
+  initialRawKb: 900,
+  initialGzipKb: 275,
+  totalRawKb: 1600,
+  totalGzipKb: 490,
+} as const;
+
+interface AssetSize {
+  file: string;
+  raw: number;
+  gzip: number;
+}
+
+const kb = (bytes: number): string => `${(bytes / 1000).toFixed(2)} kB`;
+
+/**
+ * Reads `dist/index.html` for the files the browser fetches before it can render
+ * anything: the entry `<script type="module">`, the entry `<link rel="stylesheet">`, and
+ * any `<link rel="modulepreload">` Vite emitted for a statically-imported chunk.
+ *
+ * A regex rather than an HTML parser, on purpose: the input is Vite's own generated
+ * markup, not arbitrary HTML, and adding a parser to read four tags would be a dependency
+ * this file does not otherwise need. If the shape of what Vite emits ever changes, the
+ * check below fails loudly (no entry script found) rather than quietly measuring nothing.
+ */
+function initialAssets(html: string): string[] {
+  const found = new Set<string>();
+  const patterns = [
+    /<script[^>]+src="\/([^"]+)"/g,
+    /<link[^>]+rel="stylesheet"[^>]+href="\/([^"]+)"/g,
+    /<link[^>]+rel="modulepreload"[^>]+href="\/([^"]+)"/g,
+  ];
+  for (const pattern of patterns) {
+    for (const match of html.matchAll(pattern)) {
+      const file = match[1];
+      if (file !== undefined) {
+        found.add(file);
+      }
+    }
+  }
+  return [...found];
+}
+
+function bundleBudget(): Plugin {
+  let outDir = "dist";
+  let root = process.cwd();
+
+  return {
+    name: "postgui:bundle-budget",
+    apply: "build",
+    configResolved(config) {
+      outDir = config.build.outDir;
+      root = config.root;
+    },
+    closeBundle() {
+      const dist = join(root, outDir);
+      const html = readFileSync(join(dist, "index.html"), "utf8");
+
+      const measure = (file: string): AssetSize => {
+        const bytes = readFileSync(join(dist, file));
+        return { file, raw: bytes.byteLength, gzip: gzipSync(bytes).byteLength };
+      };
+
+      const initial = initialAssets(html).map(measure).sort((a, b) => b.raw - a.raw);
+      if (initial.length === 0) {
+        throw new Error(
+          "postgui:bundle-budget found no entry script in dist/index.html. The build " +
+            "output shape changed; fix this plugin rather than deleting it.",
+        );
+      }
+
+      // Everything the build emitted, lazy chunks included, read back off disk -- which
+      // is also what makes the gzip figures the ones a server would send.
+      const emitted = new Set(initial.map((a) => a.file));
+      const all: AssetSize[] = [...initial];
+      for (const file of listAssets(dist)) {
+        if (!emitted.has(file)) {
+          all.push(measure(file));
+        }
+      }
+      all.sort((a, b) => b.raw - a.raw);
+
+      const sum = (rows: AssetSize[], key: "raw" | "gzip"): number =>
+        rows.reduce((total, row) => total + row[key], 0);
+
+      const initialRaw = sum(initial, "raw");
+      const initialGzip = sum(initial, "gzip");
+      const totalRaw = sum(all, "raw");
+      const totalGzip = sum(all, "gzip");
+
+      const lines: string[] = ["", "bundle budget"];
+      lines.push("  initial load (what dist/index.html references)");
+      for (const row of initial) {
+        lines.push(`    ${row.file.padEnd(44)} ${kb(row.raw).padStart(11)}  gzip: ${kb(row.gzip).padStart(10)}`);
+      }
+      lines.push(
+        `    ${"= initial".padEnd(44)} ${kb(initialRaw).padStart(11)}  gzip: ${kb(initialGzip).padStart(10)}  budget ${String(BUNDLE_BUDGET.initialGzipKb)} kB`,
+      );
+      lines.push("  deferred (fetched on demand, not part of the initial load)");
+      for (const row of all.filter((a) => !emitted.has(a.file))) {
+        lines.push(`    ${row.file.padEnd(44)} ${kb(row.raw).padStart(11)}  gzip: ${kb(row.gzip).padStart(10)}`);
+      }
+      lines.push(
+        `    ${"= total shipped".padEnd(44)} ${kb(totalRaw).padStart(11)}  gzip: ${kb(totalGzip).padStart(10)}  budget ${String(BUNDLE_BUDGET.totalGzipKb)} kB`,
+      );
+      console.log(`${lines.join("\n")}\n`);
+
+      writeFileSync(
+        join(dist, "bundle-report.json"),
+        `${JSON.stringify({ initial, all, initialRaw, initialGzip, totalRaw, totalGzip, budget: BUNDLE_BUDGET }, null, 2)}\n`,
+      );
+
+      const over: string[] = [];
+      const check = (label: string, actual: number, budgetKb: number): void => {
+        if (actual > budgetKb * 1000) {
+          over.push(`  ${label}: ${kb(actual)} exceeds the ${String(budgetKb)} kB budget`);
+        }
+      };
+      check("initial load, raw", initialRaw, BUNDLE_BUDGET.initialRawKb);
+      check("initial load, gzipped", initialGzip, BUNDLE_BUDGET.initialGzipKb);
+      check("total shipped, raw", totalRaw, BUNDLE_BUDGET.totalRawKb);
+      check("total shipped, gzipped", totalGzip, BUNDLE_BUDGET.totalGzipKb);
+
+      if (over.length > 0) {
+        throw new Error(
+          `Bundle budget exceeded:\n${over.join("\n")}\n\n` +
+            "Either find the weight (dist/bundle-report.json lists every chunk) or raise " +
+            "the budget in vite.config.ts deliberately, with a note saying what bought " +
+            "the bytes.",
+        );
+      }
+    },
+  };
+}
+
+/** Every emitted file under `dist/assets`, relative to `dist`. */
+function listAssets(dist: string): string[] {
+  const dir = join(dist, "assets");
+  return readdirSync(dir)
+    .filter((name) => name.endsWith(".js") || name.endsWith(".css"))
+    .map((name) => `assets/${name}`);
+}
 
 export default defineConfig({
   plugins: [
@@ -57,6 +236,10 @@ export default defineConfig({
         ],
       },
     }),
+
+    // Fails the build when the bundle grows past what batch 11 left it at. See
+    // BUNDLE_BUDGET above for what is measured and why.
+    bundleBudget(),
   ],
 
   /*
@@ -74,6 +257,20 @@ export default defineConfig({
    *
    * Batch 10 converted the last of those files to TypeScript, so both are gone.
    */
+  build: {
+    /*
+     * Rollup's own size warning, raised above the largest deferred chunk.
+     *
+     * Its advice -- "use dynamic import() to code-split" -- is advice this build has now
+     * taken: `DataTable` is 511.92 kB precisely *because* it is a separate chunk that the
+     * initial load does not pay for. Leaving the warning at its 500 kB default would make
+     * every successful build print a suggestion it has already acted on, and a build that
+     * always prints a warning is a build whose output nobody reads. The budget above is
+     * the authority on size now, and unlike this warning it fails the build.
+     */
+    chunkSizeWarningLimit: 600,
+  },
+
   optimizeDeps: {
     // Without this the dependency scanner also picks up report/report.html, a generated
     // artefact that is not part of the application.

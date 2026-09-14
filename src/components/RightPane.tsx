@@ -62,7 +62,8 @@
  * lands in TanStack's cache with an `AbortSignal` TanStack owns -- so `cancelRowQueries()`
  * still aborts it and the Cancel affordance is unchanged.
  */
-import { useCallback, useEffect, useMemo, useState } from "react";
+import type React from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
 
 import Box from "@mui/material/Box";
 import type { Theme } from "@mui/material/styles";
@@ -79,31 +80,6 @@ import Typography from "@mui/material/Typography";
 import CloseIcon from "@mui/icons-material/Close";
 
 import { useMutation } from "@tanstack/react-query";
-import { QueryBuilderMaterial } from "@react-querybuilder/material";
-import {
-  QueryBuilder,
-  type FullCombinator,
-  type FullField,
-  type FullOperator,
-} from "react-querybuilder";
-
-/**
- * react-querybuilder's stylesheet, replacing `src/styles/QueryBuilder.css` -- 469 lines
- * of hand-written overrides for jQuery-QueryBuilder's Bootstrap 3 markup, which the
- * project carried because the plugin assumed a Bootstrap stylesheet that was never
- * loaded.
- *
- * The full file rather than the `query-builder-layout.css` it also ships, which was the
- * first choice on the assumption that the full one would fight the Material controls.
- * It does not: diffed against the layout file, everything it adds is a border and a
- * background on `.ruleGroup`, the drag-and-drop indicators, and the *colour* of the
- * branch lines -- whose geometry the layout file draws but whose `border-style` and
- * `border-color` it leaves unset, so on the layout file alone the lines are invisible.
- * It touches no form control, because every one of those is a MUI component here.
- *
- * Its palette is overridden below, in `styleSheet.queryBuilder`.
- */
-import "react-querybuilder/dist/query-builder.css";
 
 import { failureOf } from "../api/errors";
 import { describeFailure } from "../api/messages";
@@ -127,9 +103,38 @@ import {
   toSavedQuery,
   type Query,
 } from "../utils/queryRules";
-import DataTable from "./DataTable";
+import { ChunkPlaceholder } from "./ChunkPlaceholder";
+import type { DataTableProps } from "./DataTable";
 import RightPaneChips from "./RightPaneChips";
 import { SubmitButton } from "./SubmitButton";
+
+/**
+ * The two split points, and why they are here rather than at a route.
+ *
+ * Batch 11 found the bundle at 1,474.18 kB in a single chunk, of which the data grid is
+ * ~407 kB (`@mui/x-data-grid` plus its virtualizer and internals) and the query builder
+ * ~132 kB (`react-querybuilder`, its core, the Material adapter, and the Redux Toolkit /
+ * immer / reselect stack it keeps rule state in). Nothing else in the tree comes close.
+ *
+ * A route-level split would have bought nothing: batch 9's addresses all resolve to the
+ * same three-pane shell, and this pane is inside it on every one of them. So the
+ * boundaries go where the weight is, at the two leaves.
+ *
+ * Both are *visible* on the landing route, which is the point worth being honest about:
+ * this does not make the grid appear sooner. What it does is let the shell -- the app
+ * bar, the schema tree, the card, the row-limit controls and the Submit button -- parse
+ * and paint from a 40%-smaller entry chunk while these two fetch in parallel, instead of
+ * waiting behind them. `React.lazy` starts the import on the first render, so the
+ * requests go out immediately rather than on demand.
+ *
+ * The fallbacks reserve height deliberately. A zero-height fallback lets the card
+ * collapse and then jump when the chunk lands, which is a worse first paint than a
+ * slightly later one.
+ */
+const QueryBuilderPane = lazy(() => import("./QueryBuilderPane"));
+const DataTable = lazy<React.ComponentType<DataTableProps>>(
+  () => import("./DataTable"),
+);
 
 /** How long a finished Submit keeps showing its tick or cross. */
 const STATUS_RESET_MS = 2000;
@@ -545,38 +550,13 @@ export function RightPane(props: RightPaneProps): React.ReactElement {
           Query Builder
         </Typography>
         <Box id="query-builder" sx={styleSheet.queryBuilder}>
-          <QueryBuilderMaterial>
-            {/*
-              The type arguments are spelled out because `QueryBuilderProps` is a union
-              of the standard and independent-combinator shapes, and inference from a
-              union candidate falls back to the default `RuleGroupType` -- whose
-              `combinator` is `string`, which `onQueryChange` then cannot hand back to a
-              `useState<Query>` setter. Naming `Query` makes both ends the same type.
-            */}
-            <QueryBuilder<Query, FullField, FullOperator, FullCombinator>
+          <Suspense fallback={<ChunkPlaceholder height={96} label="query builder" />}>
+            <QueryBuilderPane
               fields={fields}
               query={query}
               onQueryChange={setQuery}
-              // jQuery-QueryBuilder's `plugins: ["not-group"]`, which is what put the NOT
-              // toggle on every group header. `buildFilterParam` still reads `not`.
-              showNotToggle
-              // `queryBuilder-branches` is what switches on the tree lines that connect
-              // a nested group to its parent -- a class rather than a prop, because the
-              // drawing is entirely in the stylesheet imported above. Without it the only
-              // sign that a group is nested is a few pixels of indentation, where the old
-              // builder drew a bordered box around every sub-group; a query whose nesting
-              // cannot be read is a query that cannot be checked.
-              controlClassnames={{ queryBuilder: "queryBuilder-branches" }}
-              // "Add group" made a group with one empty rule in it. Without this the new
-              // group is empty, which `isCompleteQuery` reads as an incomplete query.
-              addRuleToNewGroups
-              translations={{
-                addRule: { label: "Add rule" },
-                addGroup: { label: "Add group" },
-                notToggle: { label: "NOT" },
-              }}
             />
-          </QueryBuilderMaterial>
+          </Suspense>
         </Box>
 
         <Typography variant="body1" style={styleSheet.cardMarginLeftTop}>
@@ -645,7 +625,8 @@ export function RightPane(props: RightPaneProps): React.ReactElement {
         />
 
         <div style={styleSheet.cardMarginLeftRightTop}>
-          <DataTable
+          <Suspense fallback={<ChunkPlaceholder height={400} label="results table" />}>
+            <DataTable
             {...props}
             table={table}
             columns={props.visibleColumns.length > 0 ? props.visibleColumns : columns}
@@ -656,8 +637,9 @@ export function RightPane(props: RightPaneProps): React.ReactElement {
             totalRows={view.table === table ? view.total : null}
             insertNewRow={insertNewRow}
             refreshRows={refreshRows}
-            noDataText={noDataText}
-          />
+              noDataText={noDataText}
+            />
+          </Suspense>
         </div>
       </Paper>
 
