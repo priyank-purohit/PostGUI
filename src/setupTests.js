@@ -13,8 +13,10 @@ import { installPostgrestMock } from "./testUtils/postgrest";
 //
 // Batch 1 also had to stub `window.$` and `window.download` here, because
 // public/index.html supplied them as <script> globals that no module declared. Batch 2
-// turned them into real imports (src/vendor/queryBuilder.js and `downloadjs`), so the
-// components now pull in the same libraries the browser does and the stubs are gone.
+// turned them into real imports (a `src/vendor/` shim around jQuery-QueryBuilder, and
+// `downloadjs`), so the components pulled in the same libraries the browser did and the
+// stubs went away. Batch 7 deleted the query builder and jQuery with it, so `window.$`
+// is not a thing this application has at all any more.
 //
 // Batch 4 removed an `ensureRootElement()` call that used to run first. It existed only
 // because `components/App.tsx` called `ReactDOM.render(..., #root)` at module scope, so
