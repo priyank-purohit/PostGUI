@@ -181,14 +181,36 @@ and **no source file changed**. That is the point rather than luck: ADR 0001 put
 at the first batch where nothing in the tree used an API React 19 removes, and the removals
 had already been paid for.
 
-| removed in React 19 | where it was | paid off in |
+| gone in React 19 | where it was | paid off in |
 | --- | --- | --- |
-| `componentWillReceiveProps` | eight application components | batch 4 |
-| | `ReactTable`, `ReactTablePagination` | batch 6 (dependency removed) |
 | `ReactDOM.render`, `unmountComponentAtNode` | `App.tsx` module scope; `FeatureDiscoveryPrompt`'s second renderer | batch 4 |
 | `findDOMNode` | `Circles` measuring its anchor | batch 4 |
 | string refs | sixteen in `RightPane.js` | batch 7 |
 | `propTypes` / `defaultProps` on function components | `NewRow`, `FeatureDiscoveryPrompt`, `Circles` | batch 10, §1 |
+
+**One thing the batch brief said about this is not true, and it is worth correcting
+because a later batch could act on it.** The brief stated that "React 19 removes the
+legacy lifecycles entirely, so if anything was still using one it will now be an error
+rather than a warning". It does not. `componentWillReceiveProps`, `componentWillMount` and
+`componentWillUpdate` still work in React 19 exactly as they did in 18: supported,
+deprecated, and reported through the same `console.warn`. Probed directly against the
+installed React, with a throwaway class and this repository's own capture:
+
+```
+class Legacy extends Component { componentWillReceiveProps(next) { ... } }
+render(<Legacy n={1} />); rerender(<Legacy n={2} />);
+
+offendingComponents()  ->  ["Legacy"]
+```
+
+So `src/App.test.tsx` still works the way it always has — it is still a warning capture,
+not an error, and it would still catch a reintroduced lifecycle by name. Nothing needed
+changing; the reason for saying so is that "React will error on it now" would be a reason
+to *delete* that test, and it would be the wrong reason.
+
+`componentWillReceiveProps` was gone from this tree anyway — eight application components
+in batch 4, `ReactTable` and `ReactTablePagination` with `react-table@6` in batch 6 — but
+it was gone because batch 4 and batch 6 removed it, not because React 19 forced the issue.
 
 Two smaller React 19 rules did bite, and both were fixed in the conversion rather than
 after it:
@@ -382,9 +404,9 @@ The 249 tests are unchanged in count and content. `src/App.test.tsx` is `src/App
 renamed — `diff` finds one line between them, a trailing comma the formatter dropped. It
 still renders `<App/>`, still asserts
 `expect(offendingComponents()).toEqual([])`, and still feeds React's own message shape to
-the capture afterwards as a canary. Nothing about it was weakened, which matters more under
-React 19 than it did under 18 — React 19 removes the legacy lifecycles outright, so anything
-still using one would now be an error rather than a warning.
+the capture afterwards as a canary. Nothing about it was weakened, and it still means what
+it meant: React 19 did **not** remove the legacy lifecycles, so that assertion is still the
+only thing watching for one. See §4.
 
 ### The React Compiler, measured
 

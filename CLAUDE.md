@@ -268,11 +268,20 @@ it surfaces as a genuine finding rather than noise. Production mounts once.
 
 Batch 10 moved this to **React 19**, and no source change was needed. That is the point:
 ADR 0001 scheduled React 19 for the first batch at which nothing in the tree used an API
-React 19 removes. `componentWillReceiveProps` went in batch 4 and (with `react-table@6`)
-batch 6; `ReactDOM.render`, `unmountComponentAtNode` and `findDOMNode` in batch 4; string
-refs in batch 7; `propTypes` earlier in batch 10, when the last files carrying them became
-TypeScript. `prop-types` is no longer a dependency. Two smaller React 19 rules that did
-bite, both now fixed and commented where they were:
+React 19 removes. `ReactDOM.render`, `unmountComponentAtNode` and `findDOMNode` went in
+batch 4; string refs in batch 7; `propTypes` earlier in batch 10, when the last files
+carrying them became TypeScript. `prop-types` is no longer a dependency.
+
+**React 19 did *not* remove the legacy lifecycles**, and it is worth knowing before anyone
+decides `src/App.test.tsx` is obsolete. `componentWillReceiveProps`, `componentWillMount`
+and `componentWillUpdate` still work exactly as they did in 18 -- supported, deprecated,
+and reported through the same `console.warn`. Probed against the installed React with a
+throwaway class, `offendingComponents()` returns `["Legacy"]`. That test is still the only
+thing watching for a reintroduced lifecycle, and it is still a warning capture rather than
+an error. (They were gone from this tree already: batch 4 for the eight application
+components, batch 6 for `react-table@6`'s two.)
+
+Two smaller React 19 rules that did bite, both now fixed and commented where they were:
 
 - **A ref callback's return value is its cleanup function.** `ref={(node) => (this.node =
   node)}` returns the node. Ref callbacks get block bodies here.
