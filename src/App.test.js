@@ -7,7 +7,7 @@ import React from "react";
 import App from "./components/App";
 import {
   offendingComponents,
-  sawLifecycleWarning,
+  resetLifecycleWarnings,
 } from "./testUtils/lifecycleWarnings";
 
 it("renders without crashing", () => {
@@ -23,27 +23,33 @@ it("renders the three-pane shell", () => {
 });
 
 /**
- * Batch 4's finish line, asserted.
+ * Batch 6's finish line, asserted: **nothing** uses a legacy lifecycle any more.
  *
- * Before it, React named ten components in this warning: `DataTable`, `DbSchema`,
- * `Downloads`, `FeatureDiscoveryPrompt`, `HistoryPane`, `Navigation`, `RightPane`,
- * `RightPaneChips` -- plus `ReactTable2` and `ReactTablePagination2`. (`EditCard` and
- * `NewRow`'s `ResponsiveDialog` made twelve, but only once logged in, which is why the
- * batch brief's list was two short.)
+ * The history of this list is the history of the programme. Before batch 4 React named
+ * ten components here -- `DataTable`, `DbSchema`, `Downloads`, `FeatureDiscoveryPrompt`,
+ * `HistoryPane`, `Navigation`, `RightPane`, `RightPaneChips`, plus `ReactTable2` and
+ * `ReactTablePagination2` from inside `react-table@6`. (`EditCard` and `NewRow`'s
+ * `ResponsiveDialog` made twelve, but only once logged in, which is why the batch-4
+ * brief's list was two short.) Batch 4 moved the eight application components to
+ * `getDerivedStateFromProps` or `componentDidUpdate` and left the two it did not own.
+ * Batch 6 removed the dependency those two live in, so the list is empty.
  *
- * The eight application components moved to `getDerivedStateFromProps` or
- * `componentDidUpdate`. The two that remain are inside `react-table@6` and cannot be
- * fixed from this repository; batch 6 replaces the dependency with
- * `@mui/x-data-grid`, and this assertion is what should then go to an empty list.
+ * An empty list is also what a broken capture produces, so the canary below proves the
+ * reading rather than assuming it. Reintroduce `componentWillReceiveProps` anywhere and
+ * this fails by name.
  */
-it("names only react-table in React's legacy-lifecycle warning", () => {
+it("names no component in React's legacy-lifecycle warning", () => {
   render(<App />);
 
-  // Guard against the assertion below passing because nothing warned at all -- if the
-  // capture ever stops working, an empty list would look like success.
-  expect(sawLifecycleWarning()).toBe(true);
-  // Vitest reports `ReactTable`; the browser reports `ReactTable2`, because Vite's
-  // dependency pre-bundling renames the class to avoid a collision. Same component.
-  const names = offendingComponents().map((name) => name.replace(/\d+$/, ""));
-  expect(names).toEqual(["ReactTable", "ReactTablePagination"]);
+  expect(offendingComponents()).toEqual([]);
+
+  // The canary: React's own message shape, fed straight to the capture. If this stops
+  // being recorded, the assertion above has stopped meaning anything.
+  console.warn(
+    "Warning: componentWillReceiveProps has been renamed, and is not recommended for use." +
+      "\n\nPlease update the following components: %s",
+    "CanaryComponent",
+  );
+  expect(offendingComponents()).toEqual(["CanaryComponent"]);
+  resetLifecycleWarnings();
 });

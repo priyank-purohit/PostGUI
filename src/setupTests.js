@@ -22,9 +22,10 @@ import { installPostgrestMock } from "./testUtils/postgrest";
 // src/index.tsx and importing App renders nothing.
 installPostgrestMock();
 
-// react-table@6 still uses the legacy lifecycle names, and cannot be fixed from this
-// repository -- it leaves with the dependency in batch 6. Its warnings are captured
-// rather than printed, and src/App.test.js asserts that `ReactTable2` and
-// `ReactTablePagination2` are the *only* components React names. Before batch 4 there
-// were ten.
+// React's legacy-lifecycle warnings are captured rather than printed, and
+// src/App.test.js asserts that React names *no* component in them. Before batch 4 it
+// named ten; batch 4 converted the eight application components and batch 6 removed
+// react-table@6, which owned the last two (`ReactTable2` and `ReactTablePagination2`)
+// and could not be fixed from this repository. The capture stays because an empty list
+// is only meaningful if something is still watching for a non-empty one.
 captureLifecycleWarnings();

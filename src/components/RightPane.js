@@ -13,7 +13,7 @@ import Grid from "@mui/material/Grid";
 import IconButton from "@mui/material/IconButton";
 import CloseIcon from "@mui/icons-material/Close";
 
-import DataTable from "./DataTable.js";
+import DataTable from "./DataTable";
 import RightPaneChips from "./RightPaneChips.js";
 
 import "../styles/QueryBuilder.css";
@@ -21,7 +21,12 @@ import "../styles/QueryBuilder.css";
 import $ from "../vendor/queryBuilder";
 import { failureOf } from "../api/errors";
 import { describeFailure } from "../api/messages";
-import { cancelRowQueries, isCancellation, queryRows } from "../api/queries";
+import {
+  cancelRowQueries,
+  invalidateRowQueries,
+  isCancellation,
+  queryRows,
+} from "../api/queries";
 import * as lib from "../utils/library";
 const defaultRules = lib.getQBRules();
 
@@ -572,6 +577,30 @@ export default class RightPane extends Component {
     cancelRowQueries();
   }
 
+  /**
+   * Re-reads the rows currently on screen. `DataTable` calls it once every write in a
+   * Submit has settled.
+   *
+   * This is the second half of batch 4a's Finding 3b. `state.rawData` is what the grid
+   * derives its rows from, and before this nothing refilled it after a PATCH or a DELETE
+   * -- so the next render by this component repainted the pre-write value over a row the
+   * database had already changed. Invalidating first matters because the cache key is the
+   * URL: without it the refetch could legitimately be served the entry the write just
+   * invalidated.
+   *
+   * `skipFullCount` is false so the refresh honours the "Get exact row count" checkbox,
+   * which also means a DELETE updates the row-count chip.
+   */
+  refreshRows = () => {
+    const url = this.state.url;
+    if (!url) {
+      return;
+    }
+    void invalidateRowQueries().then(() => {
+      this.fetchOutput(url);
+    });
+  };
+
   // Allows NewRow.js to insert a new row to state.rawData
   insertNewRow = (row) => {
     let data = this.state.rawData;
@@ -780,6 +809,7 @@ export default class RightPane extends Component {
               url={this.state.url}
               totalRows={this.state.totalRows}
               insertNewRow={this.insertNewRow}
+              refreshRows={this.refreshRows}
               noDataText={
                 this.state.submitLoading
                   ? "Loading ..."

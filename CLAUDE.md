@@ -103,7 +103,7 @@ that died on modern Node, so the build parked at `Files successfully emitted, wa
 typecheck results...` forever and type errors were silently never reported at all.)
 
 `tsconfig.json` is `strict` with `noUncheckedIndexedAccess`, `allowJs` and `checkJs: false`
-— the 15 remaining `.js` files compile but are not checked, until batch 10. One setting
+— the 14 remaining `.js` files compile but are not checked, until batch 10. One setting
 there is load-bearing at runtime: **`useDefineForClassFields: false`**. esbuild reads it
 from `tsconfig.json`, and it decides whether class property initializers compile to
 assignment (what babel-preset-react-app did) or `Object.defineProperty`. Every class

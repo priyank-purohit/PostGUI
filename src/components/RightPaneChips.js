@@ -21,7 +21,12 @@ export default class RightPaneChips extends Component {
       totalRows: props.totalRows ? props.totalRows : 0,
       rowLimit: props.rowLimit ? props.rowLimit : 2500,
       maxRows: props.maxRows ? props.maxRows : 250000,
-      tip: "Tip: Hold shift and click to multi-sort!",
+      // Was "Tip: Hold shift and click to multi-sort!". `react-table@6` supported
+      // sorting by several columns at once; `@mui/x-data-grid`'s MIT tier forces
+      // `disableMultipleColumnsSorting: true` (see DataGrid/useDataGridProps.js), so the
+      // shift-click did nothing after batch 6 and the chip was advertising a feature the
+      // grid no longer has. Drag-to-resize is what it gained in exchange.
+      tip: "Tip: Drag a column edge to resize it!",
       tip2: "Increase row-limit for full result.",
       title2: "",
       tip3: "Use Batch Download option.",

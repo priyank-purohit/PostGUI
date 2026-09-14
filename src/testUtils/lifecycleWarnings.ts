@@ -4,10 +4,10 @@
  *
  * `src/setupTests.js` used to just drop these on the floor with the note "the migration
  * off them is tracked separately; the warnings are noise here". Batch 4 did that
- * migration, so they stopped being noise and became the thing to check: the finish line
- * for the batch is a console that names `ReactTable2` and `ReactTablePagination2` and
- * nothing else, because those two live inside `react-table@6` and cannot be fixed from
- * this repository. `src/App.test.js` asserts exactly that.
+ * migration, so they stopped being noise and became the thing to check. Its finish line
+ * was a console naming `ReactTable2` and `ReactTablePagination2` and nothing else --
+ * those two lived inside `react-table@6` and could not be fixed from this repository.
+ * Batch 6 removed the dependency, so `src/App.test.js` now asserts the empty list.
  *
  * The message React emits is
  *
@@ -42,6 +42,18 @@ export function offendingComponents(): Array<string> {
 /** True if React has emitted any legacy-lifecycle warning at all. */
 export function sawLifecycleWarning(): boolean {
   return captured.length > 0;
+}
+
+/**
+ * Forgets everything captured so far.
+ *
+ * Batch 6 removed `react-table@6`, so the expected list is now empty -- and an empty
+ * list is exactly what a *broken* capture also produces. `src/App.test.js` therefore
+ * feeds this module React's own message shape as a canary and clears it again with this,
+ * so "no component uses a legacy lifecycle" stays a reading rather than an assumption.
+ */
+export function resetLifecycleWarnings(): void {
+  captured.length = 0;
 }
 
 /** Swaps `console.warn` for one that records these warnings rather than printing. */

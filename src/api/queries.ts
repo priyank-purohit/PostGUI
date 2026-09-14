@@ -110,6 +110,29 @@ export function cancelRowQueries(): Promise<void> {
   return queryClient.cancelQueries({ queryKey: ["postgrest", "rows"] });
 }
 
+/**
+ * Marks every cached row query stale, so the next read of one goes to the server.
+ *
+ * Batch 4a, Finding 3b: a successful PATCH left the grid redisplaying the pre-write value
+ * while PostgreSQL held the new one, because nothing invalidated the rows after a
+ * mutation. This is half of that fix. The other half has to be an explicit refetch
+ * (`RightPane.refreshRows`), and the reason is worth writing down rather than
+ * rediscovering: invalidation repaints a component only through an *observer*, and rows
+ * have none -- they are fetched imperatively through `queryRows` against a URL the query
+ * builder has just composed, which is a command rather than a subscription (see the note
+ * at the top of this file). Batch 7 rewrites `RightPane` for react-querybuilder and is
+ * where the rows move onto `useQuery`; at that point the refetch here becomes redundant
+ * and this call alone is enough.
+ *
+ * It is not redundant *today* even though `queryRows` sets `staleTime: 0`. An entry that
+ * is merely stale can still be handed to a caller while a background refetch runs, and
+ * anything else holding the same key -- a second pane, a retried download -- would
+ * otherwise read the pre-write rows out of the cache.
+ */
+export function invalidateRowQueries(): Promise<void> {
+  return queryClient.invalidateQueries({ queryKey: ["postgrest", "rows"] });
+}
+
 /*
  * `cancelDatabaseQueries(baseUrl)` used to sit here, called from
  * `DbSchema.componentWillUnmount`. Batch 4 deleted it: `DbSchema` reads the database

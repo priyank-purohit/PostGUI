@@ -187,7 +187,7 @@ export default defineConfig([
   // ---------------------------------------------------------------------------------
   // JavaScript: the same rules, reported as warnings.
   //
-  // 16 source files are still untyped JavaScript. Under type-aware linting every value
+  // 15 source files are still untyped JavaScript. Under type-aware linting every value
   // that flows out of them is `any`, which produces well over a thousand findings that
   // have nothing to do with this batch. Fixing them here would make an already-atomic
   // toolchain swap unreviewable, and switching the rules off would lose the inventory.
