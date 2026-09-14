@@ -3,7 +3,7 @@ batch: 4a
 name: Interlude — PostgREST 16 and the edit path
 phase: B — Framework
 status: complete
-commits: 61fb14a
+commits: 61fb14a, c195353
 ---
 
 ## Purpose
