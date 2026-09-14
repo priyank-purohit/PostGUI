@@ -104,7 +104,7 @@ component in `src/components` predates that distinction.
 ## Linting and formatting
 
 ```bash
-pnpm lint             # eslint . --max-warnings 586
+pnpm lint             # eslint . --max-warnings 434
 pnpm format           # biome format --write .
 ```
 
@@ -117,25 +117,27 @@ expression". ADR 0001, decisions 4 and 5.
 
 Three things about it are deliberate and easy to mistake for sloppiness:
 
-- **The warning count is pinned.** `--max-warnings 586` is a ratchet, not a target. Every
+- **The warning count is pinned.** `--max-warnings 434` is a ratchet, not a target. Every
   2019 file is linted at `warn` rather than `error`, so the whole inventory stays visible
   without blocking the batch that has to fix it -- but the number can only go down. If your
   change adds warnings, `pnpm lint` fails; fix them, or say why the baseline moved. It was
   2072 after batch 2, 1491 after batch 3, 1474 after batch 4, 1473 after batch 5, 1108
   after batch 6, which converted `DataTable.js` (365 of them) to TypeScript, 874 after
   batch 7, which converted `RightPane.js` (229) and deleted `src/vendor/jquery.js` (2),
-  and 586 after batch 8, which converted `Downloads.js` (235) and deleted
-  `src/components/WebWorker.js` (53).
+  586 after batch 8, which converted `Downloads.js` (235) and deleted
+  `src/components/WebWorker.js` (53), and 434 after batch 9, which rewrote
+  `HistoryPane.tsx` (117) and dissolved `App.tsx`'s class (35).
 - **`eslint-plugin-react-hooks` is on, but only `rules-of-hooks` and `exhaustive-deps`.**
   Version 7 folded the React Compiler's lint rules into the same `recommended` preset;
   those describe a target this codebase has not reached and belong with batch 10, which
   is where ADR 0001 puts the compiler. See the comment on `reactHooksRules` in
   `eslint.config.js`.
 - **Which files get the grace period is an explicit list**, not a glob: `.js`/`.jsx`
-  everywhere, plus the five pre-2026 TypeScript files named in `legacyTypeScriptFiles`, and
+  everywhere, plus the three pre-2026 TypeScript files named in `legacyTypeScriptFiles`, and
   only for the rules they already trip. Any **new** `.ts`/`.tsx` file is held to the full
   standard from its first line. Batch 10 deletes both lists. (`src/utils/library.ts` and
-  `src/components/LeftPane.tsx` came off the list in batch 3 and are now held to the full
+  `src/components/LeftPane.tsx` came off the list in batch 3, `src/components/App.tsx` and
+  `src/components/HistoryPane.tsx` in batch 9, and all four are now held to the full
   standard.)
 - **`as` is banned** (`consistent-type-assertions`, `assertionStyle: "never"`). `as const`
   is exempt -- the rule skips const assertions -- and `satisfies` is the preferred
@@ -154,7 +156,7 @@ pnpm test               # vitest run
 pnpm test:watch         # vitest
 ```
 
-Vitest with jsdom, configured in the `test` block of `vite.config.ts`. 15 files, 185 tests:
+Vitest with jsdom, configured in the `test` block of `vite.config.ts`. 19 files, 249 tests:
 render smoke tests for `App`, `LeftPane`, `RightPane` and `LoginDialog`, batch 6's
 `DataTable.test.tsx` (row keying, the no-primary-key fallback, read-only cells),
 batch 3's boundary suite -- `src/api/schemas.test.ts` (the Zod schemas against captured real
@@ -165,17 +167,23 @@ caching, abort-on-unmount), and batch 7's `src/utils/queryRules.test.ts` (the sa
 schema against 20 kinds of malformed input, the jQuery-QueryBuilder conversion, and the
 composed PostgREST filter) and `src/utils/library.test.ts` (the column type mapping), and
 batch 8's `src/utils/exportFormats.test.ts` (34: every quirk of the CSV, XML, JSON, FASTA
-and clipboard output, and the file-name generator) and `src/utils/download.test.ts` (8).
+and clipboard output, and the file-name generator) and `src/utils/download.test.ts` (8),
+and batch 9's `src/router.test.tsx` (10, which render the whole application and then read
+`window.location`), `src/utils/appSearch.test.ts` (18), `src/utils/queryHistory.test.ts`
+(22) and `src/components/HistoryPane.test.tsx` (11).
 
-Five of them are regression pins worth knowing about before you touch a lifecycle,
-the grid or the query builder:
+Six of them are regression pins worth knowing about before you touch a lifecycle,
+the grid, the query builder or the address bar:
 
 - **`src/App.test.js` asserts that React's legacy-lifecycle warning names *no*
   component.** `src/setupTests.js` captures those warnings through
   `src/testUtils/lifecycleWarnings.ts` instead of printing them, and the test reads the
   captured component list. It named ten components before batch 4 and two
   (`ReactTable`, `ReactTablePagination`, both inside `react-table@6`) until batch 6
-  removed that dependency. Because an empty list is also what a *broken* capture
+  removed that dependency. Batch 9 made the three tests in that file `await` the shell:
+  `RouterProvider` resolves its first match after mount rather than during it, so a
+  synchronous `render(<App/>)` now returns an empty container -- which would have made
+  the assertion pass by measuring a tree that had not been built. Because an empty list is also what a *broken* capture
   produces, the test feeds the module React's own message shape as a canary and clears it
   again -- so the empty reading stays a reading. Reintroduce `componentWillReceiveProps`
   anywhere and this fails by name.
@@ -234,7 +242,12 @@ a schema; do not call `fetch` from a component.
 
 ## React 18, StrictMode, and lifecycles
 
-`src/index.tsx` is the entry point: one `createRoot`, wrapped in `<StrictMode>`. Before
+`src/index.tsx` is the entry point: one `createRoot`, wrapped in `<StrictMode>`, around
+`components/App.tsx` -- which is 130 lines of theme, `QueryClientProvider` and
+`RouterProvider`, and nothing else. (Batch 9 moved the three-pane shell out of it into
+`components/Screen.tsx`, a function component, and the routing into `src/router.tsx`.
+The router is built per mount rather than at module scope, because `src/App.test.js`
+renders `<App/>` three times in one file.) Before
 batch 4 there were two `ReactDOM.render` calls into `#root` -- one at module scope in
 `components/App.tsx` and one here -- which the legacy renderer merged into a wasted
 full-tree render, and which `createRoot` would have turned into two independent roots.
@@ -368,9 +381,73 @@ Batch 8 rewrote the downloads pane. `json2csv`, `js2xmlparser`, `downloadjs` and
   large enough to be worth a thought. The file that was deleted had never run: every call
   site was commented out in 2019 and it referenced `workercode` while defining
   `workercod`.
-- **`document.execCommand("copy")` survives in one place**, `HistoryPane.tsx`'s
-  share-link button, because making it `navigator.clipboard` means making
-  `handleShareClick` async and that file is batch 10's.
+- **There is no `document.execCommand` anywhere any more.** Batch 8 left one, in
+  `HistoryPane.tsx`'s share-link button, because reporting a failure means awaiting a
+  promise and that file was not batch 8's. Batch 9 rewrote the file; the handler is
+  async and a refusal reaches the user.
+
+## Routing is TanStack Router, and the URL is the application's state
+
+Batch 9 introduced the router. Before it there was none: screen state lived in ad-hoc
+component state inside `App.tsx`, and `App.parseURL` -- five regular expressions run over
+`window.location.href` inside a constructor -- was the de facto router. A query could not
+be linked to.
+
+- **`src/router.tsx` owns the addresses.** `/`, `/db/$dbIndex`,
+  `/db/$dbIndex/table/$table`, the 2019 `/queryBuilder/...` spelling (which redirects, so
+  an old link upgrades itself in the address bar) and a splat for everything else. The
+  shell hangs off the **root** route rather than each child having its own `component`:
+  moving from `/db/0` to `/db/0/table/actor` must not unmount the schema, the login
+  session or the column visibility. `declare module "@tanstack/react-router"` registering
+  the router type is what makes `useParams`, `useSearch` and `navigate` typed rather than
+  `any` -- without it this file trips fifteen `no-unsafe-*` errors.
+- **`src/utils/appSearch.ts` is the search-parameter boundary,** in the same sense
+  `api/schemas.ts` and `utils/queryRules.ts` are. Two things about it are easy to get
+  wrong and are commented at length: it never throws (a truncated `?query=` opens the
+  table with an empty builder and *says so*, rather than rendering an error page in place
+  of the application), and **`validateSearch` deliberately adds nothing to what the link
+  carried**, because what it returns is what TanStack Router writes back into the address
+  bar. An earlier version returned the diagnosis alongside the values and put
+  `&unreadable=%5B%22rowLimit%22%5D` in the user's link. Reading is `readAppSearch`, which
+  `Screen` calls.
+- **Submit navigates.** `RightPane.handleSubmit` puts the query in the address and the
+  effect that reads rows is keyed on the address, so Back and Forward step through the
+  queries that were run, and the ten-row preview a freshly selected table gets is the
+  state the URL expresses by saying nothing (`preview`).
+- **Sort order and page number are deliberately *not* in the URL.** `DataGrid` is keyed
+  on `table` (see above) so a table change remounts it and discards uncontrolled grid
+  state by design; making sort and page survive that would undo the reset. And route
+  history is the query history now, so every sort click would become an entry in it. The
+  reasoning is written out on `AppSearch` and at the top of `Screen.tsx`.
+- **`selectTable` returns early for the table that is already selected**, and that is not
+  an optimisation. `DbSchema` re-asserts its selection once the schema loads, which was
+  free when `changeTable` was a `setState`; every navigation writes `search: {}`, so
+  without the guard a shared link lost its `?query=` a second after loading -- right rows
+  on screen, wrong link in the address bar. `src/router.test.tsx` pins it.
+- **`DbSchema.componentDidUpdate` compares `prevProps.table` with `props.table`**, not
+  `state.table` with `props.table`. A navigation resolves a microtask later than the
+  `changeColumns` beside it, so there is one render carrying the new columns and the old
+  table; the old condition read that as "somebody selected no table" and the application
+  oscillated between `/` and `/db/0` forever.
+- **Every navigation passes `resetScroll: false`.** A Submit that yanks the page to the
+  top takes the results the user just asked for off screen. jsdom implements no scrolling
+  at all, so `src/setupTests.js` stubs `window.scrollTo` for the one call the router
+  makes on its initial render.
+
+## The history pane reads route history, and `src/utils/queryHistory.ts` owns the storage
+
+- **A history entry is a route** -- `{ dbIndex, table, query }` -- not a PostgREST URL.
+  The 2019 pane stored `http://localhost:3001/actor?and=(...)&limit=25000` and recovered
+  the table and the database from it by regular expression, because there was no address
+  to record. Clicking an entry *navigates*, so Back undoes it.
+- **Two stores, one of them read-only.** What this build writes lives under
+  `queryHistory`; the `[url, rules]` pairs written before batch 9 live under
+  `localHistory` and are read and converted on every read, never rewritten -- the same
+  rule batch 7 applied to the rule format itself. Deleting the history is the one thing
+  that clears both.
+- **The list is capped at 200 entries.** The 2019 one was unbounded and its only
+  protection was a `try/catch` that swallowed the quota error, so a long-lived install
+  stopped recording and never said so.
 
 ## MUI 7, and the theme that exists only to pin v4's defaults
 
