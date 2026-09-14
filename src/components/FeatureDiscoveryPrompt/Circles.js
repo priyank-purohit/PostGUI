@@ -1,5 +1,4 @@
 import React, { Component } from "react";
-import { findDOMNode } from "react-dom";
 import PropTypes from "prop-types";
 import injectStyle from "./injectStyle";
 
@@ -160,7 +159,14 @@ export default class Circles extends Component {
     window.addEventListener("resize", this.handleResize);
     window.addEventListener("scroll", this.handleResize);
     window.addEventListener("mousedown", this.handleClick, false);
-    this.content = findDOMNode(this.props.element);
+    // Was `findDOMNode(this.props.element)`, where `element` was the whole
+    // FeatureDiscoveryPrompt instance. React 18 deprecates findDOMNode and reports it
+    // twice over inside StrictMode; the parent now hands down a ref to the exact node
+    // findDOMNode used to walk to. See FeatureDiscoveryPrompt.js.
+    this.content = this.props.anchorRef.current;
+    if (this.content === null) {
+      return;
+    }
     this.setState({ pos: this.content.getBoundingClientRect() });
     this.updateInterval = setInterval(() => {
       this.getComponentPosition();
@@ -168,7 +174,7 @@ export default class Circles extends Component {
   }
 
   getComponentPosition() {
-    if (this.state.open) {
+    if (this.state.open && this.content != null) {
       const pos = this.content.getBoundingClientRect();
       if (pos.top !== this.state.pos.top || pos.left !== this.state.pos.left) {
         this.setState({ pos });
@@ -210,6 +216,8 @@ export default class Circles extends Component {
 }
 
 Circles.propTypes = {
+  /** Ref to the DOM node being featured. Replaces a findDOMNode walk. */
+  anchorRef: PropTypes.object.isRequired,
   /** Fired when the the prompt is visible and clicked. */
   onClose: PropTypes.func.isRequired,
   /** Override the inline-styles of the circles element. */
