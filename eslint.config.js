@@ -2,6 +2,7 @@ import comments from "@eslint-community/eslint-plugin-eslint-comments/configs";
 import js from "@eslint/js";
 import { defineConfig, globalIgnores } from "eslint/config";
 import globals from "globals";
+import reactHooks from "eslint-plugin-react-hooks";
 import tseslint from "typescript-eslint";
 
 /**
@@ -42,6 +43,27 @@ const everythingAsWarnings = (configs) =>
   );
 
 const typeChecked = [js.configs.recommended, ...tseslint.configs.strictTypeChecked];
+
+/**
+ * `eslint-plugin-react-hooks`, deferred here from batch 2 on the grounds that the
+ * codebase contained no hooks at all -- every component was a React 16 class, so the
+ * rules had nothing to find. Batch 4 changed that: `src/api/hooks.ts` and the `DbSchema`
+ * wrapper at the bottom of `src/components/DbSchema.tsx` are the first hook call sites
+ * in the repository, and `rules-of-hooks` is exactly the class of mistake that is
+ * invisible until it misbehaves at runtime.
+ *
+ * Only the two long-standing rules are enabled. Version 7 of the plugin folded in the
+ * React Compiler's lint rules (`immutability`, `purity`, `static-components`,
+ * `set-state-in-render`, and ten more) under the same `recommended` preset, and those
+ * describe a target this codebase has not reached -- they fire in the hundreds on 2019
+ * class components that are not going to be rewritten by a React version bump. ADR 0001
+ * puts the React Compiler in batch 10; the rest of this preset belongs with it, which is
+ * also where the `.js` grace list is deleted.
+ */
+const reactHooksRules = {
+  "react-hooks/rules-of-hooks": "error",
+  "react-hooks/exhaustive-deps": "warn",
+};
 
 /** Rules this repo sets itself, on top of strictTypeChecked. */
 const houseRules = {
@@ -158,7 +180,8 @@ export default defineConfig([
   {
     files: ["**/*.{ts,tsx}"],
     extends: typeChecked,
-    rules: houseRules,
+    plugins: { "react-hooks": reactHooks },
+    rules: { ...houseRules, ...reactHooksRules },
   },
 
   // ---------------------------------------------------------------------------------
@@ -175,7 +198,12 @@ export default defineConfig([
   {
     files: ["**/*.{js,jsx,cjs,mjs}"],
     extends: typeChecked,
-    rules: everythingAsWarnings([...typeChecked, { rules: houseRules }]),
+    plugins: { "react-hooks": reactHooks },
+    rules: everythingAsWarnings([
+      ...typeChecked,
+      { rules: houseRules },
+      { rules: reactHooksRules },
+    ]),
   },
 
   // The 2019 TypeScript files, on the same footing. See the comment on

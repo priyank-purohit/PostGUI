@@ -1,6 +1,6 @@
 # PostGUI
 
-React 16 single-page app (Vite 7, pnpm, mixed TS/JS) that front-ends any PostgreSQL
+React 18 single-page app (Vite 7, pnpm, mixed TS/JS) that front-ends any PostgreSQL
 database via a PostgREST API. Dormant since ~2019; now being revived.
 
 ## Branch policy
@@ -103,7 +103,7 @@ that died on modern Node, so the build parked at `Files successfully emitted, wa
 typecheck results...` forever and type errors were silently never reported at all.)
 
 `tsconfig.json` is `strict` with `noUncheckedIndexedAccess`, `allowJs` and `checkJs: false`
-— the 16 remaining `.js` files compile but are not checked, until batch 10. One setting
+— the 15 remaining `.js` files compile but are not checked, until batch 10. One setting
 there is load-bearing at runtime: **`useDefineForClassFields: false`**. esbuild reads it
 from `tsconfig.json`, and it decides whether class property initializers compile to
 assignment (what babel-preset-react-app did) or `Object.defineProperty`. Every class
@@ -112,7 +112,7 @@ component in `src/components` predates that distinction.
 ## Linting and formatting
 
 ```bash
-pnpm lint             # eslint . --max-warnings 1491
+pnpm lint             # eslint . --max-warnings 1474
 pnpm format           # biome format --write .
 ```
 
@@ -125,11 +125,16 @@ expression". ADR 0001, decisions 4 and 5.
 
 Three things about it are deliberate and easy to mistake for sloppiness:
 
-- **The warning count is pinned.** `--max-warnings 1491` is a ratchet, not a target. Every
+- **The warning count is pinned.** `--max-warnings 1474` is a ratchet, not a target. Every
   2019 file is linted at `warn` rather than `error`, so the whole inventory stays visible
   without blocking the batch that has to fix it -- but the number can only go down. If your
   change adds warnings, `pnpm lint` fails; fix them, or say why the baseline moved. It was
-  2072 after batch 2 and 1491 after batch 3.
+  2072 after batch 2, 1491 after batch 3 and 1474 after batch 4.
+- **`eslint-plugin-react-hooks` is on, but only `rules-of-hooks` and `exhaustive-deps`.**
+  Version 7 folded the React Compiler's lint rules into the same `recommended` preset;
+  those describe a target this codebase has not reached and belong with batch 10, which
+  is where ADR 0001 puts the compiler. See the comment on `reactHooksRules` in
+  `eslint.config.js`.
 - **Which files get the grace period is an explicit list**, not a glob: `.js`/`.jsx`
   everywhere, plus the five pre-2026 TypeScript files named in `legacyTypeScriptFiles`, and
   only for the rules they already trip. Any **new** `.ts`/`.tsx` file is held to the full
@@ -153,11 +158,26 @@ pnpm test               # vitest run
 pnpm test:watch         # vitest
 ```
 
-Vitest with jsdom, configured in the `test` block of `vite.config.ts`. 10 files, 64 tests:
-render smoke tests for `App`, `LeftPane`, `RightPane`, `DataTable` and `LoginDialog`, plus
+Vitest with jsdom, configured in the `test` block of `vite.config.ts`. 11 files, 71 tests:
+render smoke tests for `App`, `LeftPane`, `RightPane`, `DataTable` and `LoginDialog`,
 batch 3's boundary suite -- `src/api/schemas.test.ts` (the Zod schemas against captured real
 PostgREST responses), `client.test.ts` (the failure taxonomy), `messages.test.ts`,
-`queries.test.ts` (cancellation and deduplication) and `src/components/DbSchema.test.tsx`.
+`queries.test.ts` (row cancellation) and `src/components/DbSchema.test.tsx` -- and batch
+4's `src/api/hooks.test.tsx` (the four `Read<T>` states, deduplication, token-keyed
+caching, abort-on-unmount).
+
+Two of them are regression pins worth knowing about before you touch a lifecycle:
+
+- **`src/App.test.js` asserts that React's legacy-lifecycle warning names `ReactTable`
+  and `ReactTablePagination` and nothing else.** `src/setupTests.js` captures those
+  warnings through `src/testUtils/lifecycleWarnings.ts` instead of printing them, and the
+  test reads the captured component list. Reintroduce `componentWillReceiveProps` in an
+  application component and this fails by name.
+- **`DbSchema.test.tsx`'s "selecting the first table settles"** counts `changeTable`
+  calls under `StrictMode`. It exists because the first version of batch 4's
+  `componentDidUpdate` conversion made `state.table` and `props.table` chase each other
+  forever through `setState` callbacks -- which React's update-depth guard never catches,
+  because no render is involved. The symptom was a hung test run, not a failure.
 
 They need no backend: `src/setupTests.js` installs the fake PostgREST in
 `src/testUtils/postgrest.js` by swapping `globalThis.fetch`. That is deliberately
@@ -170,13 +190,53 @@ batch 3 replaced axios with `fetch`, so the hook moved but the principle did not
 Everything that crosses the network goes through `src/api/client.ts` (`fetch` +
 `AbortController`), is validated by `src/api/schemas.ts` (Zod), fails as one of the six
 kinds in `src/api/errors.ts`, and is explained to the user by `src/api/messages.ts`.
-TanStack Query sits on top in `src/api/queries.ts`, used imperatively
-(`queryClient.query` / `cancelQueries`) because every component is still a React 16 class.
-**Do not add `useQuery` before batch 4 lands React 18** -- its hooks call
-`React.useSyncExternalStore`, which React 16.13 does not have.
+
+TanStack Query sits on top in two layers. `src/api/hooks.ts` is the one to reach for:
+`useOpenApiDocument`, `useForeignKeys` and `usePrimaryKeys` return a `Read<T>` -- one of
+`skipped | pending | success | failure`. `skipped` is the state TanStack has no word for
+and this application needs, because `config.json` can switch the foreign-key and
+primary-key endpoints off entirely, and a database that was never asked has not failed.
+`src/api/queries.ts` keeps the `QueryClient`, the cache keys, and `queryRows` /
+`cancelRowQueries`, which are still imperative: rows are fetched on a button press
+against a freshly composed URL, which is a command rather than a subscription, and batch
+7 rewrites that component anyway.
+
+A class component cannot call a hook. The pattern used in `DbSchema.tsx` is a small
+function-component wrapper that calls the hooks and passes the results down as props to
+the class -- which is how a 950-line React 16 class got onto `useQuery` without being
+rewritten. Copy that shape rather than converting a whole component to hooks in passing.
 
 `axios` and `axios-cancel` are gone. If you need a new endpoint, add it to `client.ts` with
 a schema; do not call `fetch` from a component.
+
+## React 18, StrictMode, and lifecycles
+
+`src/index.tsx` is the entry point: one `createRoot`, wrapped in `<StrictMode>`. Before
+batch 4 there were two `ReactDOM.render` calls into `#root` -- one at module scope in
+`components/App.tsx` and one here -- which the legacy renderer merged into a wasted
+full-tree render, and which `createRoot` would have turned into two independent roots.
+Do not render from module scope again.
+
+**StrictMode double-invokes renders and simulates a mount/unmount/mount in development.**
+That is not a bug and it is not the double mount above; it is React checking that
+mounting is idempotent. It found two real leaks in this codebase (a portal `<div>` that
+was never removed, and a `<style>` element injected per construction), so treat anything
+it surfaces as a genuine finding rather than noise. Production mounts once.
+
+No application component uses `componentWillReceiveProps` any more. The two rules that
+made the conversions behaviour-preserving, both documented at each call site:
+
+- `componentWillReceiveProps` fired **only when the parent re-rendered**;
+  `getDerivedStateFromProps` and `componentDidUpdate` also fire after the component's own
+  `setState`. React reuses the same props object for a self-inflicted re-render, so
+  `props === state.lastProps` (in `getDerivedStateFromProps`) or `prevProps === this.props`
+  (in `componentDidUpdate`) is the exact test for "did the parent send this?".
+- Inside the old lifecycle, `this.props` was the **old** props and `this.state` the
+  **pre-update** state -- but `this.props` inside a `setState` callback was already the
+  new one, because the callback runs after the commit.
+
+`RightPane.js`'s sixteen string refs became one `createRef()`. StrictMode reports string
+refs on every mount, so they could not stay; batch 7 deletes the component regardless.
 
 ## Backend: offline by default, or run it locally
 
