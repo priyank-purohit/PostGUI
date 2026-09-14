@@ -9,8 +9,8 @@
     "noEmit": true,
     "jsx": "react-jsx",
 
-    // 16 of the 26 source files are still plain JavaScript. They are compiled but not
-    // type-checked; batch 10 closes this.
+    // 11 of the 51 files under src/ are still plain JavaScript. They are compiled but
+    // not type-checked; batch 10 closes this.
     "allowJs": true,
     "checkJs": false,
 

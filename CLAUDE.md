@@ -95,7 +95,7 @@ that died on modern Node, so the build parked at `Files successfully emitted, wa
 typecheck results...` forever and type errors were silently never reported at all.)
 
 `tsconfig.json` is `strict` with `noUncheckedIndexedAccess`, `allowJs` and `checkJs: false`
-— the 13 remaining `.js` files compile but are not checked, until batch 10. One setting
+— the 11 remaining `.js` files compile but are not checked, until batch 10. One setting
 there is load-bearing at runtime: **`useDefineForClassFields: false`**. esbuild reads it
 from `tsconfig.json`, and it decides whether class property initializers compile to
 assignment (what babel-preset-react-app did) or `Object.defineProperty`. Every class
@@ -104,7 +104,7 @@ component in `src/components` predates that distinction.
 ## Linting and formatting
 
 ```bash
-pnpm lint             # eslint . --max-warnings 874
+pnpm lint             # eslint . --max-warnings 586
 pnpm format           # biome format --write .
 ```
 
@@ -117,13 +117,15 @@ expression". ADR 0001, decisions 4 and 5.
 
 Three things about it are deliberate and easy to mistake for sloppiness:
 
-- **The warning count is pinned.** `--max-warnings 874` is a ratchet, not a target. Every
+- **The warning count is pinned.** `--max-warnings 586` is a ratchet, not a target. Every
   2019 file is linted at `warn` rather than `error`, so the whole inventory stays visible
   without blocking the batch that has to fix it -- but the number can only go down. If your
   change adds warnings, `pnpm lint` fails; fix them, or say why the baseline moved. It was
   2072 after batch 2, 1491 after batch 3, 1474 after batch 4, 1473 after batch 5, 1108
-  after batch 6, which converted `DataTable.js` (365 of them) to TypeScript, and 874 after
-  batch 7, which converted `RightPane.js` (229) and deleted `src/vendor/jquery.js` (2).
+  after batch 6, which converted `DataTable.js` (365 of them) to TypeScript, 874 after
+  batch 7, which converted `RightPane.js` (229) and deleted `src/vendor/jquery.js` (2),
+  and 586 after batch 8, which converted `Downloads.js` (235) and deleted
+  `src/components/WebWorker.js` (53).
 - **`eslint-plugin-react-hooks` is on, but only `rules-of-hooks` and `exhaustive-deps`.**
   Version 7 folded the React Compiler's lint rules into the same `recommended` preset;
   those describe a target this codebase has not reached and belong with batch 10, which
@@ -152,7 +154,7 @@ pnpm test               # vitest run
 pnpm test:watch         # vitest
 ```
 
-Vitest with jsdom, configured in the `test` block of `vite.config.ts`. 13 files, 143 tests:
+Vitest with jsdom, configured in the `test` block of `vite.config.ts`. 15 files, 185 tests:
 render smoke tests for `App`, `LeftPane`, `RightPane` and `LoginDialog`, batch 6's
 `DataTable.test.tsx` (row keying, the no-primary-key fallback, read-only cells),
 batch 3's boundary suite -- `src/api/schemas.test.ts` (the Zod schemas against captured real
@@ -161,7 +163,9 @@ PostgREST responses), `client.test.ts` (the failure taxonomy), `messages.test.ts
 4's `src/api/hooks.test.tsx` (the four `Read<T>` states, deduplication, token-keyed
 caching, abort-on-unmount), and batch 7's `src/utils/queryRules.test.ts` (the saved-query
 schema against 20 kinds of malformed input, the jQuery-QueryBuilder conversion, and the
-composed PostgREST filter) and `src/utils/library.test.ts` (the column type mapping).
+composed PostgREST filter) and `src/utils/library.test.ts` (the column type mapping), and
+batch 8's `src/utils/exportFormats.test.ts` (34: every quirk of the CSV, XML, JSON, FASTA
+and clipboard output, and the file-name generator) and `src/utils/download.test.ts` (8).
 
 Five of them are regression pins worth knowing about before you touch a lifecycle,
 the grid or the query builder:
@@ -333,6 +337,40 @@ gone from the project, along with `dot`, `src/vendor/`, `patches/` and
   It imports `query-builder.css`, not the layout-only file: diffed, the full one adds only
   a border and background on `.ruleGroup`, the drag-and-drop indicators, and the colour of
   the branch lines the layout file draws but never makes visible.
+
+## The export path is `src/utils/exportFormats.ts`, and it owns the bytes
+
+Batch 8 rewrote the downloads pane. `json2csv`, `js2xmlparser`, `downloadjs` and
+`react-copy-to-clipboard` are gone; `Downloads.js` (1,266 lines, 235 lint warnings) is
+`Downloads.tsx` (617); `src/components/WebWorker.js` is deleted.
+
+- **`exportFormats.ts` is pure and generates chunks, not documents.** `delimitedChunks`,
+  `jsonChunks`, `xmlChunks`, `fastaChunks` yield one string per row; `blobFromChunks`
+  (`utils/download.ts`) pulls them through a `ReadableStream` into a `Blob`, so peak
+  JavaScript memory is one row rather than the two full copies `json2csv.parse(rows)` plus
+  `downloadjs` used to hold. `columnValues` and `exportFileName` live there too.
+- **The output is byte-identical to the 2019 libraries, quirks and all**, and the quirks
+  are the interesting part: every string cell is quoted whether or not it needs to be, a
+  `null` cell is empty while an empty-string cell is `""`, an array cell is JSON with its
+  quotes doubled, XML escapes `&` and `<` but deliberately not `>`, and `null` in XML is
+  the *text* `null`. `exportFormats.test.ts` pins each one. Verified against the live
+  database up to 51,805 rows; see `report/batches/08-exports.md` §3.
+- **`blobFromChunks` keeps the thrown error on the side and rethrows it.** A generator
+  that throws mid-stream errors the stream, and a `Response` whose body errored rejects
+  `.blob()` with a bare `TypeError: Failed to fetch`. Without the `failure` variable the
+  pane reports that instead of the real reason.
+- **There is no `resolve.alias` in `vite.config.ts` any more**, and the comment where it
+  used to be says why there was one.
+- **No web worker, and that is measured, not assumed.** Generating the CSV for 259,025
+  rows takes 71 ms on the main thread and `postMessage`-ing the same rows to a worker and
+  back takes 27 ms, so a worker would move about 44 ms of an operation whose dominant cost
+  (688 ms) is the browser building the blob, off-thread already. Only XML (342 ms) is
+  large enough to be worth a thought. The file that was deleted had never run: every call
+  site was commented out in 2019 and it referenced `workercode` while defining
+  `workercod`.
+- **`document.execCommand("copy")` survives in one place**, `HistoryPane.tsx`'s
+  share-link button, because making it `navigator.clipboard` means making
+  `handleShareClick` async and that file is batch 10's.
 
 ## MUI 7, and the theme that exists only to pin v4's defaults
 
