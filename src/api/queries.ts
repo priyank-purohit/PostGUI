@@ -1,46 +1,36 @@
 /**
- * TanStack Query on top of `client.ts`.
+ * The `QueryClient`, the cache keys, and what is left of the imperative surface.
  *
- * ADR 0001 picks TanStack Query for server state. It arrives in this batch at the
- * imperative surface -- `queryClient.query` / `cancelQueries` -- rather than as
- * `useQuery`, because every component in `src/components` is still a React 16 class and
- * hooks cannot be called from one. What that already buys:
+ * ADR 0001 picks TanStack Query for server state. Batch 3 could only reach it
+ * imperatively (`queryClient.query`), because every component was a React 16 class and
+ * v5's hooks call `React.useSyncExternalStore`. Batch 4 landed React 18 and moved the
+ * three schema reads to `useQuery` in `src/api/hooks.ts`.
+ *
+ * What still calls `queryRows` imperatively, and why: rows are fetched when the user
+ * presses Submit, against a URL the query builder has just composed, with `staleTime: 0`
+ * so pressing it twice asks the server twice. That is a command, not a subscription --
+ * `useMutation` is the closer fit, and `RightPane` is rewritten wholesale in batch 7 for
+ * react-querybuilder, so the rows path is deliberately left alone here rather than
+ * converted twice.
+ *
+ * What the client buys either way:
  *
  * - **Deduplication.** `DbSchema` and `RightPane` both need the OpenAPI document; the
- *   second caller now joins the first request instead of issuing its own.
- * - **Cancellation without a global.** `cancelQueries({ queryKey })` aborts the
- *   `AbortSignal` TanStack Query passes into the query function, which is what replaced
- *   `axios-cancel`'s mutate-the-global-instance trick.
+ *   second caller joins the first request instead of issuing its own.
+ * - **Cancellation without a global.** The `AbortSignal` TanStack passes into the query
+ *   function replaced `axios-cancel`'s mutate-the-global-instance trick.
  * - **A cache that survives a database switch**, so flipping back to a database that has
  *   already been read redraws the tree without a round trip.
- *
- * `QueryClientProvider` is mounted in `components/App.tsx` even though nothing consumes
- * the context yet, so that batch 4 can turn these calls into `useQuery` by deleting code
- * rather than adding wiring.
- *
- * **React 16 caveat, recorded honestly:** `@tanstack/react-query@5` declares
- * `peerDependencies: { react: "^18 || ^19" }` and its hooks call
- * `React.useSyncExternalStore`, which React 16.13 does not have. The imperative client
- * and `QueryClientProvider` (`createContext` + `useEffect`) do not, which is why this is
- * safe today and why no `useQuery` may be added before batch 4 lands React 18.
  */
 import { CancelledError, QueryClient } from "@tanstack/react-query";
 
 import { isAborted } from "./errors";
 
 import {
-  fetchForeignKeys,
-  fetchOpenApiDocument,
-  fetchPrimaryKeys,
   fetchRows,
   type FetchRowsOptions,
   type RowsResult,
 } from "./client";
-import type {
-  ForeignKey,
-  OpenApiDocument,
-  PrimaryKeyEntry,
-} from "./schemas";
 
 /**
  * `retry: false` is deliberate. The default three retries with backoff would turn
@@ -79,35 +69,13 @@ export const postgrestKeys = {
   rows: (url: string) => ["postgrest", "rows", url] as const,
 };
 
-export function queryOpenApiDocument(
-  baseUrl: string,
-  jwt: string | null | undefined,
-): Promise<OpenApiDocument> {
-  return queryClient.query({
-    queryKey: postgrestKeys.openApi(baseUrl, jwt),
-    queryFn: ({ signal }) => fetchOpenApiDocument(baseUrl, { token: jwt, signal }),
-  });
-}
-
-export function queryForeignKeys(
-  baseUrl: string,
-  jwt: string | null | undefined,
-): Promise<ForeignKey[]> {
-  return queryClient.query({
-    queryKey: postgrestKeys.foreignKeys(baseUrl, jwt),
-    queryFn: ({ signal }) => fetchForeignKeys(baseUrl, { token: jwt, signal }),
-  });
-}
-
-export function queryPrimaryKeys(
-  baseUrl: string,
-  jwt: string | null | undefined,
-): Promise<PrimaryKeyEntry[]> {
-  return queryClient.query({
-    queryKey: postgrestKeys.primaryKeys(baseUrl, jwt),
-    queryFn: ({ signal }) => fetchPrimaryKeys(baseUrl, { token: jwt, signal }),
-  });
-}
+/*
+ * `queryOpenApiDocument`, `queryForeignKeys` and `queryPrimaryKeys` used to sit here.
+ * They were the imperative stand-ins `DbSchema` called from `componentDidMount` and
+ * `componentWillReceiveProps`; `useOpenApiDocument`, `useForeignKeys` and
+ * `usePrimaryKeys` in `src/api/hooks.ts` replaced them outright, so they are deleted
+ * rather than left as a second way to ask the same question.
+ */
 
 /**
  * Rows are `staleTime: 0`: pressing Submit twice must ask the server twice, because the
@@ -142,7 +110,10 @@ export function cancelRowQueries(): Promise<void> {
   return queryClient.cancelQueries({ queryKey: ["postgrest", "rows"] });
 }
 
-/** Aborts every in-flight request for one database. Replaces `axios.cancelAll()`. */
-export function cancelDatabaseQueries(baseUrl: string): Promise<void> {
-  return queryClient.cancelQueries({ queryKey: postgrestKeys.database(baseUrl) });
-}
+/*
+ * `cancelDatabaseQueries(baseUrl)` used to sit here, called from
+ * `DbSchema.componentWillUnmount`. Batch 4 deleted it: `DbSchema` reads the database
+ * with `useQuery` now, and TanStack aborts a fetching query's signal itself when the
+ * last observer of that query goes away. `postgrestKeys.database` is kept because it is
+ * the prefix the three schema keys are built on.
+ */

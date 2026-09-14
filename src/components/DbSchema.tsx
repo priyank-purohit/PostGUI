@@ -18,14 +18,16 @@ import VisibilityOffIcon from "@material-ui/icons/VisibilityOff";
 import React, { Component } from "react";
 
 import { failureOf, type ApiFailure } from "../api/errors";
-import { describeEmpty, describeFailure, type Endpoint } from "../api/messages";
 import {
-  cancelDatabaseQueries,
-  isCancellation,
-  queryForeignKeys,
-  queryOpenApiDocument,
-  queryPrimaryKeys,
-} from "../api/queries";
+  dataOf,
+  isSettled,
+  useForeignKeys,
+  useOpenApiDocument,
+  usePrimaryKeys,
+  type Read,
+} from "../api/hooks";
+import { describeEmpty, describeFailure, type Endpoint } from "../api/messages";
+import { isCancellation } from "../api/queries";
 import type {
   ForeignKey,
   OpenApiDefinitions,
@@ -45,6 +47,18 @@ export interface IDbSchemaProps {
   changeSearchTerm: (term: string) => void;
   changeDbSchemaDefinitions: (definitions: OpenApiDefinitions) => void;
   changeDbPkInfo: (pkInfo: Array<PrimaryKeyEntry>) => void;
+}
+
+/**
+ * What the class below renders from, once the three hooks in `DbSchema` (bottom of this
+ * file) have run. Splitting the component in two is what lets a 950-line React 16 class
+ * consume `useQuery` without being rewritten as a function component: the hooks live in
+ * a small wrapper, and the class receives their results as ordinary props.
+ */
+interface IDbSchemaViewProps extends IDbSchemaProps {
+  schema: Read<OpenApiDocument>;
+  foreignKeys: Read<Array<ForeignKey>>;
+  primaryKeys: Read<Array<PrimaryKeyEntry>>;
 }
 
 interface ISearchResult {
@@ -88,16 +102,14 @@ interface IDbSchemaState {
  */
 type Outcome = Nullable<{ kind: ApiFailure["kind"] | "empty"; message: string }>;
 
-export default class DbSchema extends Component<
-  IDbSchemaProps,
-  IDbSchemaState
-> {
-  // Set true in DidMount, and false in WillUnmount
-  // Used to ensure that getDbSchema does not setState when component is unmounted
-  mounted = false;
+class DbSchemaView extends Component<IDbSchemaViewProps, IDbSchemaState> {
+  // The `mounted` flag that used to live here -- set in componentDidMount, cleared in
+  // componentWillUnmount, checked before every setState so a late response could not
+  // write to an unmounted component -- is gone. `useQuery` owns that now; see
+  // src/api/hooks.ts.
   timer: Nullable<ReturnType<typeof setTimeout>> = null;
 
-  constructor(props: IDbSchemaProps) {
+  constructor(props: IDbSchemaViewProps) {
     super(props);
     this.state = {
       table: props.table,
@@ -116,34 +128,68 @@ export default class DbSchema extends Component<
   }
 
   componentDidMount(): void {
-    this.mounted = true;
-    // Save the database schema to state for future access
-    const url = lib.getDbConfig(this.props.dbIndex, "url");
-    if (url !== null) {
-      void this.getDbSchema(url, this.props.token);
-    }
+    // A cached answer can already be present on the very first render -- RightPane asks
+    // for the same OpenAPI document, and TanStack Query hands the second caller the
+    // first one's result -- so the reads have to be consumed here as well as in
+    // componentDidUpdate, or a warm cache would paint nothing.
+    this.consumeReads(null);
   }
 
   componentWillUnmount(): void {
-    // Was `axios.cancelAll()`, which only worked because RightPane.js installed
-    // axios-cancel onto the global axios instance at module scope -- rendering DbSchema
-    // without importing RightPane first threw. Cancellation is now per-query and this
-    // component owns it.
-    const url = lib.getDbConfig(this.props.dbIndex, "url");
-    if (url !== null) {
-      void cancelDatabaseQueries(url);
-    }
+    // `cancelDatabaseQueries(url)` used to live here (and `axios.cancelAll()` before
+    // that, which only worked because RightPane.js installed axios-cancel onto the
+    // global axios instance at module scope). Neither is needed now: TanStack Query
+    // aborts a fetching query's signal when its last observer unmounts.
     if (this.timer !== null) {
       clearTimeout(this.timer);
     }
-    this.mounted = false;
   }
 
-  // React 16 lifecycle. The migration to getDerivedStateFromProps is batch 4's work,
-  // per ADR 0001's Context table; this batch deliberately leaves it alone.
-  componentWillReceiveProps(newProps: IDbSchemaProps): void {
+  /**
+   * Was `componentWillReceiveProps`, and it is shorter by two branches.
+   *
+   * The database-changed branch no longer re-issues the three requests, and the
+   * token-changed branch is gone outright: both the base URL and the JWT are part of
+   * the TanStack cache key, so changing either produces a new query and the wrapper at
+   * the bottom of this file hands down the new result. What is left here is the local
+   * state that has to be cleared when the user switches database, plus the two branches
+   * that were never about fetching at all.
+   *
+   * The work is side-effecting -- it calls three of the parent's callbacks -- so
+   * `componentDidUpdate` is the right lifecycle, not `getDerivedStateFromProps`.
+   * `prevProps` is the old `this.props` and `this.props` is the old `newProps`.
+   */
+  componentDidUpdate(prevProps: IDbSchemaViewProps): void {
+    this.consumeReads(prevProps);
+
+    /**
+     * The guard the other conversions in this batch carry, and the one place where
+     * leaving it out did visible damage rather than wasted work.
+     *
+     * `componentWillReceiveProps` fired only when the parent re-rendered.
+     * `componentDidUpdate` also fires after this component's own `setState` -- and
+     * `handleTableClick` sets `state.table` and *then*, from the `setState` callback,
+     * tells the parent via `changeTable`. Between those two there is one render with the
+     * new state and the old props, and the branch below reads exactly that pair. The
+     * first version of this conversion oscillated forever on it:
+     *
+     *     click(actor) state.table=""      props.table=""
+     *     click("")    state.table="actor" props.table=""      <- this render
+     *     click(actor) state.table=""      props.table="actor"
+     *     click("")    state.table="actor" props.table=""      ...
+     *
+     * React never caught it, because each turn of the loop went through a `setState`
+     * callback rather than a render, so the "Maximum update depth exceeded" guard never
+     * tripped -- it simply pegged a CPU. `src/App.test.js` hung, which is how it was
+     * found. React reuses the same props object for a self-inflicted re-render, so
+     * identity is the exact test for "did the parent send this?".
+     */
+    if (prevProps === this.props) {
+      return;
+    }
+
     // If the database was changed, re do the whole view and update parent components too
-    if (this.props.dbIndex !== newProps.dbIndex) {
+    if (prevProps.dbIndex !== this.props.dbIndex) {
       this.setState(
         {
           table: "",
@@ -157,24 +203,17 @@ export default class DbSchema extends Component<
         () => {
           this.props.changeTable("");
           this.props.changeColumns([]);
-          const url = lib.getDbConfig(newProps.dbIndex, "url");
-          if (url !== null) {
-            void this.getDbSchema(url, newProps.token);
-          }
           this.updateVisibleColumns();
           this.handleSearchClose();
         },
       );
-    } else if (this.state.table !== newProps.table) {
-      this.setState({ table: newProps.table });
-      this.handleTableClick(newProps.table);
-    } else if (this.props.searchTerm !== newProps.searchTerm) {
-      this.setState({ searchResults: this.searchTablesColumnsFK(newProps.searchTerm) });
-    } else if (this.props.token !== newProps.token) {
-      const url = lib.getDbConfig(newProps.dbIndex, "url");
-      if (url !== null) {
-        void this.getDbSchema(url, newProps.token);
-      }
+    } else if (this.state.table !== this.props.table) {
+      this.setState({ table: this.props.table });
+      this.handleTableClick(this.props.table);
+    } else if (prevProps.searchTerm !== this.props.searchTerm) {
+      this.setState({
+        searchResults: this.searchTablesColumnsFK(this.props.searchTerm),
+      });
     }
   }
 
@@ -285,7 +324,7 @@ export default class DbSchema extends Component<
   searchTables(searchTerm: string): Array<string> {
     const matches = new Set<string>();
 
-    for (const splitTerm of DbSchema.splitTerms(searchTerm)) {
+    for (const splitTerm of DbSchemaView.splitTerms(searchTerm)) {
       for (const table of this.state.tables) {
         // First search the raw table names as returned by API
         if (table.toLowerCase().indexOf(splitTerm) > -1) {
@@ -311,7 +350,7 @@ export default class DbSchema extends Component<
   searchColumns(searchTerm: string): Array<[string, Array<string>]> {
     const matchesByTable = new Map<string, Set<string>>();
 
-    for (const splitTerm of DbSchema.splitTerms(searchTerm)) {
+    for (const splitTerm of DbSchemaView.splitTerms(searchTerm)) {
       for (const table of this.state.tables) {
         for (const column of this.state.columnsByTable[table] ?? []) {
           // First search raw table column names
@@ -392,29 +431,149 @@ export default class DbSchema extends Component<
   }
 
   ////////////////////////////////////////////////////////////////////////////////////////////////////
-  // HTTP Methods
+  // Reading the database
   ////////////////////////////////////////////////////////////////////////////////////////////////////
 
   /**
-   * Reads everything this component needs from one database.
+   * Copies whatever has arrived since the last render into state, and reports once.
    *
-   * The three requests still go out together -- the schema tree paints as soon as the
-   * OpenAPI document lands -- but the *messages* are collected and reported once, after
-   * all three settle. That is what makes "the server is down" a single accurate sentence
-   * instead of three wrong ones racing each other into the same snackbar.
+   * This replaces `getDbSchema` and the three `loadX` methods it awaited. The requests
+   * themselves are gone from this class entirely -- `DbSchema` at the bottom of the file
+   * issues them with `useQuery` -- so what is left is the part that was never about HTTP:
+   * deciding what changed, and what to say about it.
+   *
+   * `prev` is `null` on mount, where there is no previous props object but there may
+   * already be a cached answer.
    */
-  async getDbSchema(url: string, token: Nullable<string>): Promise<void> {
-    const outcomes = await Promise.all([
-      this.loadOpenApiDocument(url, token),
-      this.loadForeignKeys(url, token),
-      this.loadPrimaryKeys(url, token),
-    ]);
+  private consumeReads(prev: Nullable<IDbSchemaViewProps>): void {
+    const { schema, foreignKeys, primaryKeys } = this.props;
 
-    if (!this.mounted) {
-      return;
+    if (
+      schema.status === "success" &&
+      dataOf(prev?.schema) !== schema.data
+    ) {
+      const document = schema.data;
+      this.setState({ dbSchema: document }, () => {
+        this.parseDbSchema(document);
+      });
     }
 
-    const reported = outcomes.filter((outcome) => outcome !== null);
+    if (
+      foreignKeys.status === "success" &&
+      dataOf(prev?.foreignKeys) !== foreignKeys.data
+    ) {
+      this.setState({ dbFkSchema: foreignKeys.data });
+    }
+
+    if (
+      primaryKeys.status === "success" &&
+      dataOf(prev?.primaryKeys) !== primaryKeys.data
+    ) {
+      const entries = primaryKeys.data;
+      const available = entries.length > 0;
+      this.setState(
+        { dbPkInfo: entries, primaryKeysAvailable: available },
+        () => {
+          if (available) {
+            this.props.changeDbPkInfo(entries);
+          }
+        },
+      );
+    }
+
+    // One cause, one sentence -- so nothing is said until all three reads have
+    // finished, and then only on the render where the last of them lands. Three
+    // requests failing for the same reason used to race three different (and wrong)
+    // sentences into the same snackbar; see report/batches/03-boundary.md.
+    const settledNow = DbSchemaView.allSettled(this.props);
+    const settledBefore = prev !== null && DbSchemaView.allSettled(prev);
+    if (settledNow && !settledBefore) {
+      this.report();
+    }
+  }
+
+  private static allSettled(props: IDbSchemaViewProps): boolean {
+    return (
+      isSettled(props.schema) &&
+      isSettled(props.foreignKeys) &&
+      isSettled(props.primaryKeys)
+    );
+  }
+
+  /** Turns a caught value into an `Outcome`, or rethrows what it does not recognise. */
+  private static classify(error: unknown, endpoint: Endpoint): Outcome {
+    // A cancelled request is a user action (unmount, database switch), not a fault.
+    if (isCancellation(error)) {
+      return null;
+    }
+    const failure = failureOf(error);
+    if (failure === null) {
+      throw error;
+    }
+    return { kind: failure.kind, message: describeFailure(failure, endpoint) };
+  }
+
+  /**
+   * A valid document with no `definitions` is a real PostgREST response -- see
+   * src/testUtils/fixtures/openapi-postgrest7-anonymous.json. It used to produce a blank
+   * left pane and no message at all.
+   */
+  private schemaOutcome(): Outcome {
+    const read = this.props.schema;
+    if (read.status === "failure") {
+      return DbSchemaView.classify(read.error, "schema");
+    }
+    if (read.status !== "success") {
+      return null;
+    }
+    return Object.keys(read.data.definitions).length === 0
+      ? { kind: "empty", message: describeEmpty("schema") }
+      : null;
+  }
+
+  /** Not worth a snackbar on its own -- no foreign keys simply means no chips. */
+  private foreignKeyOutcome(): Outcome {
+    const read = this.props.foreignKeys;
+    return read.status === "failure"
+      ? DbSchemaView.classify(read.error, "foreign_keys")
+      : null;
+  }
+
+  /**
+   * Bug 2, in one method.
+   *
+   * The old code did `JSON.stringify(response.data[0]["primary_keys"]) !== "[]"`. On a
+   * database whose `primary_keys()` returned `[]` -- which, before batch 1's SQL fix, was
+   * *every* real deployment, because the function read the permission-filtered
+   * `information_schema.table_constraints` -- `response.data[0]` is `undefined`, the
+   * member access threw a `TypeError`, and the `.catch` announced "Primary keys function
+   * does not exist in database".
+   *
+   * So a correct server, a correctly installed function, and a permissions problem were
+   * reported as a missing installation. That message is the reason the real bug went
+   * unnoticed from 2017 to 2025.
+   */
+  private primaryKeyOutcome(): Outcome {
+    const read = this.props.primaryKeys;
+    if (read.status === "failure") {
+      return DbSchemaView.classify(read.error, "primary_keys");
+    }
+    if (read.status !== "success") {
+      return null;
+    }
+    return read.data.length === 0
+      ? { kind: "empty", message: describeEmpty("primary_keys") }
+      : null;
+  }
+
+  /** Says at most one thing about the three reads, once they have all finished. */
+  private report(): void {
+    const reported = [
+      this.schemaOutcome(),
+      this.foreignKeyOutcome(),
+      this.primaryKeyOutcome(),
+    ].filter((outcome) => outcome !== null);
+
     if (reported.length === 0) {
       return;
     }
@@ -433,108 +592,6 @@ export default class DbSchema extends Component<
     );
   }
 
-  /** Turns a caught value into an `Outcome`, or rethrows what it does not recognise. */
-  private static classify(error: unknown, endpoint: Endpoint): Outcome {
-    // A cancelled request is a user action (unmount, database switch), not a fault.
-    if (isCancellation(error)) {
-      return null;
-    }
-    const failure = failureOf(error);
-    if (failure === null) {
-      throw error;
-    }
-    return { kind: failure.kind, message: describeFailure(failure, endpoint) };
-  }
-
-  private async loadOpenApiDocument(
-    url: string,
-    token: Nullable<string>,
-  ): Promise<Outcome> {
-    try {
-      const document = await queryOpenApiDocument(url, token);
-      if (!this.mounted) {
-        return null;
-      }
-      this.setState({ dbSchema: document }, () => {
-        this.parseDbSchema(document);
-      });
-      // A valid document with no `definitions` is a real PostgREST response -- see
-      // src/testUtils/fixtures/openapi-postgrest7-anonymous.json. It used to produce a
-      // blank left pane and no message at all.
-      return Object.keys(document.definitions).length === 0
-        ? { kind: "empty", message: describeEmpty("schema") }
-        : null;
-    } catch (error) {
-      return DbSchema.classify(error, "schema");
-    }
-  }
-
-  private async loadForeignKeys(
-    url: string,
-    token: Nullable<string>,
-  ): Promise<Outcome> {
-    // Get FK info IFF enabled in config explicitly
-    if (lib.getDbConfig(this.props.dbIndex, "foreignKeySearch") !== true) {
-      return null;
-    }
-    try {
-      const foreignKeys = await queryForeignKeys(url, token);
-      if (this.mounted) {
-        this.setState({ dbFkSchema: foreignKeys });
-      }
-      // Not worth a snackbar on its own -- no foreign keys simply means no chips.
-      return null;
-    } catch (error) {
-      return DbSchema.classify(error, "foreign_keys");
-    }
-  }
-
-  /**
-   * Bug 2, in one method.
-   *
-   * The old code did `JSON.stringify(response.data[0]["primary_keys"]) !== "[]"`. On a
-   * database whose `primary_keys()` returned `[]` -- which, before batch 1's SQL fix, was
-   * *every* real deployment, because the function read the permission-filtered
-   * `information_schema.table_constraints` -- `response.data[0]` is `undefined`, the
-   * member access threw a `TypeError`, and the `.catch` announced "Primary keys function
-   * does not exist in database".
-   *
-   * So a correct server, a correctly installed function, and a permissions problem were
-   * reported as a missing installation. That message is the reason the real bug went
-   * unnoticed from 2017 to 2025.
-   */
-  private async loadPrimaryKeys(
-    url: string,
-    token: Nullable<string>,
-  ): Promise<Outcome> {
-    // Get PK info IFF enabled in config explicitly by the primaryKeyFunction boolean
-    if (
-      lib.getDbConfig(this.props.dbIndex, "primaryKeyFunction") !== true ||
-      token === null
-    ) {
-      return null;
-    }
-    try {
-      const primaryKeys = await queryPrimaryKeys(url, token);
-      if (!this.mounted) {
-        return null;
-      }
-      const available = primaryKeys.length > 0;
-      this.setState(
-        { dbPkInfo: primaryKeys, primaryKeysAvailable: available },
-        () => {
-          if (available) {
-            this.props.changeDbPkInfo(primaryKeys);
-          }
-        },
-      );
-      return available
-        ? null
-        : { kind: "empty", message: describeEmpty("primary_keys") };
-    } catch (error) {
-      return DbSchema.classify(error, "primary_keys");
-    }
-  }
 
   ////////////////////////////////////////////////////////////////////////////////////////////////////
   // Parsing Methods
@@ -841,10 +898,11 @@ export default class DbSchema extends Component<
     this.setState(
       { snackBarVisibility: true, snackBarMessage: message },
       () => {
+        // `componentWillUnmount` clears this timer, which is what the `this.mounted`
+        // check here used to be a second line of defence for. The flag went with the
+        // move to useQuery; the clearTimeout is the part that was doing the work.
         this.timer = setTimeout(() => {
-          if (this.mounted) {
-            this.setState({ snackBarVisibility: false });
-          }
+          this.setState({ snackBarVisibility: false });
         }, 12000);
       },
     );
@@ -948,3 +1006,46 @@ const styleSheet: Record<string, React.CSSProperties> = {
     background: "white",
   },
 };
+
+/**
+ * The component the application mounts: three `useQuery` calls and the view above.
+ *
+ * This is the shape batch 3 aimed at when it mounted `QueryClientProvider` in `App.tsx`
+ * with nothing consuming it. The wrapper is a function component, so it may call hooks;
+ * `DbSchemaView` stays a class, so its 900 lines of tree rendering did not have to be
+ * rewritten in the same batch that moved React versions.
+ *
+ * The two `lib.getDbConfig` reads are the config switches that decide whether an
+ * endpoint is asked for at all. They used to be `if` statements at the top of
+ * `loadForeignKeys` and `loadPrimaryKeys`; as `enabled` flags they also mean the query
+ * never enters the cache, and `Read<T>` reports `skipped` rather than a permanent
+ * `pending`.
+ */
+export default function DbSchema(props: IDbSchemaProps): React.ReactElement {
+  const url = lib.getDbConfig(props.dbIndex, "url");
+
+  const schema = useOpenApiDocument(url, props.token);
+  const foreignKeys = useForeignKeys(
+    url,
+    props.token,
+    lib.getDbConfig(props.dbIndex, "foreignKeySearch") === true,
+  );
+  const primaryKeys = usePrimaryKeys(
+    url,
+    props.token,
+    // Primary keys are only asked for once there is a token: the function is owned by
+    // the authenticated role, and asking anonymously produced the 404 that batch 3's
+    // message taxonomy had to tell apart from a genuinely missing function.
+    lib.getDbConfig(props.dbIndex, "primaryKeyFunction") === true &&
+      props.token !== null,
+  );
+
+  return (
+    <DbSchemaView
+      {...props}
+      schema={schema}
+      foreignKeys={foreignKeys}
+      primaryKeys={primaryKeys}
+    />
+  );
+}

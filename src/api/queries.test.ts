@@ -10,11 +10,9 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import {
-  cancelDatabaseQueries,
   cancelRowQueries,
   isCancellation,
   queryClient,
-  queryOpenApiDocument,
   queryRows,
 } from "./queries";
 
@@ -61,47 +59,12 @@ describe("cancellation", () => {
     await expect(pending).rejects.toSatisfy(isCancellation);
   });
 
-  it("aborts every request for one database, without any global plugin", async () => {
-    const signals = hangingFetch();
-    const pending = queryOpenApiDocument("http://localhost:3001", null);
-
-    await new Promise((resolve) => setTimeout(resolve, 10));
-    await cancelDatabaseQueries("http://localhost:3001");
-
-    expect(signals[0]?.aborted).toBe(true);
-    await expect(pending).rejects.toSatisfy(isCancellation);
-  });
-
-  it("deduplicates concurrent requests for the same document", async () => {
-    let calls = 0;
-    globalThis.fetch = () => {
-      calls += 1;
-      return Promise.resolve(
-        new Response(JSON.stringify({ swagger: "2.0", definitions: {} })),
-      );
-    };
-
-    const [first, second] = await Promise.all([
-      queryOpenApiDocument("http://localhost:3001", null),
-      queryOpenApiDocument("http://localhost:3001", null),
-    ]);
-
-    // DbSchema and RightPane both want this document; one round trip serves both.
-    expect(calls).toBe(1);
-    expect(first).toEqual(second);
-  });
-
-  it("keys the cache by token, so logging in refetches", async () => {
-    let calls = 0;
-    globalThis.fetch = () => {
-      calls += 1;
-      return Promise.resolve(
-        new Response(JSON.stringify({ swagger: "2.0", definitions: {} })),
-      );
-    };
-
-    await queryOpenApiDocument("http://localhost:3001", null);
-    await queryOpenApiDocument("http://localhost:3001", "a.jwt.token");
-    expect(calls).toBe(2);
-  });
 });
+
+/*
+ * Three tests moved to src/api/hooks.test.tsx in batch 4, because the functions they
+ * exercised are gone: `cancelDatabaseQueries` (unmounting the last observer of a
+ * fetching query aborts it, so DbSchema no longer cancels by hand), request
+ * deduplication, and token-keyed caching are all asserted there now, through the hooks
+ * that actually make those requests today.
+ */

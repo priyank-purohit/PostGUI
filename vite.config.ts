@@ -3,7 +3,7 @@ import react from "@vitejs/plugin-react";
 import { defineConfig, transformWithEsbuild, type Plugin } from "vite";
 
 /**
- * Twelve `.js` files in the application's import graph contain JSX, plus the three `.js`
+ * Eleven `.js` files in the application's import graph contain JSX, plus the three `.js`
  * test files -- a Create React App habit that esbuild does not share. esbuild picks its
  * loader from the file extension, and the `.js` loader rejects JSX outright ("Expression
  * expected"). `@vitejs/plugin-react` does
@@ -87,21 +87,13 @@ export default defineConfig({
     // Batch 1 wrote the tests with bare `it` / `expect` and no jest imports, precisely so
     // they would run unchanged here.
     globals: true,
-    // Swaps axios's adapter for the fake PostgREST in src/testUtils/postgrest.js. Runs
-    // before any test module is evaluated, which matters because components/App.tsx
-    // renders itself into #root at import time.
+    // Swaps globalThis.fetch for the fake PostgREST in src/testUtils/postgrest.js.
+    // Runs before any test module is evaluated.
     setupFiles: ["./src/setupTests.js"],
     include: ["src/**/*.test.{js,jsx,ts,tsx}"],
-    server: {
-      deps: {
-        // @tanstack/react-query's QueryClientProvider imports `react/jsx-runtime`.
-        // React 16.14 predates the `exports` field, so that specifier only resolves
-        // with its `.js` extension under Node's ESM resolver -- and Vitest hands
-        // externalised dependencies straight to Node. Processing the package through
-        // Vite instead uses Vite's resolver, which adds the extension. This entry can
-        // go when batch 4 lands React 18.
-        inline: ["@tanstack/react-query"],
-      },
-    },
+    // Batch 3 needed `server.deps.inline: ["@tanstack/react-query"]` here, because
+    // React 16.14 predates the `exports` field: Vitest hands externalised dependencies
+    // to Node's ESM resolver, which could not resolve TanStack's bare
+    // `import "react/jsx-runtime"`. React 18 ships an `exports` map, so it resolves.
   },
 });
