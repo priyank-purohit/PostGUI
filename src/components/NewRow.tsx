@@ -86,8 +86,7 @@ export interface NewRowProps {
     columnChanged: string,
     oldValue: JsonValue | undefined,
     newValue: JsonValue | undefined,
-    notes: string,
-    userName: string
+    notes: string
   ) => Promise<void>;
 }
 
@@ -242,8 +241,7 @@ export default function NewRow(props: NewRowProps): React.ReactElement {
         "ROW_INSERT",
         "{}",
         inserted,
-        "ROW INSERTED.",
-        "public"
+        "ROW INSERTED."
       );
     },
     [dbIndex, postReqToChangeLog, primaryKeys, table]
@@ -334,8 +332,11 @@ export default function NewRow(props: NewRowProps): React.ReactElement {
       <DialogContent>
         {error !== null && (
           <Paper id="errorPaper" style={styleSheet.paperError} elevation={4}>
+            {/* `component="h3"`: the dialog's own title is the `h2`. axe's
+                `heading-order` flags an `h6` following it. */}
             <Typography
               variant="subtitle1"
+              component="h3"
               style={styleSheet.paperMarginTopLeft}
             >
               Request Denied
@@ -364,7 +365,11 @@ export default function NewRow(props: NewRowProps): React.ReactElement {
           this batch: `subtitle1`'s line-height is 1.75 against `body1`'s 1.5, so the
           label and everything below it sit 4px lower. See report/batches/10-close-types.md.
         */}
-        <Typography variant="subtitle1" style={styleSheet.cardMarginTopBottom}>
+        <Typography
+          variant="subtitle1"
+          component="h3"
+          style={styleSheet.cardMarginTopBottom}
+        >
           New Row
         </Typography>
 

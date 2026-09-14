@@ -63,7 +63,15 @@
  * still aborts it and the Cancel affordance is unchanged.
  */
 import type React from "react";
-import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
+import {
+  Suspense,
+  lazy,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import Box from "@mui/material/Box";
 import type { Theme } from "@mui/material/styles";
@@ -284,6 +292,30 @@ export function RightPane(props: RightPaneProps): React.ReactElement {
 
   const databaseUrl = lib.getDbConfig(dbIndex, "url") ?? "";
 
+  /**
+   * The URL of the most recently *issued* row request, so that a response from an older
+   * one can be thrown away.
+   *
+   * **This is a real race and `e2e/edit.spec.ts` found it**, reproducibly about one run in
+   * six. Two requests can be in flight for the same table at once, by design: the effect
+   * below falls back to a ten-row preview while `columns` is still empty, because
+   * composing a filter against columns nothing has verified is worse than showing
+   * something. When the columns arrive the effect runs again and issues the real query.
+   *
+   * A `useMutation` does not cancel its predecessor, and nothing ordered the two. Logging
+   * in is what makes it visible: the OpenAPI document is keyed on the token, so a login
+   * refetches the schema, the effect re-runs, and a second preview goes out. If that
+   * preview lands after the query, its ten unfiltered rows replace the query's results --
+   * **while the address bar still says the query**. Right link, wrong rows, which is the
+   * mirror image of the bug batch 9's `selectTable` guard fixed.
+   *
+   * A ref rather than a dependency: this is not something a render reads, it is a fact
+   * about which request is current, and it is written in the same statement that issues
+   * one. `RowsView.table` already guards the analogous mistake one level up (rows from
+   * the table you just left); this guards rows from the request you just replaced.
+   */
+  const latestRequestUrl = useRef("");
+
   const rowsRequest = useMutation({
     mutationFn: (request: RowRequest): Promise<RowsResult> =>
       queryRows(request.url, {
@@ -291,11 +323,18 @@ export function RightPane(props: RightPaneProps): React.ReactElement {
         token: isLoggedIn ? token : null,
       }),
     onSuccess: (result: RowsResult, request: RowRequest) => {
+      if (request.url !== latestRequestUrl.current) {
+        return;
+      }
       setView(viewOf(request.table, result));
     },
-    onError: (error: unknown) => {
+    onError: (error: unknown, request: RowRequest) => {
       // Cancelling is what the Cancel affordance does; it is not a failure.
       if (isCancellation(error)) {
+        return;
+      }
+      // A superseded request's failure is not this view's failure either.
+      if (request.url !== latestRequestUrl.current) {
         return;
       }
       setView(EMPTY_VIEW);
@@ -379,6 +418,7 @@ export function RightPane(props: RightPaneProps): React.ReactElement {
         : `${databaseUrl}/${table}?${filter}&limit=${String(limit)}`;
 
     setUrl(target);
+    latestRequestUrl.current = target;
     requestRows({
       url: target,
       table,
@@ -478,6 +518,9 @@ export function RightPane(props: RightPaneProps): React.ReactElement {
       return;
     }
     void invalidateRowQueries().then(() => {
+      // Same URL, so this does not supersede anything -- but it re-asserts which request
+      // is current, in case a stale one is still in flight. See `latestRequestUrl`.
+      latestRequestUrl.current = url;
       requestRows({ url, table, exactCount: exactRowCount });
     });
   }, [exactRowCount, requestRows, table, url]);
@@ -542,11 +585,22 @@ export function RightPane(props: RightPaneProps): React.ReactElement {
           : "No rows found";
 
   return (
-    <div style={styleSheet.middlePaperSection}>
+    // `<main>` rather than `<div>`: see the note in LeftPane.tsx. Block-level either way,
+    // so nothing about the layout moves.
+    <main style={styleSheet.middlePaperSection}>
       <Paper style={paperStyle} elevation={5}>
         <CardHeader title={tableDisplayName} subheader={tableDescription} />
 
-        <Typography variant="subtitle1" style={styleSheet.cardMarginLeftTop}>
+        {/*
+          `component="h2"` on the section titles. MUI maps `subtitle1` to `<h6>`, so
+          before batch 11 the document's entire outline was a flat run of h6s under no h1
+          at all.
+        */}
+        <Typography
+          variant="subtitle1"
+          component="h2"
+          style={styleSheet.cardMarginLeftTop}
+        >
           Query Builder
         </Typography>
         <Box id="query-builder" sx={styleSheet.queryBuilder}>
@@ -559,7 +613,11 @@ export function RightPane(props: RightPaneProps): React.ReactElement {
           </Suspense>
         </Box>
 
-        <Typography variant="body1" style={styleSheet.cardMarginLeftTop}>
+        <Typography
+          variant="body1"
+          component="h2"
+          style={styleSheet.cardMarginLeftTop}
+        >
           Options
         </Typography>
 
@@ -612,7 +670,11 @@ export function RightPane(props: RightPaneProps): React.ReactElement {
           </Grid>
         </Grid>
 
-        <Typography variant="subtitle1" style={styleSheet.cardMarginLeftTop}>
+        <Typography
+          variant="subtitle1"
+          component="h2"
+          style={styleSheet.cardMarginLeftTop}
+        >
           Query Results
         </Typography>
 
@@ -667,7 +729,7 @@ export function RightPane(props: RightPaneProps): React.ReactElement {
         ]}
         slotProps={{ content: { "aria-describedby": "message-id" } }}
       />
-    </div>
+    </main>
   );
 }
 

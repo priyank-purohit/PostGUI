@@ -105,8 +105,7 @@ export interface EditCardProps {
     columnChanged: string,
     oldValue: JsonValue | undefined,
     newValue: JsonValue | undefined,
-    notes: string,
-    userName: string
+    notes: string
   ) => Promise<void>;
 }
 
@@ -310,8 +309,10 @@ export default function EditCard(props: EditCardProps): React.ReactElement {
   return (
     <>
       <Paper elevation={2} style={styleSheet.topMargin}>
+        {/* `component="h2"`: see the note in RightPane.tsx on the document outline. */}
         <Typography
           variant="subtitle1"
+          component="h2"
           style={styleSheet.cardcardMarginLeftTop}
         >
           Edit Table Contents

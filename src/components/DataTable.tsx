@@ -563,9 +563,23 @@ export default class DataTable extends Component<
      * was untyped, so nothing looked.
      */
     newValue: JsonValue | undefined,
-    notes: string,
-    userName: string
+    notes: string
   ): Promise<void> => {
+    /**
+     * The user name is read here rather than passed in, and that is a fix.
+     *
+     * It used to be the ninth parameter, supplied by each of the three call sites. Two of
+     * them passed `this.props.userName`; `NewRow` passed the string literal `"public"`,
+     * so **every row inserted through the New Row dialog was audited as `public`** no
+     * matter who was logged in. Found by `e2e/edit.spec.ts`, which read the audit row back
+     * out of PostgreSQL and got `public` where it expected `admin@postgui.local`.
+     *
+     * A change log that records the wrong user is worse than no change log, and a
+     * parameter every caller is supposed to fill in with the same value is a parameter
+     * waiting to be filled in with something else. There is one source of the user's name
+     * and this is now the only place that reads it.
+     */
+    const userName = this.props.userName ?? "Unknown Username";
     const changeLogURL = `${String(lib.getDbConfig(dbIndex, "url"))}/change_log`;
 
     // These columns are hardcoded ... the db schema for the change-log table is provided
@@ -672,8 +686,7 @@ export default class DataTable extends Component<
           columnChanged,
           oldValue,
           newValue,
-          "",
-          this.props.userName ?? "Unknown Username"
+          ""
         );
       })
       .catch((error: unknown) => {
@@ -713,8 +726,7 @@ export default class DataTable extends Component<
             ? "Error finding old row..."
             : JSON.stringify(deletedRow),
           "{}",
-          "ROW DELETED.",
-          this.props.userName ?? "Unknown Username"
+          "ROW DELETED."
         ).then(() => {
           this.deleteChange(DELETE_COLUMN, keyChanged, "delete");
         })
@@ -936,6 +948,25 @@ export default class DataTable extends Component<
       Object.keys(editFeatureChangesMade[table]?.[DELETE_COLUMN] ?? {})
     );
 
+    /**
+     * Row editing needs a session, and **logging out did not take it away.**
+     *
+     * Found by `e2e/login.spec.ts`. Logged out, the edit card does not render at all --
+     * not because anything checks the session, but because `DbSchema` does not ask for
+     * primary keys without a token, so `dbPkInfo` is empty and `tablePrimaryKeys` is
+     * `[]`. Log in and then out again and `dbPkInfo` stays: the card, its Submit button,
+     * its New Row dialog and the grid's checkbox column all remained, and `token()`
+     * quietly returned `null`, so the next write went out as `anon` -- which holds SELECT
+     * only -- and came back 401 with no hint that the reason was the session.
+     *
+     * The card's absence before login was therefore an accident of load order rather than
+     * a decision, and the `&& isLoggedIn` makes it the decision it looked like. The
+     * checkbox column is gated on the same fact, because the switch that turns it off
+     * leaves with the card.
+     */
+    const canEdit =
+      tablePrimaryKeys.length > 0 && this.props.isLoggedIn === true;
+
     return (
       <>
         <DataGrid<TableRow>
@@ -963,7 +994,7 @@ export default class DataTable extends Component<
             pagination: { paginationModel: { pageSize: 10, page: 0 } },
           }}
           pageSizeOptions={[10, 50, 100, 200, 500, 1000]}
-          checkboxSelection={editFeatureEnabled}
+          checkboxSelection={editFeatureEnabled && canEdit}
           disableRowSelectionOnClick
           rowSelectionModel={{ type: "include", ids: markedForDeletion }}
           onRowSelectionModelChange={this.handleSelectionChange}
@@ -991,9 +1022,9 @@ export default class DataTable extends Component<
           <Grid
             container
             spacing={10}
-            direction={tablePrimaryKeys.length === 0 ? "row-reverse" : "row"}
+            direction={canEdit ? "row" : "row-reverse"}
           >
-            {tablePrimaryKeys.length > 0 && (
+            {canEdit && (
               <Grid size={{ sm: 12, md: 6 }}>
                 {/*
                   Named props rather than `{...this.props}`. The spread was there
