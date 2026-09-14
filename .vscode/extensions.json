@@ -1,0 +1,4 @@
+{
+  "recommendations": ["biomejs.biome"],
+  "unwantedRecommendations": ["esbenp.prettier-vscode", "mike-co.import-sorter"]
+}

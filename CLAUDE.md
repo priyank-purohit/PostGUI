@@ -159,25 +159,43 @@ Four things about it are worth knowing:
   `eslint-comments/require-description` makes the `-- <justification>` mandatory, so every
   surviving assertion is both greppable and explained. There are currently none.
 
-A tree-wide Biome reformat has **not** been run: it would have buried the toolchain swap in
-a whole-repo whitespace diff. `pnpm format:check` therefore reports **63** unformatted files
-today (the "24" recorded here through batch 11 predates the `e2e/` suite), and no gate
-depends on it.
+**The tree-wide Biome reformat has now been run**, and `pnpm format:check` exits 0. It was
+deliberately deferred from batch 2 onward — it would have buried the toolchain swap in a
+whole-repo whitespace diff — and the count recorded here drifted from 24 to 62 as the
+`e2e/` suite arrived. It was done in one commit of its own, separate from any behaviour
+change, and `typecheck`, `lint`, the 258 tests and the build were all green across it with
+the bundle bytes unchanged to the decimal.
 
-**Biome runs automatically after every `Write` and `Edit`**, as a `PostToolUse` hook in
-`.claude/settings.json`. It formats only the one file just written. Three things follow:
+Two things format this repository now, and they must agree or files churn:
 
-- **It reformats the whole file, not the lines you touched.** Editing one of the 63 files
-  above therefore lands a whitespace diff alongside the functional change. That is the
-  deliberate trade: the backlog drains file by file as files are touched, instead of in one
-  unreviewable commit. Commit the reformat separately if the mix obscures a review.
-- **It cannot stray.** Biome refuses anything outside its own `biome.json` scope — an
+- **Biome runs after every Claude `Write` and `Edit`**, as a `PostToolUse` hook in
+  `.claude/settings.json`, on the one file just written.
+- **VS Code formats on save with Biome**, via `.vscode/settings.json`.
+
+Three things are worth knowing about that pair:
+
+- **`.vscode/settings.json` turns `editor.formatOnSave` *off* at the workspace root and
+  back on per language**, for the seven Biome handles (`javascript`, `javascriptreact`,
+  `typescript`, `typescriptreact`, `json`, `jsonc`, `css`). It has to be per-language:
+  user-level settings pin `editor.defaultFormatter` per language — five to Prettier, and
+  `[typescript]` to the built-in TS formatter — and a bare top-level default does not
+  outrank those. Markdown, Python, YAML and shell are therefore not formatted on save at
+  all, which is the point: Biome cannot format them, so anything that did would be a
+  formatter this repo has not chosen. This is workspace-scoped; Prettier remains the
+  default in every other project.
+- **`importSorter.generalConfiguration.sortOnBeforeSave` is `false`, and its 30 lines of
+  ordering rules are deleted.** The extension was reordering imports on every save with a
+  2019 rule set that still ranked `^@material-ui` — a library batch 5 removed — and it
+  hoisted `import React` above a file's docblock in `DbPicker.tsx`. Biome's own import
+  sorting is `assist`, still disabled in `biome.json`; turn that on rather than
+  reintroducing a second tool.
+- **The hook cannot stray.** Biome refuses anything outside its own `biome.json` scope — an
   unknown extension, an excluded directory (`dist/`, `public/`, `report/`), a path outside
   the repository — with exit 1 and no write. The hook ends in `2>/dev/null || true`, so a
   refusal is silent and never looks like a failed edit.
-- **It is a formatter only**, exactly as `pnpm format` is. `linter.enabled` is still `false`
-  in `biome.json`; ESLint remains the only thing that reads types. See ADR 0001, decisions
-  4 and 5.
+
+Both are formatters only, exactly as `pnpm format` is. `linter.enabled` is still `false` in
+`biome.json`; ESLint remains the only thing that reads types. See ADR 0001, decisions 4 and 5.
 
 ## Tests
 
