@@ -35,6 +35,14 @@
  * The `Content-Type` header rather than a second `new Blob([blob], { type })`: a
  * `Response`'s blob takes its type from the header, and wrapping would copy the whole
  * document a second time to set a string.
+ *
+ * **`failure` is not defensive bookkeeping, it is the only way the real error survives.**
+ * A generator that throws mid-stream -- `xmlChunks` does, for a column name that cannot
+ * be an XML element -- errors the stream, and a `Response` whose body errored rejects
+ * `.blob()` with a flat `TypeError: Failed to fetch`. The original is gone by then, so
+ * it is kept on the side and rethrown, and `Downloads.tsx` gets a message worth showing.
+ * Measured: without this the downloads pane reported "Failed to fetch" for
+ * `customer_list`, whose `zip code` column has a space in it.
  */
 export async function blobFromChunks(
   chunks: Iterable<string>,
@@ -42,9 +50,17 @@ export async function blobFromChunks(
 ): Promise<Blob> {
   const encoder = new TextEncoder();
   const iterator = chunks[Symbol.iterator]();
+  let failure: unknown = null;
   const stream = new ReadableStream<Uint8Array>({
     pull(controller) {
-      const next = iterator.next();
+      let next: IteratorResult<string>;
+      try {
+        next = iterator.next();
+      } catch (error) {
+        failure = error;
+        controller.error(error);
+        return;
+      }
       if (next.done === true) {
         controller.close();
         return;
@@ -52,9 +68,13 @@ export async function blobFromChunks(
       controller.enqueue(encoder.encode(next.value));
     },
   });
-  return await new Response(stream, {
-    headers: { "Content-Type": type },
-  }).blob();
+  try {
+    return await new Response(stream, {
+      headers: { "Content-Type": type },
+    }).blob();
+  } catch (error) {
+    throw failure ?? error;
+  }
 }
 
 /** The same chunks as one string, for the clipboard -- which has no streaming form. */
