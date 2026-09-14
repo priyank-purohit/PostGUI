@@ -1,6 +1,6 @@
 import axios from "axios";
 
-let lib = require("../utils/library.ts");
+import * as lib from "../utils/library";
 
 export default class Auth {
   name = null;

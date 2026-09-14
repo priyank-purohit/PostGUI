@@ -17,8 +17,8 @@ import DeleteIcon from '@material-ui/icons/Delete';
 import LinkIcon from '@material-ui/icons/Link';
 
 
-let _ = require("lodash");
-let lib = require("../utils/library.ts");
+import _ from "lodash";
+import * as lib from "../utils/library";
 let displayLengthCutoff = 50;
 
 interface HistoryPaneProps {
@@ -82,7 +82,6 @@ export default class HistoryPane extends Component<
     // If the incoming newHistoryItem isn't already the current state.newHistoryItem AND it actually exists THEN
     if (
       this.state.newHistoryItem !== newProps.newHistoryItem &&
-      newProps.newHistoryItem !== [] &&
       newProps.newHistoryItem !== undefined &&
       newProps.newHistoryItem !== null &&
       newProps.newHistoryItem

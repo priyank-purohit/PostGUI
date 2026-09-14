@@ -13,7 +13,7 @@ import Navigation from './Navigation.js';
 import RightPane from './RightPane.js';
 
 
-let lib = require("../utils/library.ts");
+import * as lib from "../utils/library";
 let auth: Nullable<Auth> = null;
 interface IAppProps {}
 

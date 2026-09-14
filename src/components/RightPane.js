@@ -20,7 +20,8 @@ import RightPaneChips from "./RightPaneChips.js";
 
 import "../styles/QueryBuilder.css";
 
-let lib = require("../utils/library.ts");
+import $ from "../vendor/queryBuilder";
+import * as lib from "../utils/library";
 const defaultRules = lib.getQBRules();
 
 const timeout = 2000;
@@ -85,24 +86,22 @@ export default class RightPane extends Component {
 
       // Rebuild if all columns exist in the current table list of column
       if (this.checkIfRulesColumnsAreInStateTableColumns(rules)) {
-        window.$(this.refs.queryBuilder).queryBuilder("destroy");
-        window
-          .$(this.refs.queryBuilder)
+        $(this.refs.queryBuilder).queryBuilder("destroy");
+        $(this.refs.queryBuilder)
           .queryBuilder({ filters, rules, plugins: ["not-group"] });
 
         //commenting this out ensures the item loads everytime
         // the problem is if current table has the column names, then it will set it to null. When the actual table is laoded, it sets to blank rules ... so if you switch from GO to Domain annotation table, the rule won't load if the column is protein_id .. which exists in both tables..
         this.props.changeRules(null);
       } else {
-        window.$(
+        $(
           this.refs.queryBuilder
         ).queryBuilder.constructor.DEFAULTS.operators = lib.getQBOperators();
-        window.$(
+        $(
           this.refs.queryBuilder
         ).queryBuilder.constructor.DEFAULTS.lang = lib.getQBLang();
-        window.$(this.refs.queryBuilder).queryBuilder("destroy");
-        window
-          .$(this.refs.queryBuilder)
+        $(this.refs.queryBuilder).queryBuilder("destroy");
+        $(this.refs.queryBuilder)
           .queryBuilder({ filters, defaultRules, plugins: ["not-group"] });
       }
     } else {
@@ -195,7 +194,7 @@ export default class RightPane extends Component {
   }
 
   componentWillUnmount() {
-    window.$(this.refs.queryBuilder).queryBuilder("destroy");
+    $(this.refs.queryBuilder).queryBuilder("destroy");
     axios.cancel("qbAxiosReq");
     axios.cancelAll();
   }
@@ -203,10 +202,10 @@ export default class RightPane extends Component {
   // Creates the QB on first render with default table (error msg for now)
   initializeQueryBuilder(element, newRules = null) {
     try {
-      window.$(
+      $(
         this.refs.queryBuilder
       ).queryBuilder.constructor.DEFAULTS.operators = lib.getQBOperators();
-      window.$(
+      $(
         this.refs.queryBuilder
       ).queryBuilder.constructor.DEFAULTS.lang = lib.getQBLang();
 
@@ -218,8 +217,7 @@ export default class RightPane extends Component {
       );
       const rules = newRules ? newRules : defaultRules;
 
-      window
-        .$(element)
+      $(element)
         .queryBuilder({ filters, rules, plugins: ["not-group"] });
     } catch (error) {
       console.error(error);
@@ -235,11 +233,11 @@ export default class RightPane extends Component {
     dbSchemaDefinitions,
     newRules = this.state.rulesFromHistoryPane
   ) {
-    window.$(this.refs.queryBuilder).queryBuilder("destroy");
-    window.$(
+    $(this.refs.queryBuilder).queryBuilder("destroy");
+    $(
       this.refs.queryBuilder
     ).queryBuilder.constructor.DEFAULTS.operators = lib.getQBOperators();
-    window.$(
+    $(
       this.refs.queryBuilder
     ).queryBuilder.constructor.DEFAULTS.lang = lib.getQBLang();
     const rules = newRules ? newRules : defaultRules;
@@ -259,16 +257,14 @@ export default class RightPane extends Component {
       newRules !== undefined &&
       this.checkIfRulesColumnsAreInStateTableColumns(rules)
     ) {
-      window
-        .$(element)
+      $(element)
         .queryBuilder({ filters, rules, plugins: ["not-group"] });
 
       //commenting this out ensures the item loads everytime
       // the problem is if current table has the column names, then it will set it to null. When the actual table is laoded, it sets to blank rules ... so if you switch from GO to Domain annotation table, the rule won't load if the column is protein_id .. which exists in both tables..
       this.props.changeRules(null);
     } else {
-      window
-        .$(element)
+      $(element)
         .queryBuilder({ filters, defaultRules, plugins: ["not-group"] });
     }
   }
@@ -568,7 +564,7 @@ export default class RightPane extends Component {
       () => {
         let rules = null;
         try {
-          rules = window.$(this.refs.queryBuilder).queryBuilder("getRules");
+          rules = $(this.refs.queryBuilder).queryBuilder("getRules");
         } catch (e) {
           console.error(e.toString());
         }

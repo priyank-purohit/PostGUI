@@ -21,8 +21,8 @@ import pink from "@material-ui/core/colors/pink";
 
 import Button from "@material-ui/core/Button";
 
-let _ = require("lodash");
-let lib = require("../utils/library.ts");
+import _ from "lodash";
+import * as lib from "../utils/library";
 
 //join: predicted genes, protein seqs
 export default class Navigation extends Component {

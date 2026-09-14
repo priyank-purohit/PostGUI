@@ -24,15 +24,18 @@ import NavigateNextIcon from "@material-ui/icons/NavigateNext";
 import NavigateBeforeIcon from "@material-ui/icons/NavigateBefore";
 import CloseIcon from "@material-ui/icons/Close";
 
+import progressGif from "../resources/progress.gif";
+
 //import worker_script from './WebWorker';
 //var myWorker = new Worker(worker_script);
 
 const timeout = 2000;
 const maxRowsInDownload = 2500000;
 
-let lib = require("../utils/library.ts");
-let json2csv = require("json2csv");
-var js2xmlparser = require("js2xmlparser");
+import * as lib from "../utils/library";
+import json2csv from "json2csv";
+import * as js2xmlparser from "js2xmlparser";
+import download from "downloadjs";
 
 export default class Downloads extends Component {
   constructor(props) {
@@ -103,9 +106,9 @@ export default class Downloads extends Component {
 
   downloadFile(data, fileName, mimeType) {
     if (this.state.fileNameCustom === "") {
-      window.download(data, fileName, mimeType);
+      download(data, fileName, mimeType);
     } else {
-      window.download(data, this.state.fileNameCustom, mimeType);
+      download(data, this.state.fileNameCustom, mimeType);
     }
   }
 
@@ -1105,7 +1108,7 @@ export default class Downloads extends Component {
 
           {this.state.copyLoading || this.state.submitLoading ? (
             <img
-              src={require("../resources/progress.gif")}
+              src={progressGif}
               width="100%"
               alt="Progress indicator"
             />

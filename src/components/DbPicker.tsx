@@ -7,7 +7,7 @@ import Menu from '@material-ui/core/Menu';
 import MenuItem from '@material-ui/core/MenuItem';
 
 
-let lib = require("../utils/library.ts");
+import * as lib from "../utils/library";
 
 interface IDbPickerProps {
   changeDbIndex: Function;

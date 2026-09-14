@@ -10,6 +10,8 @@ import {
 import CloseIcon from "@material-ui/icons/Close";
 import amber from "@material-ui/core/colors/amber";
 
+import mrClippy from "../resources/mr_clippy.jpeg";
+
 export default class Help extends Component {
   transition(props) {
     return <Slide direction="up" {...props} />;
@@ -38,7 +40,7 @@ export default class Help extends Component {
           </Toolbar>
         </AppBar>
         <img
-          src={require("../resources/mr_clippy.jpeg")}
+          src={mrClippy}
           alt="Help section not available yet"
           width={400}
           style={styleSheet.centered}

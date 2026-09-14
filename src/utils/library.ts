@@ -1,3 +1,5 @@
+import configFile from "../data/config.json";
+
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 // Config Methods
 ////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -6,7 +8,7 @@
 export function getValueFromConfig(key: string) {
   try {
     let file, config;
-    file = require("../data/config.json");
+    file = configFile;
     config = JSON.parse(JSON.stringify(file));
     if (config[key] !== undefined) {
       return config[key];
@@ -198,7 +200,7 @@ export function getQBOperators(): Array<any> {
 export function getQBFilters(
   dbIndex: number,
   table: string,
-  columns: string,
+  columns: Array<string>,
   definitions: Nullable<any> = null
 ) {
   // allSupportedQBFilters are the ones present in the translateOperatorToPostgrest() method below...
@@ -245,23 +247,23 @@ export function getQBFilters(
   }
 
   let plain_strings_query_builder = [];
-  for (let i = 0; i < columns.length; i++) {
+  for (const column of columns) {
     // PostgREST DEFINITIONS can be used to supplement TYPE and OPERATORS if they're not defined by the user
-    let type = getColumnConfig(dbIndex, table, columns[i], "type");
+    let type = getColumnConfig(dbIndex, table, column, "type");
     if (
       type === null &&
       definitions !== null &&
-      definitions[table]["properties"][columns[i]] !== null &&
-      definitions[table]["properties"][columns[i]] !== undefined
+      definitions[table]["properties"][column] !== null &&
+      definitions[table]["properties"][column] !== undefined
     ) {
-      let pgRestType = definitions[table]["properties"][columns[i]]["type"];
+      let pgRestType = definitions[table]["properties"][column]["type"];
       if (pgRestType === "number" || pgRestType === "numeric") {
         pgRestType = "double";
       }
       type = pgRestType;
     }
 
-    let operators = getColumnConfig(dbIndex, table, columns[i], "operators");
+    let operators = getColumnConfig(dbIndex, table, column, "operators");
     if (operators === null && type !== null) {
       if (type === "integer" || type === "double") {
         operators = numericQBFilters;
@@ -275,22 +277,17 @@ export function getQBFilters(
     }
 
     plain_strings_query_builder.push({
-      id: columns[i],
-      label: getColumnConfig(dbIndex, table, columns[i], "rename"),
+      id: column,
+      label: getColumnConfig(dbIndex, table, column, "rename"),
       type: type,
       input:
         type === "integer" || type === "double"
           ? "text"
-          : getColumnConfig(dbIndex, table, columns[i], "input"),
+          : getColumnConfig(dbIndex, table, column, "input"),
       value_separator: ",",
-      values: getColumnConfig(dbIndex, table, columns[i], "values"),
-      validation: getColumnConfig(dbIndex, table, columns[i], "validation"),
-      default_value: getColumnConfig(
-        dbIndex,
-        table,
-        columns[i],
-        "defaultValue"
-      ),
+      values: getColumnConfig(dbIndex, table, column, "values"),
+      validation: getColumnConfig(dbIndex, table, column, "validation"),
+      default_value: getColumnConfig(dbIndex, table, column, "defaultValue"),
       operators: operators
     });
   }
@@ -312,11 +309,11 @@ export function translateOperatorToPostgrest(operator: string): string {
     ["contains", "ilike"],
     ["regex", "rx"],
     ["is_null", "is"]
-  ];
+  ] as const;
 
-  for (let i = 0; i < dict.length; i++) {
-    if (dict[i][0] === operator) {
-      return dict[i][1];
+  for (const [jqbOperator, postgrestOperator] of dict) {
+    if (jqbOperator === operator) {
+      return postgrestOperator;
     }
   }
   return "eq";
@@ -336,11 +333,11 @@ export function translateOperatorTojQB(operator: string): string {
     ["ilike", "contains"],
     ["rx", "regex"],
     ["is", "is_null"]
-  ];
+  ] as const;
 
-  for (let i = 0; i < dict.length; i++) {
-    if (dict[i][0] === operator) {
-      return dict[i][1];
+  for (const [postgrestOperator, jqbOperator] of dict) {
+    if (postgrestOperator === operator) {
+      return jqbOperator;
     }
   }
   return "equal";
@@ -360,11 +357,11 @@ export function translateOperatorToHuman(operator: string): string {
     ["contains", "CONTAINS"],
     ["regex", "matches"],
     ["is_null", "is NULL"]
-  ];
+  ] as const;
 
-  for (let i = 0; i < dict.length; i++) {
-    if (dict[i][0] === operator) {
-      return dict[i][1];
+  for (const [jqbOperator, humanOperator] of dict) {
+    if (jqbOperator === operator) {
+      return humanOperator;
     }
   }
   return operator;
