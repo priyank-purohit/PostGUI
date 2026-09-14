@@ -1,4 +1,4 @@
-import React, { Component } from "react";
+import React, { Component, createRef } from "react";
 import Paper from "@material-ui/core/Paper";
 import CardHeader from "@material-ui/core/CardHeader";
 import Snackbar from "@material-ui/core/Snackbar";
@@ -31,6 +31,23 @@ const maxRowsInOutput = 250000;
 export default class RightPane extends Component {
   constructor(props) {
     super(props);
+
+    /**
+     * The `<div>` jQuery-QueryBuilder is built into.
+     *
+     * This was sixteen `this.refs.queryBuilder` reads against a string ref
+     * (`ref="queryBuilder"`). String refs still *work* in React 18, and the batch-4
+     * brief said to leave them for batch 7 unless React forced the change -- but
+     * enabling StrictMode does force it: React 18 logs
+     * `Component "div" contains the string ref "queryBuilder". Support for string refs
+     * will be removed in a future major release` on every mount, and a console that is
+     * clean apart from react-table is this batch's stated finish line. The replacement
+     * is mechanical: `createRef()` here, `ref={this.queryBuilder}` on the div, and
+     * `.current` at each of the sixteen reads. Batch 7 deletes all of it along with
+     * jQuery-QueryBuilder itself.
+     */
+    this.queryBuilder = createRef();
+
     this.state = {
       table: props.table,
       columns: props.columns,
@@ -59,23 +76,50 @@ export default class RightPane extends Component {
     this.handleSubmitButtonClick = this.handleSubmitButtonClick.bind(this);
   }
 
-  componentWillReceiveProps(newProps) {
+  /**
+   * Was `componentWillReceiveProps`, and it is the largest of the conversions because
+   * almost nothing in it is derived state. It destroys and rebuilds a jQuery plugin
+   * against a DOM node, issues a network request, and clears a timer -- all side
+   * effects, which `getDerivedStateFromProps` (static, pure) cannot host. React's
+   * migration guidance sends exactly this case to `componentDidUpdate`.
+   *
+   * Three mechanical rules make the move behaviour-preserving, and getting any of them
+   * wrong is silent:
+   *
+   * - `newProps` becomes `this.props`, and the old `this.props` becomes `prevProps`.
+   *   The same two objects, read from the other side of the render.
+   * - `this.state` is still the *pre-update* state at the top of this method, exactly as
+   *   it was inside the old lifecycle, because nothing else writes to it in between.
+   * - Inside the `setState` callbacks, `this.props` already meant the **new** props in
+   *   the old code -- the callback runs after the commit -- so those reads are unchanged.
+   *
+   * `prevProps === this.props` restores the trigger. `componentWillReceiveProps` ran
+   * only on a parent render; `componentDidUpdate` also runs after this component's own
+   * `setState`, and this one calls `setState` on every row-limit keystroke, every
+   * checkbox and every query submission. Without the guard, submitting a query would
+   * rebuild the query builder from under the user and fire a second request.
+   */
+  componentDidUpdate(prevProps) {
+    if (prevProps === this.props) {
+      return;
+    }
+
     // Get rid of the timer
     clearTimeout(this.timer);
     this.timer = null;
 
     if (
-      newProps.rulesFromHistoryPane !== null &&
-      newProps.rulesFromHistoryPane !== undefined
+      this.props.rulesFromHistoryPane !== null &&
+      this.props.rulesFromHistoryPane !== undefined
     ) {
       // There is something the user wants to load...
       const filters = lib.getQBFilters(
-        this.props.dbIndex,
+        prevProps.dbIndex,
         this.state.table,
         this.state.columns,
         this.state.dbSchemaDefinitions
       );
-      let rules = newProps.rulesFromHistoryPane;
+      let rules = this.props.rulesFromHistoryPane;
 
       this.setState({
         rulesFromHistoryPane: rules,
@@ -83,8 +127,8 @@ export default class RightPane extends Component {
 
       // Rebuild if all columns exist in the current table list of column
       if (this.checkIfRulesColumnsAreInStateTableColumns(rules)) {
-        $(this.refs.queryBuilder).queryBuilder("destroy");
-        $(this.refs.queryBuilder)
+        $(this.queryBuilder.current).queryBuilder("destroy");
+        $(this.queryBuilder.current)
           .queryBuilder({ filters, rules, plugins: ["not-group"] });
 
         //commenting this out ensures the item loads everytime
@@ -92,13 +136,13 @@ export default class RightPane extends Component {
         this.props.changeRules(null);
       } else {
         $(
-          this.refs.queryBuilder
+          this.queryBuilder.current
         ).queryBuilder.constructor.DEFAULTS.operators = lib.getQBOperators();
         $(
-          this.refs.queryBuilder
+          this.queryBuilder.current
         ).queryBuilder.constructor.DEFAULTS.lang = lib.getQBLang();
-        $(this.refs.queryBuilder).queryBuilder("destroy");
-        $(this.refs.queryBuilder)
+        $(this.queryBuilder.current).queryBuilder("destroy");
+        $(this.queryBuilder.current)
           .queryBuilder({ filters, defaultRules, plugins: ["not-group"] });
       }
     } else {
@@ -108,23 +152,23 @@ export default class RightPane extends Component {
     }
 
     if (
-      newProps.visibleColumns !== undefined &&
-      this.props.dbIndex === newProps.dbIndex &&
-      this.state.table === newProps.table &&
-      this.state.columns === newProps.columns &&
-      this.state.leftPaneVisibility === newProps.leftPaneVisibility
+      this.props.visibleColumns !== undefined &&
+      prevProps.dbIndex === this.props.dbIndex &&
+      this.state.table === this.props.table &&
+      this.state.columns === this.props.columns &&
+      this.state.leftPaneVisibility === this.props.leftPaneVisibility
     ) {
       this.setState({
-        visibleColumns: newProps.visibleColumns,
+        visibleColumns: this.props.visibleColumns,
       });
-    } else if (this.state.leftPaneVisibility !== newProps.leftPaneVisibility) {
+    } else if (this.state.leftPaneVisibility !== this.props.leftPaneVisibility) {
       this.setState({
-        leftPaneVisibility: newProps.leftPaneVisibility,
+        leftPaneVisibility: this.props.leftPaneVisibility,
       });
-    } else if (this.props.dbIndex !== newProps.dbIndex) {
+    } else if (prevProps.dbIndex !== this.props.dbIndex) {
       this.setState(
         {
-          dbSchemaDefinitions: newProps.dbSchemaDefinitions,
+          dbSchemaDefinitions: this.props.dbSchemaDefinitions,
           table: "",
           columns: [],
           visibleColumns: [],
@@ -138,10 +182,10 @@ export default class RightPane extends Component {
         },
         () => {
           this.rebuildQueryBuilder(
-            this.refs.queryBuilder,
-            newProps.dbIndex,
-            newProps.table,
-            newProps.columns
+            this.queryBuilder.current,
+            this.props.dbIndex,
+            this.props.table,
+            this.props.columns
           );
           let url =
             lib.getDbConfig(this.props.dbIndex, "url") + "/" + this.state.table;
@@ -154,11 +198,11 @@ export default class RightPane extends Component {
     } else {
       this.setState(
         {
-          dbSchemaDefinitions: newProps.dbSchemaDefinitions,
-          table: newProps.table,
-          columns: newProps.columns,
-          visibleColumns: newProps.visibleColumns,
-          leftPaneVisibility: newProps.leftPaneVisibility,
+          dbSchemaDefinitions: this.props.dbSchemaDefinitions,
+          table: this.props.table,
+          columns: this.props.columns,
+          visibleColumns: this.props.visibleColumns,
+          leftPaneVisibility: this.props.leftPaneVisibility,
           rules: null,
           submitLoading: false,
           submitError: false,
@@ -168,11 +212,11 @@ export default class RightPane extends Component {
         },
         () => {
           this.rebuildQueryBuilder(
-            this.refs.queryBuilder,
-            newProps.dbIndex,
-            newProps.table,
-            newProps.columns,
-            newProps.dbSchemaDefinitions
+            this.queryBuilder.current,
+            this.props.dbIndex,
+            this.props.table,
+            this.props.columns,
+            this.props.dbSchemaDefinitions
           );
           let url =
             lib.getDbConfig(this.props.dbIndex, "url") + "/" + this.state.table;
@@ -186,12 +230,12 @@ export default class RightPane extends Component {
   }
 
   componentDidMount() {
-    const element = this.refs.queryBuilder;
+    const element = this.queryBuilder.current;
     this.initializeQueryBuilder(element);
   }
 
   componentWillUnmount() {
-    $(this.refs.queryBuilder).queryBuilder("destroy");
+    $(this.queryBuilder.current).queryBuilder("destroy");
     // Was axios.cancel("qbAxiosReq") + axios.cancelAll(), which needed the axios-cancel
     // plugin installed onto the global axios instance at this module's scope. See
     // src/api/queries.ts.
@@ -202,10 +246,10 @@ export default class RightPane extends Component {
   initializeQueryBuilder(element, newRules = null) {
     try {
       $(
-        this.refs.queryBuilder
+        this.queryBuilder.current
       ).queryBuilder.constructor.DEFAULTS.operators = lib.getQBOperators();
       $(
-        this.refs.queryBuilder
+        this.queryBuilder.current
       ).queryBuilder.constructor.DEFAULTS.lang = lib.getQBLang();
 
       const filters = lib.getQBFilters(
@@ -232,12 +276,12 @@ export default class RightPane extends Component {
     dbSchemaDefinitions,
     newRules = this.state.rulesFromHistoryPane
   ) {
-    $(this.refs.queryBuilder).queryBuilder("destroy");
+    $(this.queryBuilder.current).queryBuilder("destroy");
     $(
-      this.refs.queryBuilder
+      this.queryBuilder.current
     ).queryBuilder.constructor.DEFAULTS.operators = lib.getQBOperators();
     $(
-      this.refs.queryBuilder
+      this.queryBuilder.current
     ).queryBuilder.constructor.DEFAULTS.lang = lib.getQBLang();
     const rules = newRules ? newRules : defaultRules;
     const filters = lib.getQBFilters(
@@ -555,7 +599,7 @@ export default class RightPane extends Component {
       () => {
         let rules = null;
         try {
-          rules = $(this.refs.queryBuilder).queryBuilder("getRules");
+          rules = $(this.queryBuilder.current).queryBuilder("getRules");
         } catch (e) {
           console.error(e.toString());
         }
@@ -633,7 +677,7 @@ export default class RightPane extends Component {
           <Typography type="subtitle1" style={styleSheet.cardMarginLeftTop}>
             Query Builder
           </Typography>
-          <div id="query-builder" ref="queryBuilder" />
+          <div id="query-builder" ref={this.queryBuilder} />
 
           <Typography type="body1" style={styleSheet.cardMarginLeftTop}>
             Options
