@@ -160,8 +160,24 @@ Four things about it are worth knowing:
   surviving assertion is both greppable and explained. There are currently none.
 
 A tree-wide Biome reformat has **not** been run: it would have buried the toolchain swap in
-a whole-repo whitespace diff. `pnpm format:check` therefore reports 24 unformatted files
-today, and no gate depends on it.
+a whole-repo whitespace diff. `pnpm format:check` therefore reports **63** unformatted files
+today (the "24" recorded here through batch 11 predates the `e2e/` suite), and no gate
+depends on it.
+
+**Biome runs automatically after every `Write` and `Edit`**, as a `PostToolUse` hook in
+`.claude/settings.json`. It formats only the one file just written. Three things follow:
+
+- **It reformats the whole file, not the lines you touched.** Editing one of the 63 files
+  above therefore lands a whitespace diff alongside the functional change. That is the
+  deliberate trade: the backlog drains file by file as files are touched, instead of in one
+  unreviewable commit. Commit the reformat separately if the mix obscures a review.
+- **It cannot stray.** Biome refuses anything outside its own `biome.json` scope — an
+  unknown extension, an excluded directory (`dist/`, `public/`, `report/`), a path outside
+  the repository — with exit 1 and no write. The hook ends in `2>/dev/null || true`, so a
+  refusal is silent and never looks like a failed edit.
+- **It is a formatter only**, exactly as `pnpm format` is. `linter.enabled` is still `false`
+  in `biome.json`; ESLint remains the only thing that reads types. See ADR 0001, decisions
+  4 and 5.
 
 ## Tests
 
