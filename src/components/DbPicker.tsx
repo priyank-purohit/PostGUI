@@ -47,7 +47,7 @@ export default function DbPicker(props: DbPickerProps): React.ReactElement {
     (event: React.MouseEvent<HTMLElement>) => {
       setAnchorEl(event.currentTarget);
     },
-    [],
+    []
   );
 
   const handleRequestClose = useCallback(() => {
@@ -59,7 +59,7 @@ export default function DbPicker(props: DbPickerProps): React.ReactElement {
       setAnchorEl(null);
       changeDbIndex(index);
     },
-    [changeDbIndex],
+    [changeDbIndex]
   );
 
   return (
