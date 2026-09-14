@@ -42,18 +42,28 @@ export default class Navigation extends Component {
     }, 350);
   }
 
-  componentWillReceiveProps(newProps) {
+  /**
+   * Was `componentWillReceiveProps`. Pure derived state -- it opens the login
+   * feature-discovery prompt the first time the app knows the database wants
+   * credentials -- so it becomes `getDerivedStateFromProps`.
+   *
+   * `isLoginFdpOpen === null` is doing real work: `null` means "never shown", `false`
+   * means "the user dismissed it". Only the first transition may open it, which is why
+   * the guard survives verbatim.
+   *
+   * No `lastProps` identity check is needed here, unlike RightPaneChips. The condition
+   * reads only props plus a state value it then leaves non-null forever, so running it
+   * again on a self-inflicted re-render cannot change the answer.
+   */
+  static getDerivedStateFromProps(props, state) {
     if (
-      (newProps.publicDBStatus === "private" ||
-        newProps.publicDBStatus === "read") &&
-      !newProps.isLoggedIn
+      (props.publicDBStatus === "private" || props.publicDBStatus === "read") &&
+      !props.isLoggedIn &&
+      state.isLoginFdpOpen === null
     ) {
-      if (this.state.isLoginFdpOpen === null) {
-        this.setState({
-          isLoginFdpOpen: true,
-        });
-      }
+      return { isLoginFdpOpen: true };
     }
+    return null;
   }
 
   changeSearchTerm(e) {

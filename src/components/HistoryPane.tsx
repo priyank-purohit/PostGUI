@@ -77,26 +77,40 @@ export default class HistoryPane extends Component<
     this.deleteHistory = this.deleteHistory.bind(this);
   }
 
-  // Keeps track of the incoming queries in an array
-  componentWillReceiveProps(newProps: HistoryPaneProps) {
+  /**
+   * Keeps track of the incoming queries in an array.
+   *
+   * Was `componentWillReceiveProps`. It writes to `localStorage`, so it belongs in
+   * `componentDidUpdate` rather than `getDerivedStateFromProps` -- and `localStorage`
+   * has to be written *after* the state lands, not before, which is what the `setState`
+   * callbacks below have always done.
+   *
+   * Unlike the other conversions in this batch, no `prevProps === this.props` guard is
+   * needed. The condition below already compares `state.newHistoryItem` with the prop by
+   * value, and the first thing each branch does is copy the prop into that state field,
+   * so a second pass over the same props is a no-op by construction. `props.` replaces
+   * `newProps.` throughout; the two are the same object read from the other side of the
+   * render.
+   */
+  componentDidUpdate() {
     // If the incoming newHistoryItem isn't already the current state.newHistoryItem AND it actually exists THEN
     if (
-      this.state.newHistoryItem !== newProps.newHistoryItem &&
-      newProps.newHistoryItem !== undefined &&
-      newProps.newHistoryItem !== null &&
-      newProps.newHistoryItem
+      this.state.newHistoryItem !== this.props.newHistoryItem &&
+      this.props.newHistoryItem !== undefined &&
+      this.props.newHistoryItem !== null &&
+      this.props.newHistoryItem
     ) {
       // Check if the new item already exists in the historyArray
       if (
-        lib.inArray(newProps.newHistoryItem, this.state.historyArray) === false
+        lib.inArray(this.props.newHistoryItem, this.state.historyArray) === false
       ) {
         // doesn't exist, so insert it at highestIndex+1 position (i.e. 0th index is oldest)
         var arrayvar = this.state.historyArray.slice();
-        arrayvar.push(newProps.newHistoryItem);
+        arrayvar.push(this.props.newHistoryItem);
 
         this.setState(
           {
-            newHistoryItem: newProps.newHistoryItem,
+            newHistoryItem: this.props.newHistoryItem,
             historyArray: arrayvar,
           },
           () => {
@@ -114,11 +128,11 @@ export default class HistoryPane extends Component<
         // already exists, move it to "top" (which in this case is the highest index...)
         this.setState(
           {
-            newHistoryItem: newProps.newHistoryItem,
+            newHistoryItem: this.props.newHistoryItem,
             historyArray: lib.moveArrayElementFromTo(
               this.state.historyArray,
               lib.elementPositionInArray(
-                newProps.newHistoryItem,
+                this.props.newHistoryItem,
                 this.state.historyArray
               ),
               this.state.historyArray.length - 1

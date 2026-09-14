@@ -13,6 +13,10 @@ export default class RightPaneChips extends Component {
     // rowLimit = user set row limit
     // maxRows = app wide limit on max value for rowLimit
     this.state = {
+      // Identity of the props object the state below was derived from. See
+      // getDerivedStateFromProps. Seeded here so the first render does not re-derive
+      // what the constructor has just set.
+      lastProps: props,
       rows: props.rows ? props.rows : 0,
       totalRows: props.totalRows ? props.totalRows : 0,
       rowLimit: props.rowLimit ? props.rowLimit : 2500,
@@ -27,13 +31,35 @@ export default class RightPaneChips extends Component {
     };
   }
 
-  componentWillReceiveProps(newProps) {
-    this.setState({
-      rows: newProps.rows ? newProps.rows : 0,
-      totalRows: newProps.totalRows ? newProps.totalRows : 0,
-      rowLimit: newProps.rowLimit ? newProps.rowLimit : 2500,
-      maxRows: newProps.maxRows ? newProps.maxRows : 100000,
-    });
+  /**
+   * Was `componentWillReceiveProps`, which copied four props into state on every parent
+   * render. Pure derivation, so it becomes `getDerivedStateFromProps`.
+   *
+   * The two lifecycles do not fire on the same schedule: the old one ran only when the
+   * parent re-rendered, the new one runs before *every* render including the ones this
+   * component's own `setState` causes -- and this component calls `setState` from six
+   * hover handlers. Re-deriving there would be harmless for these four values, but it
+   * would be wrong the moment a value became editable, so the props object is kept in
+   * state and compared by identity. React hands a fresh props object to every parent
+   * render and reuses the existing one for a self-inflicted re-render, which is exactly
+   * the distinction componentWillReceiveProps made.
+   *
+   * The `maxRows` default differs between the constructor (250000) and here (100000).
+   * That is verbatim from the 2019 code and is left alone: no call site omits `maxRows`,
+   * so neither default is ever reached, and changing one would be an untested guess at
+   * which was intended.
+   */
+  static getDerivedStateFromProps(props, state) {
+    if (props === state.lastProps) {
+      return null;
+    }
+    return {
+      lastProps: props,
+      rows: props.rows ? props.rows : 0,
+      totalRows: props.totalRows ? props.totalRows : 0,
+      rowLimit: props.rowLimit ? props.rowLimit : 2500,
+      maxRows: props.maxRows ? props.maxRows : 100000,
+    };
   }
   render() {
     let rowCountChipLabel =

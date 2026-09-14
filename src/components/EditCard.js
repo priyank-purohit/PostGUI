@@ -38,6 +38,10 @@ export default class EditCard extends Component {
   constructor(props) {
     super(props);
     this.state = {
+      // See getDerivedStateFromProps: the identity of the props object the derived
+      // fields below came from.
+      lastProps: props,
+
       table: props.table,
       columns: props.columns,
       url: props.url,
@@ -67,31 +71,53 @@ export default class EditCard extends Component {
     this.handleRemoveAllClick = this.handleRemoveAllClick.bind(this);
   }
 
-  componentWillReceiveProps(newProps) {
-    this.setState({
-      table: newProps.table,
-      columns: newProps.columns,
-      url: newProps.url,
-      dbPkInfo: newProps.dbPkInfo,
+  /**
+   * Was `componentWillReceiveProps`. Pure derivation, so `getDerivedStateFromProps`.
+   *
+   * Two orderings from the original are preserved deliberately, because both are
+   * observable:
+   *
+   * - The primary-key lookup matches against `state.table`, the table as it was
+   *   *before* this update, not `props.table`. Inside the old lifecycle `this.state`
+   *   was still the pre-update state, since the two `setState` calls were batched into
+   *   one render. `state` here is the same value.
+   * - `primaryKeys` and `primaryKeysAvailable` are reset first and only then possibly
+   *   set, so a table with no primary key clears the previous table's.
+   *
+   * `props === state.lastProps` keeps this firing exactly where the old lifecycle did:
+   * on a parent render, not on this component's own `setState` (the Remove All button
+   * and the snackbar both do that).
+   */
+  static getDerivedStateFromProps(props, state) {
+    if (props === state.lastProps) {
+      return null;
+    }
+
+    const next = {
+      lastProps: props,
+      table: props.table,
+      columns: props.columns,
+      url: props.url,
+      dbPkInfo: props.dbPkInfo,
       primaryKeys: [],
       primaryKeysAvailable: false,
-      changesMade: newProps.changesMade,
-      rowsStrikedOut: newProps.rowsStrikedOut,
-      featureEnabled: newProps.featureEnabled,
-    });
+      changesMade: props.changesMade,
+      rowsStrikedOut: props.rowsStrikedOut,
+      featureEnabled: props.featureEnabled,
+    };
 
     // Enable PK related features if table has a PK
-    if (newProps.dbPkInfo && this.state.table) {
-      for (let i = 0; i < newProps.dbPkInfo.length; i++) {
-        if (newProps.dbPkInfo[i]["table"] === this.state.table) {
-          this.setState({
-            primaryKeys: newProps.dbPkInfo[i]["primary_keys"],
-            primaryKeysAvailable:
-              JSON.stringify(newProps.dbPkInfo[i]["primary_keys"]) !== "[]",
-          });
+    if (props.dbPkInfo && state.table) {
+      for (const entry of props.dbPkInfo) {
+        if (entry["table"] === state.table) {
+          next.primaryKeys = entry["primary_keys"];
+          next.primaryKeysAvailable =
+            JSON.stringify(entry["primary_keys"]) !== "[]";
         }
       }
     }
+
+    return next;
   }
 
   handleRemoveAllClick(e) {

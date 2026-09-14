@@ -21,6 +21,8 @@ class ResponsiveDialog extends React.Component {
   constructor(props) {
     super(props);
     this.state = {
+      // See getDerivedStateFromProps.
+      lastProps: props,
       open: false,
       table: props.table,
       columns: props.columns,
@@ -34,18 +36,31 @@ class ResponsiveDialog extends React.Component {
     };
   }
 
-  componentWillReceiveProps(newProps) {
-    this.setState({
-      open: newProps.open,
-      table: newProps.table,
-      columns: newProps.columns,
-      allColumns: newProps.allColumns,
-      primaryKeys: newProps.primaryKeys || [],
-      qbFilters: newProps.qbFilters || [],
-      url: newProps.url,
+  /**
+   * Was `componentWillReceiveProps`. Pure derivation, so `getDerivedStateFromProps`.
+   *
+   * The `props === state.lastProps` guard is load-bearing here rather than tidy: this
+   * dialog's whole job is to accumulate `inputVals` from `setState` as the user types,
+   * and the block below resets `inputVals` to `{}`. Without the guard every keystroke
+   * would wipe the form, because getDerivedStateFromProps -- unlike the lifecycle it
+   * replaces -- also runs before renders that the component triggers itself.
+   */
+  static getDerivedStateFromProps(props, state) {
+    if (props === state.lastProps) {
+      return null;
+    }
+    return {
+      lastProps: props,
+      open: props.open,
+      table: props.table,
+      columns: props.columns,
+      allColumns: props.allColumns,
+      primaryKeys: props.primaryKeys || [],
+      qbFilters: props.qbFilters || [],
+      url: props.url,
       inputVals: {},
       error: "",
-    });
+    };
   }
 
   handleClose = () => {

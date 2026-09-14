@@ -89,13 +89,34 @@ export default class Downloads extends Component {
     this.handleResetClick = this.handleResetClick.bind(this);
   }
 
-  componentWillReceiveProps(newProps) {
+  /**
+   * Was `componentWillReceiveProps`. This one cannot become
+   * `getDerivedStateFromProps`: the callback runs `createFileName()`, which reads eight
+   * other state fields and calls `setState` itself. `getDerivedStateFromProps` is static
+   * and must be pure, so `componentDidUpdate` -- React's documented home for anything
+   * with an effect -- is where it goes.
+   *
+   * `prevProps === this.props` is the trigger the old lifecycle had.
+   * `componentWillReceiveProps` fired only when the parent re-rendered; React reuses the
+   * same props object when a component re-renders because of its own `setState`, so
+   * comparing identity separates the two. Without it, `createFileName`'s `setState` would
+   * re-enter this method forever, and every keystroke in the file-name field would reset
+   * `fileNameCustom` to `""`.
+   *
+   * The visible difference from the lifecycle it replaces is one extra render: the old
+   * code set this state *before* the render, this sets it after. React flushes a
+   * `componentDidUpdate` `setState` before the browser paints, so there is no flicker.
+   */
+  componentDidUpdate(prevProps) {
+    if (prevProps === this.props) {
+      return;
+    }
     this.setState(
       {
-        table: newProps.table,
-        columns: newProps.columns,
-        url: newProps.url,
-        data: newProps.data,
+        table: this.props.table,
+        columns: this.props.columns,
+        url: this.props.url,
+        data: this.props.data,
         fileNameCustom: "",
         dataFull: [],
         columnChosen: 0,

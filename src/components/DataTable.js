@@ -20,10 +20,31 @@ import { failureOf } from "../api/errors";
 import { describeFailure } from "../api/messages";
 import * as lib from "../utils/library";
 
+/**
+ * Adds a `_id` column to each row, built from the values of `primaryKeys`, for
+ * react-table's selection HOC. Used to be an instance method reading
+ * `this.state.tablePrimaryKeys`; `getDerivedStateFromProps` is static, so the keys are a
+ * parameter now. Same computation, same input -- see the note there about *which*
+ * primary keys it is given.
+ */
+function addPkAsId(originalData, primaryKeys) {
+  if (!originalData) {
+    return [];
+  }
+
+  return originalData.map((item) => ({
+    _id: primaryKeys.map((key) => item[key]),
+    ...item,
+  }));
+}
+
 export default class DataTable extends Component {
   constructor(props) {
     super(props);
     this.state = {
+      // The props object `getDerivedStateFromProps` last derived from. Seeded so the
+      // first render keeps the values set here rather than re-deriving them.
+      lastProps: props,
       table: props.table,
       columns: props.columns,
       data: [],
@@ -43,49 +64,58 @@ export default class DataTable extends Component {
     this.changeEditFeatureEnabled = this.changeEditFeatureEnabled.bind(this);
   }
 
-  componentWillReceiveProps(newProps) {
-    this.setState({
-      table: newProps.table,
-      columns: newProps.columns,
-      url: newProps.url,
-      data: this.addPkAsId(newProps.data),
+  /**
+   * Was `componentWillReceiveProps`. Batch 3 called this the hard one, and the reason is
+   * an ordering that is easy to "fix" into a behaviour change: **the rows are keyed with
+   * the previous table's primary keys.**
+   *
+   * In the original, `this.addPkAsId(newProps.data)` was evaluated inline, so it read
+   * `this.state.tablePrimaryKeys` as it stood *before* this update; the second
+   * `setState` then replaced that value. Both calls batched into one render, so what
+   * landed in state was `data` keyed with the old primary keys next to the new
+   * `tablePrimaryKeys`. Selecting a table for the first time therefore produces rows
+   * whose `_id` is `[]`, and the keys only line up from the *next* props change onward.
+   * That is what shipped; `addPkAsId` is now a pure function taking the keys explicitly,
+   * and it is still handed `state.tablePrimaryKeys` -- the pre-update value -- so the
+   * behaviour is identical rather than quietly corrected. Batch 6 replaces this
+   * component with `@mui/x-data-grid` and should key rows properly then.
+   *
+   * `state.table` (not `props.table`) in both the `editFeatureEnabled` comparison and
+   * the primary-key lookup is the same pre-update reading, for the same reason.
+   *
+   * The `props === state.lastProps` guard restores the trigger condition the lifecycle
+   * had. `componentWillReceiveProps` ran only when the parent re-rendered;
+   * `getDerivedStateFromProps` runs before every render, and this component calls
+   * `setState` while the user edits cells -- without the guard, each keystroke would
+   * throw away `state.data`, including the pending edits, and replace it with
+   * `props.data`.
+   */
+  static getDerivedStateFromProps(props, state) {
+    if (props === state.lastProps) {
+      return null;
+    }
+
+    const next = {
+      lastProps: props,
+      table: props.table,
+      columns: props.columns,
+      url: props.url,
+      data: addPkAsId(props.data, state.tablePrimaryKeys),
       tablePrimaryKeys: [],
       editFeatureEnabled:
-        this.state.table !== newProps.table
-          ? false
-          : this.state.editFeatureEnabled,
-    });
+        state.table !== props.table ? false : state.editFeatureEnabled,
+    };
 
     // Enable PK related features if table has a PK
-    if (newProps.dbPkInfo && this.state.table) {
-      for (let i = 0; i < newProps.dbPkInfo.length; i++) {
-        if (newProps.dbPkInfo[i]["table"] === this.state.table) {
-          this.setState({
-            tablePrimaryKeys: newProps.dbPkInfo[i]["primary_keys"],
-          });
+    if (props.dbPkInfo && state.table) {
+      for (const entry of props.dbPkInfo) {
+        if (entry["table"] === state.table) {
+          next.tablePrimaryKeys = entry["primary_keys"];
         }
       }
     }
-  }
 
-  // Adds a PK column to each row for the selection part
-  addPkAsId(originalData) {
-    if (!originalData) {
-      return [];
-    }
-
-    let data = originalData.map((item) => {
-      let pkValues = [];
-      for (let i = 0; i < this.state.tablePrimaryKeys.length; i++) {
-        pkValues.push(item[this.state.tablePrimaryKeys[i]]);
-      }
-      let _id = pkValues;
-      return {
-        _id,
-        ...item,
-      };
-    });
-    return data;
+    return next;
   }
 
   // Allows EditCard.js to change the state here
