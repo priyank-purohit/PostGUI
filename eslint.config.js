@@ -35,17 +35,45 @@ const typeChecked = [js.configs.recommended, ...tseslint.configs.strictTypeCheck
  * in the repository, and `rules-of-hooks` is exactly the class of mistake that is
  * invisible until it misbehaves at runtime.
  *
- * Only the two long-standing rules are enabled. Version 7 of the plugin folded in the
- * React Compiler's lint rules (`immutability`, `purity`, `static-components`,
- * `set-state-in-render`, and ten more) under the same `recommended` preset, and those
- * describe a target this codebase has not reached -- they fire in the hundreds on 2019
- * class components that are not going to be rewritten by a React version bump. ADR 0001
- * puts the React Compiler in batch 10; the rest of this preset belongs with it, which is
- * also where the `.js` grace list is deleted.
+ * Until batch 10 only the two long-standing rules were enabled. Version 7 of the plugin
+ * folded the React Compiler's own rules -- `immutability`, `purity`, `refs`, `globals`,
+ * `static-components`, `preserve-manual-memoization`, `set-state-in-render`,
+ * `error-boundaries` and seven more -- into the same `recommended` preset, and this
+ * batch is where ADR 0001 puts the compiler, so this is where they belong.
+ *
+ * The comment that used to sit here said they "fire in the hundreds on 2019 class
+ * components". That was a guess and it was wrong by two orders of magnitude, in a way
+ * worth writing down: these rules do not look at class components at all. Switched on
+ * against this tree, the entire preset produces **eight** findings, all of one rule.
+ *
+ * ## The one exception
+ *
+ * `set-state-in-effect` is **off**, and it is the only rule in this repository that is
+ * switched off rather than obeyed. It flags eight sites:
+ *
+ *   src/components/RightPane.tsx   3   the address-keyed effect: clears the rows and the
+ *                                      composed URL, then fires the row mutation
+ *   src/components/Screen.tsx      2   the database-change effect: resets the columns,
+ *                                      the schema and the session
+ *   src/components/NewRow.tsx      1   clears the form when the dialog opens
+ *   src/components/HistoryPane.tsx 1
+ *   src/components/Downloads.tsx   1
+ *
+ * Every one of them is "a prop changed, so reset the state derived from it", and the
+ * rule is right that an effect is not the best expression of that -- React's answer is a
+ * `key`, or deriving during render. But the first two are the load-bearing architecture
+ * of batches 7 and 9, pinned by `RightPane.test.tsx`'s re-render guard and
+ * `router.test.tsx`; re-expressing them is a design change, not a lint fix, and it is
+ * not what a batch that also moved React two majors should be doing on the way past.
+ * Batch 11 owns it.
+ *
+ * It is named here rather than disabled at the eight call sites deliberately: eight
+ * `eslint-disable` comments would read as eight unrelated local decisions instead of one
+ * piece of outstanding work.
  */
 const reactHooksRules = {
-  "react-hooks/rules-of-hooks": "error",
-  "react-hooks/exhaustive-deps": "warn",
+  ...reactHooks.configs.recommended.rules,
+  "react-hooks/set-state-in-effect": "off",
 };
 
 /** Rules this repo sets itself, on top of strictTypeChecked. */

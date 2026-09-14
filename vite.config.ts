@@ -1,9 +1,63 @@
 /// <reference types="vitest/config" />
+import { appendFileSync } from "node:fs";
+
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
+/**
+ * The React Compiler's build log, when `REACT_COMPILER_LOG` names a file.
+ *
+ * The compiler is silent by default: a component it cannot compile is simply left alone,
+ * and the build succeeds either way. That makes "is it on?" and "what did it skip?"
+ * unanswerable from the build output, which is the likeliest way to ship a configuration that does
+ * nothing. `logEvent` is the plugin's own hook and reports one record per function --
+ * `CompileSuccess`, `CompileSkip` or `CompileError` -- so:
+ *
+ *   REACT_COMPILER_LOG=/tmp/compiler.log pnpm build
+ *
+ * writes the inventory. `report/batches/10-close-types.md` quotes the run that produced
+ * this repository's.
+ */
+const compilerLogPath = process.env["REACT_COMPILER_LOG"];
+const compilerLogger = compilerLogPath
+  ? {
+      logEvent(filename: string | null, event: { kind: string }) {
+        appendFileSync(
+          compilerLogPath,
+          `${event.kind}\t${filename ?? "?"}\t${JSON.stringify(event)}\n`,
+        );
+      },
+    }
+  : null;
+
 export default defineConfig({
-  plugins: [react()],
+  plugins: [
+    react({
+      /**
+       * The React Compiler, which ADR 0001 puts in this batch.
+       *
+       * It reaches the build through Babel -- `@vitejs/plugin-react` skips Babel
+       * entirely when it has no plugins to run and leaves the transform to esbuild, and
+       * naming one here is what turns Babel back on for `src/`. That is also the cost:
+       * this is the first build in the programme that runs Babel over application
+       * source, and it is visible in the build time.
+       *
+       * `target: "19"` is the default for React 19 and is written down rather than
+       * inferred, because the compiler emits calls into a runtime that only exists from
+       * 19 onwards (`react/compiler-runtime`). On 18 it would need
+       * `react-compiler-runtime` as a separate dependency; on 19 it does not, which is
+       * why the two land in the same batch.
+       */
+      babel: {
+        plugins: [
+          [
+            "babel-plugin-react-compiler",
+            { target: "19", ...(compilerLogger ? { logger: compilerLogger } : {}) },
+          ],
+        ],
+      },
+    }),
+  ],
 
   /*
    * There was a `postgui:jsx-in-js` plugin here, and an `esbuildOptions.loader`

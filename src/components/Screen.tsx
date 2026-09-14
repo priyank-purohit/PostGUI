@@ -26,7 +26,7 @@
  * link is for here is the query. Nothing this batch puts in the URL is owned by the
  * grid, so the remount discards none of it.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import Snackbar from "@mui/material/Snackbar";
 
@@ -132,10 +132,23 @@ export function Screen(props: ScreenProps): React.ReactElement {
    * It was a module-level `let auth: Nullable<Auth> = null` assigned from `App`'s
    * constructor, which meant two mounted copies of the application shared one session --
    * invisible in a browser, and exactly what `StrictMode` and the test suite do.
+   *
+   * Batch 9 made it a lazily-initialised ref (`useRef(null)` plus
+   * `authRef.current ??= new Auth(activeDb)`), which is the workaround React's own
+   * `useRef` documentation offers for "avoid recreating the ref contents". Batch 10's
+   * React Compiler rejects it -- *Cannot access refs during render* -- and it is right:
+   * reading `.current` in a render body is the pattern that makes a component not
+   * re-render when the thing it read changes. `useState` with a lazy initialiser is the
+   * other half of the same page of the docs and has none of that: the value is created
+   * once, on the first render, and its identity is stable for the life of the component,
+   * which is what the dependency arrays below need. `Auth`'s constructor assigns one
+   * field and does nothing else, so StrictMode's double-invoked initialiser costs one
+   * discarded object and no behaviour.
+   *
+   * `activeDb` is read once here, as it was by the ref. The effect below calls
+   * `auth.setDb(activeDb)` whenever it changes.
    */
-  const authRef = useRef<Nullable<Auth>>(null);
-  authRef.current ??= new Auth(activeDb);
-  const auth = authRef.current;
+  const [auth] = useState<Auth>(() => new Auth(activeDb));
 
   const applySession = useCallback((details: UserDetails) => {
     setSession(sessionFrom(details));
