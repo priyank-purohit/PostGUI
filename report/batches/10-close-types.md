@@ -594,6 +594,21 @@ DevTools line, whose URL moved from `reactjs.org` to `react.dev` with React 19.
   24, breaking numbers pinned across batches 1–9 and in `schemas.test.ts`.
 - **No code splitting.** The 1,550.99 kB chunk is batch 11's.
 
+### Two numbers in the inherited notes were wrong
+
+Both were checked rather than repeated, and both are now corrected at source.
+
+- **`src/router.tsx`'s `declare module` block prevents twelve `no-unsafe-*` errors, not
+  fifteen.** The comment on the block said fifteen and had never been re-measured after
+  the file settled; the batch-10 brief said twelve. Deleting the five lines and running
+  `eslint src/router.tsx` gives 12: eight `no-unsafe-assignment`, three
+  `no-unsafe-member-access`, one `no-unsafe-argument`. All twelve are errors now rather
+  than warnings, since the grace lists are gone. The block stays, obviously.
+- **The React Compiler's lint rules do not "fire in the hundreds on 2019 class
+  components".** That estimate in `eslint.config.js` deferred them from batch 4 to here.
+  They do not look at class components at all; against this tree the whole preset produces
+  eight findings, all of one rule. See §5.
+
 ## What batch 11 inherits
 
 1. **Code splitting, with a deadline.** 1,550.99 kB in one chunk: 483 kB data grid, 130 kB

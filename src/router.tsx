@@ -154,8 +154,13 @@ export type AppRouter = ReturnType<typeof buildRouter>;
  * has no routes in it, so `params.table` is `any` and `navigate({ to: "/db/$dbIndex" })`
  * accepts any string at all. That is precisely the class of untyped boundary ADR 0001
  * decision 4 is about -- the `any` arrives from a library's inference rather than from a
- * annotation anybody wrote -- and `no-unsafe-member-access` caught it: fifteen errors in
- * this file before this block existed.
+ * annotation anybody wrote -- and the `no-unsafe-*` family caught it.
+ *
+ * Re-measured in batch 10, because the number here said fifteen and was never checked
+ * after the file settled: deleting these five lines and running `eslint src/router.tsx`
+ * gives **twelve** errors -- 8 `no-unsafe-assignment`, 3 `no-unsafe-member-access`, 1
+ * `no-unsafe-argument`. Fewer than it said, and all of them errors rather than warnings
+ * now that batch 10 has removed the grace lists.
  */
 declare module "@tanstack/react-router" {
   interface Register {

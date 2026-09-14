@@ -454,7 +454,9 @@ be linked to.
   moving from `/db/0` to `/db/0/table/actor` must not unmount the schema, the login
   session or the column visibility. `declare module "@tanstack/react-router"` registering
   the router type is what makes `useParams`, `useSearch` and `navigate` typed rather than
-  `any` -- without it this file trips fifteen `no-unsafe-*` errors.
+  `any` -- without it this file trips **twelve** `no-unsafe-*` errors (8 assignment, 3
+  member-access, 1 argument). Batch 10 re-measured that by deleting the block; the
+  comment in `router.tsx` used to say fifteen.
 - **`src/utils/appSearch.ts` is the search-parameter boundary,** in the same sense
   `api/schemas.ts` and `utils/queryRules.ts` are. Two things about it are easy to get
   wrong and are commented at length: it never throws (a truncated `?query=` opens the
