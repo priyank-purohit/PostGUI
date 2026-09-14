@@ -185,12 +185,12 @@ This framework is compatible with any data set(s) that can be represented as a d
 1. Open a new command line terminal.
 1. Clone this repository: `git clone git@github.com:priyank-purohit/PostGUI.git`
 1. Navigate into the cloned repository: `cd PostGUI`.
-1. Install node dependencies by executing: `npm install`.
+1. Install node dependencies by executing: `pnpm install` (enable it with `corepack enable` if you do not have pnpm).
 1. Create a basic configuration file for the front-end web application:
    1. Configuration file location: `/src/data/config.json`.
    1. Change the `url` if any changes were made to the PostgREST port, or if the PostgREST instance is running on a web server.
    1. Give an appropriate title to the database.
-1. Using the command line tool, execute `npm start` to run the web application.
+1. Using the command line tool, execute `pnpm dev` to run the web application (`pnpm build` produces a deployable `dist/` directory).
 1. Improve configuration file for better user experience according to the Config File Format section of this guide.
 
 

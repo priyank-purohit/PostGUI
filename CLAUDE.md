@@ -1,7 +1,7 @@
 # PostGUI
 
-React 16 single-page app (Create React App 3.4.1, mixed TS/JS) that front-ends any
-PostgreSQL database via a PostgREST API. Dormant since ~2019; now being revived.
+React 16 single-page app (Vite 7, pnpm, mixed TS/JS) that front-ends any PostgreSQL
+database via a PostgREST API. Dormant since ~2019; now being revived.
 
 ## Branch policy
 
@@ -53,71 +53,111 @@ report/hooks/install.sh
 ## Running the app
 
 ```bash
-npm install --legacy-peer-deps          # npm's default resolver rejects the 2019 peer tree
-.claude/scripts/devserver.sh start      # -> http://127.0.0.1:8771
+pnpm install                            # pnpm, not npm; see below
+.claude/scripts/devserver.sh start      # -> http://127.0.0.1:8771  (or: pnpm dev)
 ```
 
-Two env flags are load-bearing; `devserver.sh` sets both, so prefer it over `npm start`:
+Batch 2 replaced Create React App with Vite, and the two environment flags that used to be
+load-bearing (`CI=true`, `NODE_OPTIONS=--openssl-legacy-provider`) are gone with it. Host,
+port and `strictPort` live in `vite.config.ts`, so `pnpm dev` and `devserver.sh` cannot
+drift apart. `devserver.sh` exists for detached, scripted use — it writes a pid and a log
+under `.claude/.run/` and knows how to wait for a rebuild.
 
-- `CI=true` — react-scripts 3.x registers `process.stdin.on('end') -> devServer.close()`.
-  Started detached (no TTY), that fires immediately and the server exits with code 0 after
-  printing only "Starting the development server...". Looks like a hang; it's a clean exit.
-- `NODE_OPTIONS=--openssl-legacy-provider` — webpack 4 hashes with MD4, which OpenSSL 3
-  (Node 17+) refuses.
+`pnpm build` writes `dist/`; `pnpm preview` serves it on the same port.
 
-## Type checking is NOT done by the dev server
+### pnpm specifics worth knowing
 
-CRA 3.x runs `fork-ts-checker-webpack-plugin` in a worker that dies on modern Node. After
-the first couple of rebuilds the typecheck result never arrives, so the build parks at
-`Files successfully emitted, waiting for typecheck results...` and never prints
-`Compiled successfully!`. The bundle is emitted and hot-reloaded normally — only the
-reporting is lost, which means **type errors silently never surface in the dev server**.
+- **`packageManager` is pinned** in `package.json`, and `pnpm-lock.yaml` is committed. CI
+  installs with `--frozen-lockfile`.
+- **`pnpm-workspace.yaml` carries install policy**, not workspace members: pnpm 10+ reads
+  `allowBuilds` (esbuild's postinstall) and `patchedDependencies` from there rather than
+  from `package.json`.
+- **There is one patch**, `patches/jQuery-QueryBuilder@2.5.2.patch`. `public/` used to hold
+  a copy of `query-builder.standalone.js` that had been edited by hand to add
+  `autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"` to the
+  rule value input. Importing the npm package would have dropped that silently, so the edit
+  is re-applied as a patch. Do not "clean it up".
+- **`src/vendor/` holds the two globals** that `public/index.html` used to inject via
+  `<script>` tags. `jquery.js` imports jQuery and also publishes `window.$`/`window.jQuery`
+  (jQuery-QueryBuilder's UMD wrapper reads the global whenever it is not evaluated as
+  CommonJS, which is what Vitest does), and `queryBuilder.js` loads the plugin on top.
+  Import `dist/js/query-builder.js`, **not** `query-builder.standalone.js` — the standalone
+  is three UMD modules concatenated, and the first one sets `module.exports` to `undefined`,
+  which breaks the two after it under any bundler. See the comment in
+  `src/vendor/queryBuilder.js`.
 
-Run them yourself:
+## Type checking is a separate step, on purpose
+
+Vite does not type-check. That is a design decision on its part, not a breakage: esbuild
+strips types without reading them, so builds stay fast and `tsc` owns correctness.
 
 ```bash
-npx tsc --noEmit      # ~2s, currently clean
+pnpm typecheck        # tsc --noEmit, ~2s, currently clean
 ```
 
-`devserver.sh wait-compile` therefore treats `Files successfully emitted` as build-ready.
+It runs in CI ahead of lint, test and build. Run it yourself whenever you touch `.ts`/`.tsx`
+— nothing in the dev server will tell you.
 
-## Linting is dead — and eslint is load-bearing anyway
+(This replaces a worse situation. CRA 3.x ran `fork-ts-checker-webpack-plugin` in a worker
+that died on modern Node, so the build parked at `Files successfully emitted, waiting for
+typecheck results...` forever and type errors were silently never reported at all.)
 
-There is no ESLint config in this repo: no `.eslintrc`, no `eslintConfig` key, no `lint` script.
-CRA injects `eslint-config-react-app` as a baseConfig through `eslint-loader`.
-**No file is actually being linted.**
+`tsconfig.json` is `strict` with `noUncheckedIndexedAccess`, `allowJs` and `checkJs: false`
+— the 16 remaining `.js` files compile but are not checked, until batch 10. One setting
+there is load-bearing at runtime: **`useDefineForClassFields: false`**. esbuild reads it
+from `tsconfig.json`, and it decides whether class property initializers compile to
+assignment (what babel-preset-react-app did) or `Object.defineProperty`. Every class
+component in `src/components` predates that distinction.
 
-`eslint@6.8.0` is nonetheless a declared devDependency, and must stay one.
-`react-scripts/config/webpack.config.js:347` does `eslintPath: require.resolve('eslint')` at
-config-load time, so without a top-level copy the toolchain breaks in two ways:
+## Linting and formatting
 
-- the dev server dies outright (`Cannot find module 'eslint'`, exit 7);
-- `npm run build` emits `Failed to load parser '@typescript-eslint/parser'` for every source
-  file, and with `CI=true` (which GitHub Actions sets) those warnings are **errors**, so the
-  build fails.
+```bash
+pnpm lint             # eslint . --max-warnings 2072
+pnpm format           # biome format --write .
+```
 
-It used to be undeclared, hoisted by hand with `npm install --no-save`, which every fresh
-install silently dropped. It is declared now, so `npm ci --legacy-peer-deps` reproduces a
-working tree and CI can build. Do NOT remove it.
+ESLint 9 flat config (`eslint.config.js`), typescript-eslint in **`strictTypeChecked`** mode
+with `projectService`, so the rules that matter here (`no-unsafe-assignment`,
+`no-unsafe-member-access`, `no-unsafe-call`, `no-unsafe-argument`, `no-unsafe-return`) have
+real type information. Biome is configured for **formatting only** -- `linter.enabled` is
+`false` in `biome.json` -- because it cannot yet answer "what is the inferred type of this
+expression". ADR 0001, decisions 4 and 5.
 
-Watch out for `node_modules/.cache`: eslint-loader caches per file, so a second build reuses
-the cached results and succeeds even when the parser cannot load. A green build immediately
-after a red one proves nothing. `rm -rf node_modules/.cache` before trusting a build.
+Three things about it are deliberate and easy to mistake for sloppiness:
 
-`npx tsc --noEmit` is the only working quality gate until the Vite migration replaces this
-toolchain with ESLint 9 + typescript-eslint.
+- **The warning count is pinned.** `--max-warnings 2072` is a ratchet, not a target. Every
+  2019 file is linted at `warn` rather than `error`, so the whole inventory stays visible
+  without blocking the batch that has to fix it -- but the number can only go down. If your
+  change adds warnings, `pnpm lint` fails; fix them, or say why the baseline moved.
+- **Which files get the grace period is an explicit list**, not a glob: `.js`/`.jsx`
+  everywhere, plus the seven pre-2026 TypeScript files named in `legacyTypeScriptFiles`, and
+  only for the rules they already trip. Any **new** `.ts`/`.tsx` file is held to the full
+  standard from its first line. Batch 10 deletes both lists.
+- **`as` is banned** (`consistent-type-assertions`, `assertionStyle: "never"`). `as const`
+  is exempt -- the rule skips const assertions -- and `satisfies` is the preferred
+  alternative. The escape hatch is an `eslint-disable` comment, and
+  `eslint-comments/require-description` makes the `-- <justification>` mandatory, so every
+  surviving assertion is both greppable and explained. There are currently none.
+
+A tree-wide Biome reformat has **not** been run: it would have buried the toolchain swap in
+a whole-repo whitespace diff. `pnpm format:check` therefore reports 24 unformatted files
+today, and no gate depends on it.
 
 ## Tests
 
 ```bash
-CI=true npm test        # react-scripts test --env=jsdom; CI=true stops it entering watch mode
+pnpm test               # vitest run
+pnpm test:watch         # vitest
 ```
 
-Render smoke tests only, for `App`, `LeftPane`, `RightPane`, `DataTable` and `LoginDialog`.
-They need no backend: `src/setupTests.js` swaps axios's adapter for the fake PostgREST in
-`src/testUtils/postgrest.js`, and stubs the `window.$` / `window.download` globals that
-`public/index.html` normally supplies via `<script>` tags. Written with
-`@testing-library/react` and no jest-only globals so they port to Vitest in Batch 2.
+Vitest with jsdom, configured in the `test` block of `vite.config.ts`. Render smoke tests
+only -- 5 files, 10 tests, for `App`, `LeftPane`, `RightPane`, `DataTable` and `LoginDialog`.
+
+They need no backend: `src/setupTests.js` swaps axios's own `adapter` for the fake PostgREST
+in `src/testUtils/postgrest.js`. That is deliberately framework-agnostic -- no `vi.mock`, no
+msw -- which is why the suite moved from jest to Vitest without a rewrite. Keep it that way.
+The `window.$` / `window.download` stubs it used to need are gone: those are real imports
+now.
 
 ## Backend: offline by default, or run it locally
 

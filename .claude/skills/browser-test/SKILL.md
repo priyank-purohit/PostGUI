@@ -1,6 +1,6 @@
 ---
 name: browser-test
-description: Visually verify a PostGUI change in a real browser using headless Chrome. Boots the CRA dev server, captures before/after screenshots via the chrome-headless MCP server, and compares them. Use whenever a change affects rendered UI, or when asked to screenshot, visually check, smoke-test, or prove a UI change actually works.
+description: Visually verify a PostGUI change in a real browser using headless Chrome. Boots the Vite dev server, captures before/after screenshots via the chrome-headless MCP server, and compares them. Use whenever a change affects rendered UI, or when asked to screenshot, visually check, smoke-test, or prove a UI change actually works.
 ---
 
 # Browser testing PostGUI
@@ -27,11 +27,13 @@ check could not run. Do not silently skip it.
 ### 1. Start the dev server
 
 ```bash
-.claude/scripts/devserver.sh start     # idempotent; waits for a real "Compiled" marker
+.claude/scripts/devserver.sh start     # idempotent; returns once the server answers
 ```
 
-`start` returns only once the bundle has actually compiled — HTTP 200 alone is not proof,
-because webpack-dev-server serves `public/` before the bundle is ready.
+Vite has no build step to wait for at startup — it transforms each module when the browser
+asks for it — so `start` returning means the server is serving, and the first navigation is
+what actually compiles the app. That is the opposite of the CRA setup this replaced, where
+HTTP 200 arrived long before the bundle did.
 
 Other subcommands: `status`, `stop`, `restart`, `logs [n]`, `mark`, `wait-compile <mark>`.
 
@@ -67,14 +69,20 @@ MARK=$(.claude/scripts/devserver.sh mark)    # BEFORE editing source
 .claude/scripts/devserver.sh wait-compile "$MARK"
 ```
 
-`wait-compile` blocks until *that* edit has rebuilt, and exits non-zero on
-`Failed to compile`. Skipping it is the usual cause of an "after" shot that looks identical
+`wait-compile` blocks until Vite has processed *that* edit and exits non-zero if the module
+failed to transform. Skipping it is the usual cause of an "after" shot that looks identical
 — you photographed the old bundle.
 
-It returns on `Files successfully emitted`, because CRA's typecheck worker dies on modern
-Node and `Compiled successfully!` often never prints. The bundle is live at that point, but
-**type errors are never reported by the dev server** — run `npx tsc --noEmit` (~2s) as a
-separate check whenever you touch `.ts`/`.tsx`.
+The markers it watches for are Vite's HMR log lines:
+
+```
+22:27:29 [vite] (client) hmr update /src/components/Help.js
+22:27:31 [vite] page reload src/index.js
+22:27:31 [vite] Internal server error: Transform failed with 1 error: ...
+```
+
+Vite does **not** type-check, by design — run `pnpm typecheck` (~2s) as a separate step
+whenever you touch `.ts`/`.tsx`.
 
 Hot reload updates the page in place. Re-navigate (or `mcp__chrome-headless__navigate_page`
 with the same URL) if the app holds client-side state you need to reset.
@@ -88,7 +96,12 @@ shasum .claude/screenshots/<slug>/{before,after}-<view>.png
 ```
 
 Identical hashes mean the UI did not change — treat that as a failed verification unless the
-change was genuinely invisible, and say so rather than claiming success.
+change was genuinely invisible, and say so rather than claiming success. (For a change that
+is *supposed* to be invisible, such as the batch-2 toolchain swap, identical hashes are the
+result you want. Two caveats when chasing that: the feature-discovery prompt animates, so
+dismiss it first with a `mousedown` on `document.body`, and a focused text field blinks a
+caret, which shows up as ~19 differing pixels in a 1×19 box. Everything else renders
+deterministically.)
 
 Then `Read` both PNGs and describe the actual visual delta. Report what you *see*, not what
 you expect to see.
