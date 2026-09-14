@@ -3,7 +3,7 @@ batch: 6
 name: react-table v6 to MUI X Data Grid
 phase: B — Framework
 status: complete
-commits: 4898c07, 691ab67
+commits: 4898c07, 691ab67, 11a7d94
 ---
 
 ## Purpose

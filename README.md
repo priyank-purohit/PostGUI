@@ -82,7 +82,7 @@ Integration of the [JS Query Builder](https://querybuilder.js.org/) in this web 
   <img src="/docs/images/table.png">
 </p>
 
-The query result component features a high-performance data table ([React Table](https://github.com/tannerlinsley/react-table)) that can sort columns by their values and edit individual cell values (if edit feature is enabled).
+The query result component features a high-performance data table ([MUI X Data Grid](https://mui.com/x/react-data-grid/), MIT tier) that can sort and resize columns, page through results, edit individual cell values and mark rows for deletion (if the edit feature is enabled). It replaced `react-table@6` in batch 6 of the modernization programme.
 
 #### Download Data
 

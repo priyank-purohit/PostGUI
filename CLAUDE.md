@@ -112,7 +112,7 @@ component in `src/components` predates that distinction.
 ## Linting and formatting
 
 ```bash
-pnpm lint             # eslint . --max-warnings 1473
+pnpm lint             # eslint . --max-warnings 1108
 pnpm format           # biome format --write .
 ```
 
@@ -125,11 +125,12 @@ expression". ADR 0001, decisions 4 and 5.
 
 Three things about it are deliberate and easy to mistake for sloppiness:
 
-- **The warning count is pinned.** `--max-warnings 1473` is a ratchet, not a target. Every
+- **The warning count is pinned.** `--max-warnings 1108` is a ratchet, not a target. Every
   2019 file is linted at `warn` rather than `error`, so the whole inventory stays visible
   without blocking the batch that has to fix it -- but the number can only go down. If your
   change adds warnings, `pnpm lint` fails; fix them, or say why the baseline moved. It was
-  2072 after batch 2, 1491 after batch 3, 1474 after batch 4 and 1473 after batch 5.
+  2072 after batch 2, 1491 after batch 3, 1474 after batch 4, 1473 after batch 5 and 1108
+  after batch 6, which converted `DataTable.js` (365 of them) to TypeScript.
 - **`eslint-plugin-react-hooks` is on, but only `rules-of-hooks` and `exhaustive-deps`.**
   Version 7 folded the React Compiler's lint rules into the same `recommended` preset;
   those describe a target this codebase has not reached and belong with batch 10, which
@@ -158,21 +159,31 @@ pnpm test               # vitest run
 pnpm test:watch         # vitest
 ```
 
-Vitest with jsdom, configured in the `test` block of `vite.config.ts`. 11 files, 71 tests:
-render smoke tests for `App`, `LeftPane`, `RightPane`, `DataTable` and `LoginDialog`,
+Vitest with jsdom, configured in the `test` block of `vite.config.ts`. 11 files, 74 tests:
+render smoke tests for `App`, `LeftPane`, `RightPane` and `LoginDialog`, batch 6's
+`DataTable.test.tsx` (row keying, the no-primary-key fallback, read-only cells),
 batch 3's boundary suite -- `src/api/schemas.test.ts` (the Zod schemas against captured real
 PostgREST responses), `client.test.ts` (the failure taxonomy), `messages.test.ts`,
 `queries.test.ts` (row cancellation) and `src/components/DbSchema.test.tsx` -- and batch
 4's `src/api/hooks.test.tsx` (the four `Read<T>` states, deduplication, token-keyed
 caching, abort-on-unmount).
 
-Two of them are regression pins worth knowing about before you touch a lifecycle:
+Three of them are regression pins worth knowing about before you touch a lifecycle or
+the grid:
 
-- **`src/App.test.js` asserts that React's legacy-lifecycle warning names `ReactTable`
-  and `ReactTablePagination` and nothing else.** `src/setupTests.js` captures those
-  warnings through `src/testUtils/lifecycleWarnings.ts` instead of printing them, and the
-  test reads the captured component list. Reintroduce `componentWillReceiveProps` in an
-  application component and this fails by name.
+- **`src/App.test.js` asserts that React's legacy-lifecycle warning names *no*
+  component.** `src/setupTests.js` captures those warnings through
+  `src/testUtils/lifecycleWarnings.ts` instead of printing them, and the test reads the
+  captured component list. It named ten components before batch 4 and two
+  (`ReactTable`, `ReactTablePagination`, both inside `react-table@6`) until batch 6
+  removed that dependency. Because an empty list is also what a *broken* capture
+  produces, the test feeds the module React's own message shape as a canary and clears it
+  again -- so the empty reading stays a reading. Reintroduce `componentWillReceiveProps`
+  anywhere and this fails by name.
+- **`src/components/DataTable.test.tsx` asserts how rows are keyed**, on mount and across
+  a table switch. Until batch 6 the grid keyed rows with the *previous* table's primary
+  keys, which gave every row on a freshly selected table the same id. The comment on that
+  test carries the old readings.
 - **`DbSchema.test.tsx`'s "selecting the first table settles"** counts `changeTable`
   calls under `StrictMode`. It exists because the first version of batch 4's
   `componentDidUpdate` conversion made `state.table` and `props.table` chase each other
@@ -197,7 +208,7 @@ TanStack Query sits on top in two layers. `src/api/hooks.ts` is the one to reach
 and this application needs, because `config.json` can switch the foreign-key and
 primary-key endpoints off entirely, and a database that was never asked has not failed.
 `src/api/queries.ts` keeps the `QueryClient`, the cache keys, and `queryRows` /
-`cancelRowQueries`, which are still imperative: rows are fetched on a button press
+`cancelRowQueries` / `invalidateRowQueries`, which are still imperative: rows are fetched on a button press
 against a freshly composed URL, which is a command rather than a subscription, and batch
 7 rewrites that component anyway.
 
@@ -237,6 +248,31 @@ made the conversions behaviour-preserving, both documented at each call site:
 
 `RightPane.js`'s sixteen string refs became one `createRef()`. StrictMode reports string
 refs on every mount, so they could not stay; batch 7 deletes the component regardless.
+
+## The data grid is `@mui/x-data-grid`, and three things about it are load-bearing
+
+Batch 6 replaced `react-table@6` with `@mui/x-data-grid` 9 (MIT tier) and converted
+`src/components/DataTable.js` to `DataTable.tsx`.
+
+- **`getDerivedStateFromProps` copies `props.data`.** `RightPane.insertNewRow` splices
+  into its own `state.rawData` **in place** and re-renders with the same array object, so
+  storing the reference hands the grid a `rows` prop whose identity has not changed and
+  the grid does not re-sync -- an inserted row simply never appears. The old `addPkAsId`
+  copied as a side effect of mapping.
+- **`key={table}` on the `DataGrid` is not cosmetic.** Selecting a table replaces
+  `columns`, replaces `rows` and flips `checkboxSelection` off in one render, and the grid
+  logs `The prop colDef is marked as required in GridHeaderCheckbox, but its value is
+  undefined` when all three happen together. Remounting also drops a sort model that named
+  the previous table's columns.
+- **Row ids come from `props.dbPkInfo` and `props.table`, keyed by row object.** Not by
+  position: `processRowUpdate` edits the stored row in place, and the id must not move
+  when a value does -- including when the edited column is part of the primary key. Tables
+  with no primary key fall back to `#<index>` and are read-only.
+
+Two things it does **not** do, both deliberate: **multi-column sorting** is gone (the MIT
+tier forces `disableMultipleColumnsSorting`, so this is not a setting), and the grid is
+**483 kB of the 1.5 MB bundle** -- measured against a build with the `DataGrid` element
+stubbed out. It is a lazy-loadable leaf and batch 11 should treat it as one.
 
 ## MUI 7, and the theme that exists only to pin v4's defaults
 
