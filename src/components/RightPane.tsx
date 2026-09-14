@@ -21,14 +21,27 @@
  * A function component does not need the identity test, because it has the thing the
  * identity test was approximating: a dependency array. `useEffect` runs when a named
  * value changes, not when *something* changed, so a `setState` that does not touch that
- * value cannot re-trigger it. The two effects below carry the same guarantee the guard
- * did -- `[dbIndex, table]` for the one that resets the builder and reads a preview, and
- * `[rulesFromHistoryPane, columns]` for the one that loads a saved query -- and
- * `react-hooks/exhaustive-deps` checks them, which nothing checked about the guard.
+ * value cannot re-trigger it, and `react-hooks/exhaustive-deps` checks the list -- which
+ * nothing checked about the guard.
+ *
+ * Batch 9 made those dependencies the *address*. The effect that reads rows is keyed on
+ * `[table, dbSchemaDefinitions, urlQuery, props.rowLimit, preview, exactCount, columns
+ * .length, databaseUrl]`, all of which change only when the route does; the effect that
+ * seeds the builder is keyed on `[urlQuery, columns]`. Typing in the builder or in the
+ * row-limit field touches none of them, which is the property batch 7's arrays were
+ * bought to get.
  *
  * `RightPane.test.tsx` pins it. The old guard was pinned by nothing: the only test that
  * fails with `expected 50 to be less than or equal to 4` is `DbSchema.test.tsx`'s, and it
  * renders `DbSchema`, not this component.
+ *
+ * ## Submit navigates
+ *
+ * This component does not decide what is on screen; the URL does. `handleSubmit` calls
+ * `onSubmit`, which navigates, and the address comes back down as `urlQuery`,
+ * `rowLimit`, `preview` and `exactCount`. That is what makes the result of pressing the
+ * button something a person can send to somebody else, and what makes the browser's Back
+ * button step through the queries that were run.
  *
  * ## Rows are a mutation
  *
