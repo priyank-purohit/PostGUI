@@ -1,12 +1,16 @@
 import 'typeface-roboto';
 import '../styles/index.css';
 
+import { QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 import ReactDOM from 'react-dom';
 
+import Snackbar from '@material-ui/core/Snackbar';
+
+import { queryClient } from '../api/queries';
 import { INITIAL_ROW_LIMIT } from '../data/constants';
 import { IConfigDatabase } from '../data/models/configModel';
-import Auth from './Auth.js';
+import Auth from './Auth';
 import HistoryPane from './HistoryPane';
 import { LeftPane } from './LeftPane';
 import Navigation from './Navigation.js';
@@ -35,6 +39,13 @@ interface IAppState {
   userName: string;
   token: Nullable<string>;
   isLoggedIn: boolean;
+  /**
+   * Why the last login attempt failed, as a sentence. Before batch 3 there was nowhere
+   * to put this: `Auth` swallowed every failure into `console.error` and handed back
+   * `isLoggedIn: false`, so a wrong password, an unreachable server and a `login()`
+   * that returns the wrong shape were all reported to the user as silence.
+   */
+  loginError: Nullable<string>;
 }
 
 export default class Layout extends React.Component<IAppProps, IAppState> {
@@ -61,7 +72,8 @@ export default class Layout extends React.Component<IAppProps, IAppState> {
       dbPkInfo: null,
       userName: "Unknown username",
       token: null,
-      isLoggedIn: false
+      isLoggedIn: false,
+      loginError: null
     };
 
     auth = new Auth(parsedURL["db"] || 0);
@@ -187,7 +199,8 @@ export default class Layout extends React.Component<IAppProps, IAppState> {
       dbIndex: newIndex,
       isLoggedIn: false,
       token: null,
-      userName: "Unknown username"
+      userName: "Unknown username",
+      loginError: null
     });
 
     if (auth) {
@@ -199,13 +212,15 @@ export default class Layout extends React.Component<IAppProps, IAppState> {
           this.setState({
             token: resp.jwtToken,
             userName: resp.name,
-            isLoggedIn: true
+            isLoggedIn: true,
+            loginError: null
           });
         } else {
           this.setState({
             isLoggedIn: false,
             token: null,
-            userName: "Unknown username"
+            userName: "Unknown username",
+            loginError: resp.error
           });
         }
       });
@@ -265,7 +280,8 @@ export default class Layout extends React.Component<IAppProps, IAppState> {
     this.setState({
       token: null,
       userName: "Unknown username",
-      isLoggedIn: false
+      isLoggedIn: false,
+      loginError: null
     });
   };
 
@@ -277,13 +293,15 @@ export default class Layout extends React.Component<IAppProps, IAppState> {
           this.setState({
             token: resp.jwtToken,
             userName: resp.name,
-            isLoggedIn: true
+            isLoggedIn: true,
+            loginError: null
           });
         } else {
           this.setState({
             isLoggedIn: false,
             token: null,
-            userName: "Unknown username"
+            userName: "Unknown username",
+            loginError: resp.error
           });
         }
         if (
@@ -316,18 +334,25 @@ export default class Layout extends React.Component<IAppProps, IAppState> {
           this.setState({
             token: resp.jwtToken,
             userName: resp.name,
-            isLoggedIn: true
+            isLoggedIn: true,
+            loginError: null
           });
+        } else if (resp.error) {
+          this.setState({ loginError: resp.error });
         }
       });
     }
   }
 
+  dismissLoginError = () => {
+    this.setState({ loginError: null });
+  };
+
   render() {
     let publicDBStatus =
       lib.getDbConfig(this.state.dbIndex, "publicDbAcessType") || "read";
     return (
-      <>
+      <QueryClientProvider client={queryClient}>
         <Navigation
           {...this.state}
           changeSearchTerm={this.changeSearchTerm}
@@ -364,7 +389,24 @@ export default class Layout extends React.Component<IAppProps, IAppState> {
             publicDBStatus={publicDBStatus}
           />
         </div>
-      </>
+
+        {/*
+          Bug 1's user-visible half. A failed login now says why -- wrong password,
+          unreachable server, or a login() whose response does not carry a usable
+          tokenExpiry -- instead of leaving the UI looking logged out for no stated
+          reason (or, worse, logged in for an hour it invented itself).
+        */}
+        <Snackbar
+          anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
+          open={this.state.loginError !== null}
+          onClose={this.dismissLoginError}
+          autoHideDuration={12000}
+          ContentProps={{ "aria-describedby": "login-error-message" }}
+          message={
+            <span id="login-error-message">{this.state.loginError}</span>
+          }
+        />
+      </QueryClientProvider>
     );
   }
 }

@@ -92,5 +92,16 @@ export default defineConfig({
     // renders itself into #root at import time.
     setupFiles: ["./src/setupTests.js"],
     include: ["src/**/*.test.{js,jsx,ts,tsx}"],
+    server: {
+      deps: {
+        // @tanstack/react-query's QueryClientProvider imports `react/jsx-runtime`.
+        // React 16.14 predates the `exports` field, so that specifier only resolves
+        // with its `.js` extension under Node's ESM resolver -- and Vitest hands
+        // externalised dependencies straight to Node. Processing the package through
+        // Vite instead uses Vite's resolver, which adds the extension. This entry can
+        // go when batch 4 lands React 18.
+        inline: ["@tanstack/react-query"],
+      },
+    },
   },
 });

@@ -69,6 +69,11 @@ export function describeFailure(
         : `This database has no ${fn}() function — it answered 404. Install it from scripts/CREATE FUNCTION.sql, or switch it off in config.json.`;
 
     case "unauthorized":
+      // Login is the one endpoint where 401/403 is the *expected* answer to a wrong
+      // password, so it gets its own sentence rather than the generic permissions one.
+      if (endpoint === "login") {
+        return `Login failed — the database rejected these credentials.${serverDetail(failure.body)}`;
+      }
       return fn === undefined
         ? `Not authorized to read ${subject} (HTTP ${String(failure.status)}). Try logging in.${serverDetail(failure.body)}`
         : `Not authorized to call ${fn}() (HTTP ${String(failure.status)}). The function exists but this role may not execute it.${serverDetail(failure.body)}`;
