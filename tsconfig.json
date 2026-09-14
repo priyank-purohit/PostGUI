@@ -1,19 +1,34 @@
 {
   "compilerOptions": {
-    "target": "es6",
-    "lib": ["dom", "dom.iterable", "esnext"],
-    "allowJs": true,
-    "skipLibCheck": true,
-    "esModuleInterop": true,
-    "allowSyntheticDefaultImports": true,
-    "strict": true,
-    "forceConsistentCasingInFileNames": true,
-    "module": "esnext",
-    "moduleResolution": "node",
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
     "resolveJsonModule": true,
     "isolatedModules": true,
     "noEmit": true,
-    "jsx": "preserve"
+    "jsx": "react-jsx",
+
+    // 16 of the 26 source files are still plain JavaScript. They are compiled but not
+    // type-checked; batch 10 closes this.
+    "allowJs": true,
+    "checkJs": false,
+
+    // esbuild reads this from tsconfig, so it decides real emit semantics, not just what
+    // tsc thinks. babel-preset-react-app compiled class properties in loose mode
+    // (assignment), so `false` is what keeps `handleLogoutClick = () => {}` in App.tsx
+    // behaving exactly as it did under Create React App. Do not flip it without checking
+    // every class-property initializer in src/components.
+    "useDefineForClassFields": false,
+
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "forceConsistentCasingInFileNames": true,
+    "esModuleInterop": true,
+    "allowSyntheticDefaultImports": true,
+    "skipLibCheck": true,
+
+    "types": ["vite/client", "vitest/globals", "node"]
   },
-  "include": ["src"]
+  "include": ["src", "vite.config.ts", "eslint.config.js"]
 }

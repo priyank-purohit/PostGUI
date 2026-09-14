@@ -35,7 +35,8 @@ coverage
 # Compiled binary addons (http://nodejs.org/api/addons.html)
 build/Release
 
-# Compiled build dir (npm serve)
+# Vite's build output (CRA's was `build`; kept ignored so an old tree stays clean)
+dist
 build
 
 # Dependency directories
