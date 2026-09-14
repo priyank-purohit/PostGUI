@@ -356,6 +356,14 @@ export default function NewRow(props: NewRowProps): React.ReactElement {
           {`Unique values for the table's primary key (${primaryKeys.join(", ")}) are mandatory (*). Other constraints may be imposed by the database schema, follow instructions in the error details.`}
         </DialogContentText>
 
+        {/*
+          Was `type="subtitle1"`, a Material-UI *v0* spelling that outlived its API the
+          same way `variant="title"` did in `Help.tsx`. `type` has not been a Typography
+          prop since v1, so MUI passed it through to the DOM as an invalid attribute on a
+          `<p>` and rendered the default `body1`. This is the only pixel that moves in
+          this batch: `subtitle1`'s line-height is 1.75 against `body1`'s 1.5, so the
+          label and everything below it sit 4px lower. See report/batches/10-close-types.md.
+        */}
         <Typography variant="subtitle1" style={styleSheet.cardMarginTopBottom}>
           New Row
         </Typography>
