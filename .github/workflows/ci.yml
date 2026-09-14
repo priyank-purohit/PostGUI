@@ -1,0 +1,63 @@
+# The four gates that currently work in this repo. Every step here has been run
+# locally from a clean `npm ci`, on both Node versions in the matrix.
+#
+# Not in this file, deliberately:
+#   - a lint step. There is no ESLint config in this repo and no file is actually
+#     linted (see CLAUDE.md). `npx tsc --noEmit` is the only real static gate until
+#     the Vite migration brings ESLint 9 + typescript-eslint.
+
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        # 20 = oldest maintained LTS this 2019 toolchain still runs on.
+        # 24 = what the repo is developed against today.
+        node-version: [20.x, 24.x]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: npm
+
+      # npm's default resolver rejects this repo's 2019 peer tree, so --legacy-peer-deps
+      # is required rather than optional.
+      - name: Install
+        run: npm ci --legacy-peer-deps
+
+      # CRA 3.x runs fork-ts-checker in a worker that dies on modern Node, so the dev
+      # server never reports type errors. This is the only place they surface.
+      - name: Type check
+        run: npx tsc --noEmit
+
+      # GitHub Actions already exports CI=true, which is what makes react-scripts test
+      # run once instead of entering watch mode. Set explicitly so the step does not
+      # depend on the runner doing it.
+      - name: Test
+        run: npm test
+        env:
+          CI: true
+
+      # webpack 4 hashes with MD4, which OpenSSL 3 (Node 17+) refuses without this flag.
+      #
+      # CI=true also makes react-scripts treat build warnings as errors. That is wanted,
+      # but it only works because `eslint` is now a declared devDependency: CRA resolves
+      # it through `require.resolve('eslint')` at webpack-config load time, and when it is
+      # merely a hoisted transitive dep a clean `npm ci` drops it and every source file
+      # fails with "Failed to load parser '@typescript-eslint/parser'".
+      - name: Build
+        run: npm run build
+        env:
+          CI: true
+          NODE_OPTIONS: --openssl-legacy-provider
