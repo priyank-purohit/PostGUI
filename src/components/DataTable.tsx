@@ -10,14 +10,23 @@ import {
 } from "@mui/x-data-grid";
 import React, { Component } from "react";
 
-import { deleteRows, insertRows, type JsonInput, patchRows } from "../api/client";
-import { type ApiFailure, failureOf, type PostgrestErrorBody } from "../api/errors";
+import {
+  deleteRows,
+  insertRows,
+  type JsonInput,
+  patchRows,
+} from "../api/client";
+import {
+  type ApiFailure,
+  failureOf,
+  type PostgrestErrorBody,
+} from "../api/errors";
 import { describeFailure } from "../api/messages";
 import type { JsonValue, PrimaryKeyEntry, TableRow } from "../api/schemas";
 import * as lib from "../utils/library";
 import type { QueryField } from "../utils/library";
 import Downloads from "./Downloads";
-import EditCard from "./EditCard.js";
+import EditCard from "./EditCard";
 
 /**
  * The pseudo-column the row-deletion marks are filed under in `changesMade`.
@@ -26,7 +35,7 @@ import EditCard from "./EditCard.js";
  * so the original picked the literal string `"id"` for it and `EditCard` keys its
  * "Delete row" list items off the same value. Naming it here stops the two drifting.
  */
-const DELETE_COLUMN = "id";
+export const DELETE_COLUMN = "id";
 
 /**
  * One pending, unsubmitted change.
@@ -36,7 +45,7 @@ const DELETE_COLUMN = "id";
  * `rowId` replaced the original's `rowIndex`: a position is only valid until the grid
  * sorts or paginates, and `deleteChange` uses it to find the row whose value to restore.
  */
-interface PendingChange {
+export interface PendingChange {
   oldValue?: JsonValue;
   /**
    * `JsonInput`, not `JsonValue`: this is the value that goes into the PATCH body, and
@@ -55,9 +64,9 @@ interface PendingChange {
 }
 
 /** column -> row id -> change. `DELETE_COLUMN` holds the row deletions. */
-type ColumnChanges = Record<string, Record<string, PendingChange>>;
+export type ColumnChanges = Record<string, Record<string, PendingChange>>;
 /** table -> the above. */
-type ChangesByTable = Record<string, ColumnChanges>;
+export type ChangesByTable = Record<string, ColumnChanges>;
 
 export interface DataTableProps {
   dbIndex: number;
@@ -108,7 +117,7 @@ interface DataTableState {
 /** The primary keys of `table`, or `[]` when the database reports none for it. */
 function primaryKeysFor(
   dbPkInfo: Nullable<PrimaryKeyEntry[]> | undefined,
-  table: string,
+  table: string
 ): string[] {
   if (!dbPkInfo || table === "") {
     return [];
@@ -140,10 +149,18 @@ function primaryKeysFor(
  * Tables with no primary key fall back to the row's position. They are read-only: the
  * edit card refuses to mount without primary keys, so nothing addresses those ids.
  */
-function rowIdsFor(rows: TableRow[], primaryKeys: string[]): Map<TableRow, string> {
+function rowIdsFor(
+  rows: TableRow[],
+  primaryKeys: string[]
+): Map<TableRow, string> {
   const ids = new Map<TableRow, string>();
   rows.forEach((row, index) => {
-    ids.set(row, primaryKeys.length === 0 ? `#${String(index)}` : primaryKeyId(row, primaryKeys));
+    ids.set(
+      row,
+      primaryKeys.length === 0
+        ? `#${String(index)}`
+        : primaryKeyId(row, primaryKeys)
+    );
   });
   return ids;
 }
@@ -176,7 +193,7 @@ function withChange(
   table: string,
   column: string,
   rowId: string,
-  change: PendingChange,
+  change: PendingChange
 ): ChangesByTable {
   const columns = all[table] ?? {};
   return {
@@ -196,7 +213,7 @@ function withoutChange(
   all: ChangesByTable,
   table: string,
   column: string,
-  rowId: string,
+  rowId: string
 ): ChangesByTable {
   const columns = all[table];
   const rows = columns?.[column];
@@ -221,7 +238,7 @@ function changeAt(
   all: ChangesByTable,
   table: string,
   column: string,
-  rowId: string,
+  rowId: string
 ): PendingChange | undefined {
   return all[table]?.[column]?.[rowId];
 }
@@ -236,11 +253,13 @@ function changeAt(
  * information at all. Every comparison and every URL in this file goes through here, so
  * the two sides of `oldValue !== newValue` are always spelled the same way.
  */
-function asText(value: JsonValue | undefined): string {
+export function asText(value: JsonValue | undefined): string {
   if (value === null || value === undefined || typeof value !== "object") {
     return String(value);
   }
-  return Array.isArray(value) ? value.map(asText).join(",") : JSON.stringify(value);
+  return Array.isArray(value)
+    ? value.map(asText).join(",")
+    : JSON.stringify(value);
 }
 
 /**
@@ -293,7 +312,7 @@ function changedField(next: TableRow, previous: TableRow): string | null {
  */
 function coerceToOldType(
   raw: JsonValue | undefined,
-  oldValue: JsonValue | undefined,
+  oldValue: JsonValue | undefined
 ): Exclude<JsonInput, undefined> {
   const text = raw === null || raw === undefined ? "" : asText(raw);
   if (text === "") {
@@ -308,7 +327,10 @@ function coerceToOldType(
   return text;
 }
 
-export default class DataTable extends Component<DataTableProps, DataTableState> {
+export default class DataTable extends Component<
+  DataTableProps,
+  DataTableState
+> {
   private timer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(props: DataTableProps) {
@@ -351,7 +373,7 @@ export default class DataTable extends Component<DataTableProps, DataTableState>
    */
   static getDerivedStateFromProps(
     props: DataTableProps,
-    state: DataTableState,
+    state: DataTableState
   ): Partial<DataTableState> | null {
     if (props === state.lastProps) {
       return null;
@@ -385,11 +407,17 @@ export default class DataTable extends Component<DataTableProps, DataTableState>
 
   /** Shows a message for `ms`, then puts the snackbar back to its resting state. */
   private flash(message: string, ms = 5000): void {
-    this.setState({ snackBarVisibility: true, snackBarMessage: message }, () => {
-      this.timer = setTimeout(() => {
-        this.setState({ snackBarVisibility: false, snackBarMessage: "Unknown error" });
-      }, ms);
-    });
+    this.setState(
+      { snackBarVisibility: true, snackBarMessage: message },
+      () => {
+        this.timer = setTimeout(() => {
+          this.setState({
+            snackBarVisibility: false,
+            snackBarMessage: "Unknown error",
+          });
+        }, ms);
+      }
+    );
   }
 
   /** The JWT to send with a write, or null for the anonymous role. */
@@ -423,7 +451,7 @@ export default class DataTable extends Component<DataTableProps, DataTableState>
       .join(",");
   }
 
-  /** Allows EditCard.js to change the state here. */
+  /** Allows `EditCard` to change the state here. */
   changeEditFeatureEnabled = (featureEnabled: boolean): void => {
     this.setState({ editFeatureEnabled: featureEnabled });
   };
@@ -441,7 +469,10 @@ export default class DataTable extends Component<DataTableProps, DataTableState>
           rows = restoreValue(rows, prev.rowIds, rowId, column, change);
         }
       }
-      return { rows, editFeatureChangesMade: omit(prev.editFeatureChangesMade, prev.table) };
+      return {
+        rows,
+        editFeatureChangesMade: omit(prev.editFeatureChangesMade, prev.table),
+      };
     });
   };
 
@@ -456,13 +487,18 @@ export default class DataTable extends Component<DataTableProps, DataTableState>
   deleteChange = (
     column: string,
     key: string,
-    noRestore: boolean | "delete",
+    noRestore: boolean | "delete"
   ): void => {
     this.setState((prev) => {
       let rows = prev.rows;
 
       if (noRestore === false) {
-        const change = changeAt(prev.editFeatureChangesMade, prev.table, column, key);
+        const change = changeAt(
+          prev.editFeatureChangesMade,
+          prev.table,
+          column,
+          key
+        );
         if (change !== undefined) {
           rows = restoreValue(rows, prev.rowIds, key, column, change);
         }
@@ -478,7 +514,7 @@ export default class DataTable extends Component<DataTableProps, DataTableState>
           prev.editFeatureChangesMade,
           prev.table,
           column,
-          key,
+          key
         ),
       };
     });
@@ -488,10 +524,15 @@ export default class DataTable extends Component<DataTableProps, DataTableState>
   private setChangeError(
     column: string,
     key: string,
-    errorResp: PostgrestErrorBody | null,
+    errorResp: PostgrestErrorBody | null
   ): void {
     this.setState((prev) => {
-      const change = changeAt(prev.editFeatureChangesMade, prev.table, column, key);
+      const change = changeAt(
+        prev.editFeatureChangesMade,
+        prev.table,
+        column,
+        key
+      );
       if (change === undefined) {
         return null;
       }
@@ -501,7 +542,7 @@ export default class DataTable extends Component<DataTableProps, DataTableState>
           prev.table,
           column,
           key,
-          { ...change, error: true, errorResp },
+          { ...change, error: true, errorResp }
         ),
       };
     });
@@ -514,9 +555,16 @@ export default class DataTable extends Component<DataTableProps, DataTableState>
     primaryKey: Record<string, JsonValue>,
     columnChanged: string,
     oldValue: JsonValue | undefined,
-    newValue: JsonInput,
+    /**
+     * `JsonValue`, not `JsonInput`. This is the only consumer of a change's new value
+     * that does not put it in a PATCH body -- it writes `asText(newValue)` into the
+     * change log -- and `NewRow` hands it a whole inserted row, which is an object.
+     * The old signature said `JsonInput` and `NewRow.js` passed the object anyway; it
+     * was untyped, so nothing looked.
+     */
+    newValue: JsonValue | undefined,
     notes: string,
-    userName: string,
+    userName: string
   ): Promise<void> => {
     const changeLogURL = `${String(lib.getDbConfig(dbIndex, "url"))}/change_log`;
 
@@ -534,12 +582,12 @@ export default class DataTable extends Component<DataTableProps, DataTableState>
         notes,
         user_name: userName,
       },
-      { token: this.token() },
+      { token: this.token() }
     ).then(
       () => undefined,
       () => {
         this.flash("Error committing CHANGE LOG!");
-      },
+      }
     );
   };
 
@@ -573,13 +621,20 @@ export default class DataTable extends Component<DataTableProps, DataTableState>
           writes.push(this.submitDelete(url, keyChanged, change));
         } else if (asText(oldValue) !== asText(newValue)) {
           writes.push(
-            this.submitPatch(url, columnChanged, keyChanged, primaryKey, oldValue, newValue),
+            this.submitPatch(
+              url,
+              columnChanged,
+              keyChanged,
+              primaryKey,
+              oldValue,
+              newValue
+            )
           );
         } else {
           // Tell user that the change was not actually detected... and that they should
           // submit a bug.
           console.error(
-            "Tell user that the change was not actually detected... and that they should submit a bug",
+            "Tell user that the change was not actually detected... and that they should submit a bug"
           );
           this.flash("Change was not detected.", 2500);
         }
@@ -599,9 +654,13 @@ export default class DataTable extends Component<DataTableProps, DataTableState>
     keyChanged: string,
     primaryKey: Record<string, JsonValue>,
     oldValue: JsonValue | undefined,
-    newValue: JsonInput,
+    newValue: JsonInput
   ): Promise<unknown> {
-    return patchRows(url, { [columnChanged]: newValue }, { token: this.token() })
+    return patchRows(
+      url,
+      { [columnChanged]: newValue },
+      { token: this.token() }
+    )
       .then(() => {
         // true => do not restore the original value; the new one is the truth now.
         this.deleteChange(columnChanged, keyChanged, true);
@@ -614,7 +673,7 @@ export default class DataTable extends Component<DataTableProps, DataTableState>
           oldValue,
           newValue,
           "",
-          this.props.userName ?? "Unknown Username",
+          this.props.userName ?? "Unknown Username"
         );
       })
       .catch((error: unknown) => {
@@ -623,10 +682,12 @@ export default class DataTable extends Component<DataTableProps, DataTableState>
         this.setChangeError(
           columnChanged,
           keyChanged,
-          failure === null ? null : errorBodyOf(failure),
+          failure === null ? null : errorBodyOf(failure)
         );
         this.flash(
-          failure !== null ? describeFailure(failure, "rows") : "Database update failed.",
+          failure !== null
+            ? describeFailure(failure, "rows")
+            : "Database update failed."
         );
       });
   }
@@ -634,10 +695,10 @@ export default class DataTable extends Component<DataTableProps, DataTableState>
   private submitDelete(
     url: string,
     keyChanged: string,
-    change: PendingChange,
+    change: PendingChange
   ): Promise<unknown> {
     const deletedRow = this.state.rows.find(
-      (row) => this.state.rowIds.get(row) === keyChanged,
+      (row) => this.state.rowIds.get(row) === keyChanged
     );
 
     return deleteRows(url, { token: this.token() })
@@ -648,20 +709,28 @@ export default class DataTable extends Component<DataTableProps, DataTableState>
           this.state.table,
           change.primaryKey,
           "ROW_DELETE",
-          deletedRow === undefined ? "Error finding old row..." : JSON.stringify(deletedRow),
+          deletedRow === undefined
+            ? "Error finding old row..."
+            : JSON.stringify(deletedRow),
           "{}",
           "ROW DELETED.",
-          this.props.userName ?? "Unknown Username",
+          this.props.userName ?? "Unknown Username"
         ).then(() => {
           this.deleteChange(DELETE_COLUMN, keyChanged, "delete");
-        }),
+        })
       )
       .catch((error: unknown) => {
         const failure = failureOf(error);
         console.error(`ERROR RESP: ${String(error)}`);
-        this.setChangeError(DELETE_COLUMN, keyChanged, failure === null ? null : errorBodyOf(failure));
+        this.setChangeError(
+          DELETE_COLUMN,
+          keyChanged,
+          failure === null ? null : errorBodyOf(failure)
+        );
         this.flash(
-          failure !== null ? describeFailure(failure, "rows") : "Row delete request failed.",
+          failure !== null
+            ? describeFailure(failure, "rows")
+            : "Row delete request failed."
         );
       });
   }
@@ -676,7 +745,10 @@ export default class DataTable extends Component<DataTableProps, DataTableState>
    * swapping in the copy would orphan the row's id -- including when the edited column is
    * part of the primary key.
    */
-  private processRowUpdate = (updated: TableRow, previous: TableRow): TableRow => {
+  private processRowUpdate = (
+    updated: TableRow,
+    previous: TableRow
+  ): TableRow => {
     const field = changedField(updated, previous);
     if (field === null) {
       return previous;
@@ -699,9 +771,15 @@ export default class DataTable extends Component<DataTableProps, DataTableState>
     previous[field] = newCellValue;
 
     this.setState((prev) => {
-      const existing = changeAt(prev.editFeatureChangesMade, prev.table, field, rowId);
+      const existing = changeAt(
+        prev.editFeatureChangesMade,
+        prev.table,
+        field,
+        rowId
+      );
       // "Original" means the value in the database, so the first edit of a cell wins.
-      const originalValue = existing === undefined ? oldCellValue : existing.oldValue;
+      const originalValue =
+        existing === undefined ? oldCellValue : existing.oldValue;
 
       const changes =
         asText(originalValue) === asText(newCellValue)
@@ -738,7 +816,9 @@ export default class DataTable extends Component<DataTableProps, DataTableState>
   private handleSelectionChange = (model: GridRowSelectionModel): void => {
     this.setState((prev) => {
       const current = new Set(
-        Object.keys(prev.editFeatureChangesMade[prev.table]?.[DELETE_COLUMN] ?? {}),
+        Object.keys(
+          prev.editFeatureChangesMade[prev.table]?.[DELETE_COLUMN] ?? {}
+        )
       );
       const wanted =
         model.type === "exclude"
@@ -748,7 +828,10 @@ export default class DataTable extends Component<DataTableProps, DataTableState>
 
       let changes = prev.editFeatureChangesMade;
 
-      if (wanted === null || [...wanted].filter((id) => !current.has(id)).length > 1) {
+      if (
+        wanted === null ||
+        [...wanted].filter((id) => !current.has(id)).length > 1
+      ) {
         for (const id of current) {
           changes = withoutChange(changes, prev.table, DELETE_COLUMN, id);
         }
@@ -762,7 +845,9 @@ export default class DataTable extends Component<DataTableProps, DataTableState>
       }
       for (const id of wanted) {
         if (!current.has(id)) {
-          const row = prev.rows.find((candidate) => prev.rowIds.get(candidate) === id);
+          const row = prev.rows.find(
+            (candidate) => prev.rowIds.get(candidate) === id
+          );
           if (row !== undefined) {
             changes = withChange(changes, prev.table, DELETE_COLUMN, id, {
               primaryKey: this.primaryKeyOf(row),
@@ -796,14 +881,24 @@ export default class DataTable extends Component<DataTableProps, DataTableState>
 
     return columns
       .filter(
-        (name) => lib.getColumnConfig(dbIndex, table, name, "visible") !== false,
+        (name) => lib.getColumnConfig(dbIndex, table, name, "visible") !== false
       )
       .map((name) => {
         const rename = lib.getColumnConfig(dbIndex, table, name, "rename");
         const editable = lib.getColumnConfig(dbIndex, table, name, "editable");
         const width = lib.getColumnConfig(dbIndex, table, name, "widthPx");
-        const minWidth = lib.getColumnConfig(dbIndex, table, name, "minWidthPx");
-        const maxWidth = lib.getColumnConfig(dbIndex, table, name, "maxWidthPx");
+        const minWidth = lib.getColumnConfig(
+          dbIndex,
+          table,
+          name,
+          "minWidthPx"
+        );
+        const maxWidth = lib.getColumnConfig(
+          dbIndex,
+          table,
+          name,
+          "maxWidthPx"
+        );
         const fixedWidth = width ?? defaultWidth;
 
         const column: GridColDef<TableRow> = {
@@ -811,7 +906,10 @@ export default class DataTable extends Component<DataTableProps, DataTableState>
           headerName: rename ?? name,
           minWidth: minWidth ?? 100,
           editable: editFeatureEnabled && editable !== false,
-          cellClassName: editFeatureEnabled && editable !== false ? "postgui-cell--editable" : "",
+          cellClassName:
+            editFeatureEnabled && editable !== false
+              ? "postgui-cell--editable"
+              : "",
           valueFormatter: displayValue,
         };
         if (fixedWidth !== null) {
@@ -827,10 +925,15 @@ export default class DataTable extends Component<DataTableProps, DataTableState>
   }
 
   render(): React.ReactNode {
-    const { rows, tablePrimaryKeys, editFeatureEnabled, editFeatureChangesMade, table } =
-      this.state;
+    const {
+      rows,
+      tablePrimaryKeys,
+      editFeatureEnabled,
+      editFeatureChangesMade,
+      table,
+    } = this.state;
     const markedForDeletion = new Set<GridRowId>(
-      Object.keys(editFeatureChangesMade[table]?.[DELETE_COLUMN] ?? {}),
+      Object.keys(editFeatureChangesMade[table]?.[DELETE_COLUMN] ?? {})
     );
 
     return (
@@ -856,7 +959,9 @@ export default class DataTable extends Component<DataTableProps, DataTableState>
           autoHeight
           density="compact"
           disableColumnMenu
-          initialState={{ pagination: { paginationModel: { pageSize: 10, page: 0 } } }}
+          initialState={{
+            pagination: { paginationModel: { pageSize: 10, page: 0 } },
+          }}
           pageSizeOptions={[10, 50, 100, 200, 500, 1000]}
           checkboxSelection={editFeatureEnabled}
           disableRowSelectionOnClick
@@ -868,8 +973,12 @@ export default class DataTable extends Component<DataTableProps, DataTableState>
           }}
           getRowClassName={(params) =>
             [
-              params.indexRelativeToCurrentPage % 2 === 1 ? "postgui-row--odd" : "",
-              markedForDeletion.has(String(params.id)) ? "postgui-row--deleting" : "",
+              params.indexRelativeToCurrentPage % 2 === 1
+                ? "postgui-row--odd"
+                : "",
+              markedForDeletion.has(String(params.id))
+                ? "postgui-row--deleting"
+                : "",
             ]
               .filter(Boolean)
               .join(" ")
@@ -886,11 +995,22 @@ export default class DataTable extends Component<DataTableProps, DataTableState>
           >
             {tablePrimaryKeys.length > 0 && (
               <Grid size={{ sm: 12, md: 6 }}>
+                {/*
+                  Named props rather than `{...this.props}`. The spread was there
+                  because `EditCard.js` forwarded its whole prop object on to
+                  `NewRow.js`, and neither file was typed, so nobody had to say which
+                  of the fifteen props either actually read. Both are TypeScript now
+                  and both declare what they need -- `EditCard` reads eight of these
+                  and passes six down. `columns` and `url` are not among them.
+                */}
                 <EditCard
-                  {...this.props}
+                  dbIndex={this.props.dbIndex}
                   table={this.state.table}
-                  columns={this.state.columns}
-                  url={this.state.url}
+                  dbPkInfo={this.props.dbPkInfo}
+                  columnFields={this.props.columnFields}
+                  isLoggedIn={this.props.isLoggedIn}
+                  token={this.props.token}
+                  insertNewRow={this.props.insertNewRow}
                   featureEnabled={editFeatureEnabled}
                   changesMade={editFeatureChangesMade}
                   submitChanges={this.submitChanges}
@@ -952,7 +1072,7 @@ function restoreValue(
   rowIds: Map<TableRow, string>,
   rowId: string,
   column: string,
-  change: PendingChange,
+  change: PendingChange
 ): TableRow[] {
   if (change.oldValue === undefined) {
     return rows;
@@ -992,8 +1112,8 @@ const styleSheet = {
     // Specific enough to beat `.Mui-selected`, which the checkbox column also sets on
     // the row and which would otherwise paint it the theme's selection grey.
     ["& .MuiDataGrid-row.postgui-row--deleting," +
-    " & .MuiDataGrid-row.postgui-row--deleting.Mui-selected," +
-    " & .MuiDataGrid-row.postgui-row--deleting.Mui-selected:hover"]: {
+      " & .MuiDataGrid-row.postgui-row--deleting.Mui-selected," +
+      " & .MuiDataGrid-row.postgui-row--deleting.Mui-selected:hover"]: {
       backgroundColor: "lightpink",
       textDecoration: "line-through",
     },

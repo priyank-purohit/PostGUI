@@ -14,7 +14,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "lint": "eslint . --max-warnings 291",
+    "lint": "eslint . --max-warnings 54",
     "format": "biome format --write .",
     "format:check": "biome format ."
   },
