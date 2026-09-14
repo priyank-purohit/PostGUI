@@ -11,6 +11,7 @@ This app is currently being updated in the `v2` branch. This new version is writ
 1. [ Features ](#features)
 1. [ Use Case Scenarios ](#usecases)
 1. [ Installation ](#installation)
+1. [ Deployment ](#deployment)
 1. [ Security and Deployment Checklist ](#checklist)
 1. [ Contact ](#contact)
 
@@ -197,6 +198,74 @@ This framework is compatible with any data set(s) that can be represented as a d
 
 
 
+<a name="deployment"></a>
+## Deployment
+
+The deployable artifact is a directory of static files — there is no PostGUI server. Auth is
+a JWT minted by the target database's own `login()` function and every request goes browser
+→ PostgREST, so there is nothing for a server of ours to do. See
+[ADR 0002](docs/adr/0002-deployment.md) for the reasoning and the alternatives.
+
+### The supported way: the Docker image
+
+```bash
+docker build -t postgui .
+
+docker run --rm -p 8080:8080 \
+  -e POSTGUI_CONFIG="$(cat my-config.json)" \
+  postgui
+# -> http://127.0.0.1:8080
+```
+
+`nginx:1.27-alpine`, running as an unprivileged user on port 8080. It terminates no TLS and
+proxies no PostgREST: put it behind whatever already terminates TLS for you, and let the
+browser talk to PostgREST directly.
+
+**The configuration is decided at `docker run`, not at `docker build`.** `index.html` loads
+`/postgui-config.js` before the application, and the container writes that file at start
+from either:
+
+```bash
+-e POSTGUI_CONFIG='{"databases":[{"title":"…","url":"https://postgrest.example.org"}]}'
+# or
+-v ./config.json:/config.json:ro
+```
+
+The environment variable wins if both are given. The injected object is validated against
+the same schema as `src/data/config.json`, and an override that does not match is reported
+on the console and ignored in favour of the configuration built into the bundle — a typo
+should not take down a deployment that was working. With neither set, the bundled
+configuration is used and the container says so in its log.
+
+Nothing in this file is a secret: it is served to every browser that loads the page, exactly
+as the compiled-in configuration always was.
+
+### Any other static host
+
+`pnpm build` writes `dist/`. Anything that serves a directory will do, provided it does two
+things — both are in `docker/nginx.conf` with the reasoning:
+
+1. **SPA fallback.** Every address in `src/router.tsx` is client-side, so any path that is
+   not a file must return `index.html`. In nginx that is the one line
+   `try_files $uri /index.html;` that `scripts/Sample NGINX Config File.txt` has carried
+   since 2019. Without it, a shared query link opened cold is a 404.
+2. **Cache `/assets/*` hard and `index.html` not at all.** Vite fingerprints every asset, so
+   those are safe as `public, max-age=31536000, immutable`; `index.html` and
+   `postgui-config.js` must be `no-store`, or the next deploy is invisible until the last
+   browser gives up.
+
+### The three things most likely to break a first deployment
+
+None of them is something the image can fix, so they are worth checking first:
+
+- **CORS.** The browser loads PostGUI from one origin and calls PostgREST on another. That
+  is PostgREST's `server-cors-allowed-origins`, not PostGUI's.
+- **Mixed content.** A page served over HTTPS cannot call a `http://` PostgREST. Both ends
+  need TLS.
+- **The `url` in the configuration is what the *browser* must be able to reach**, not what
+  the container can reach. `http://localhost:3001` in a container's configuration means
+  localhost on the user's machine.
+
 <a name="checklist"></a>
 ## Security and Deployment Checklist
 
@@ -208,7 +277,7 @@ Before deploying the framework on a web server for, consider the following items
 1. Enable HTTPS for PostGUI
    1. Install SSL/TLS certificate on the web server. This should automatically enable HTTPS for the web application.
    1. Force the web server to handle the PostgREST traffic as HTTPS by setting up a reverse proxy on the port used by PostgREST.
-      1. A sample NGINX configuration file is provided in this repository at `/scripts/Sample NGINX Config File.txt`.
+      1. A sample NGINX configuration file is provided in this repository at `/scripts/Sample NGINX Config File.txt`. It is the 2019 original and is kept for reference; `docker/nginx.conf` is the one the image runs, and its header says which four parts of the sample it deliberately drops.
 1. Authentication System
    1. Be sure to enable HTTPS first.
    1. Execute the scripts in the `/scripts/` directory to create an authentication system schema in the database.
