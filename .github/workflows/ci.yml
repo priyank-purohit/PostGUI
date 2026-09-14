@@ -1,10 +1,16 @@
-# The four gates that currently work in this repo. Every step here has been run
-# locally from a clean `npm ci`, on both Node versions in the matrix.
+# The four gates, all of which have been run locally from a clean `pnpm install` on both
+# Node versions in the matrix.
 #
-# Not in this file, deliberately:
-#   - a lint step. There is no ESLint config in this repo and no file is actually
-#     linted (see CLAUDE.md). `npx tsc --noEmit` is the only real static gate until
-#     the Vite migration brings ESLint 9 + typescript-eslint.
+# Batch 2 replaced Create React App with Vite and npm with pnpm, which changed every step
+# in this file. Gone with it: `--legacy-peer-deps` (the 2019 peer tree that npm's default
+# resolver rejected), `CI=true` (react-scripts 3.x closed its dev server when stdin ended,
+# and turned build warnings into errors), and `NODE_OPTIONS=--openssl-legacy-provider`
+# (webpack 4 hashed with MD4, which OpenSSL 3 refuses).
+#
+# New here: a lint step. Batch 1 could not have one -- the repo had no ESLint config and
+# no file was actually linted. It now runs ESLint 9 with typescript-eslint
+# `strictTypeChecked`; see eslint.config.js for why the legacy files report as warnings
+# and why `--max-warnings` pins the count.
 
 name: CI
 
@@ -19,45 +25,38 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 20 = oldest maintained LTS this 2019 toolchain still runs on.
+        # 20 = oldest LTS Vite 7 supports (it needs ^20.19.0 || >=22.12.0, and 20.x
+        #      resolves to the latest 20.19.x).
         # 24 = what the repo is developed against today.
         node-version: [20.x, 24.x]
 
     steps:
       - uses: actions/checkout@v4
 
+      # Reads the version from package.json's `packageManager` field.
+      - uses: pnpm/action-setup@v4
+
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node-version }}
-          cache: npm
+          cache: pnpm
 
-      # npm's default resolver rejects this repo's 2019 peer tree, so --legacy-peer-deps
-      # is required rather than optional.
+      # --frozen-lockfile is the point of committing pnpm-lock.yaml: the install fails
+      # rather than silently resolving something new. It also re-applies
+      # patches/jQuery-QueryBuilder@2.5.2.patch.
       - name: Install
-        run: npm ci --legacy-peer-deps
+        run: pnpm install --frozen-lockfile
 
-      # CRA 3.x runs fork-ts-checker in a worker that dies on modern Node, so the dev
-      # server never reports type errors. This is the only place they surface.
+      # Vite never type-checks -- by design, not by breakage. This is the only place type
+      # errors surface, which is why it runs before anything else.
       - name: Type check
-        run: npx tsc --noEmit
+        run: pnpm typecheck
 
-      # GitHub Actions already exports CI=true, which is what makes react-scripts test
-      # run once instead of entering watch mode. Set explicitly so the step does not
-      # depend on the runner doing it.
+      - name: Lint
+        run: pnpm lint
+
       - name: Test
-        run: npm test
-        env:
-          CI: true
+        run: pnpm test
 
-      # webpack 4 hashes with MD4, which OpenSSL 3 (Node 17+) refuses without this flag.
-      #
-      # CI=true also makes react-scripts treat build warnings as errors. That is wanted,
-      # but it only works because `eslint` is now a declared devDependency: CRA resolves
-      # it through `require.resolve('eslint')` at webpack-config load time, and when it is
-      # merely a hoisted transitive dep a clean `npm ci` drops it and every source file
-      # fails with "Failed to load parser '@typescript-eslint/parser'".
       - name: Build
-        run: npm run build
-        env:
-          CI: true
-          NODE_OPTIONS: --openssl-legacy-provider
+        run: pnpm build
