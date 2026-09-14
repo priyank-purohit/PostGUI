@@ -564,12 +564,18 @@ Postgres is published on **5434**, not 5432, because this machine's d1g1t stacks
 
 The stack runs **PostgREST v16.3 against PostgreSQL 18**, pinned in
 `.claude/backend/docker-compose.yml`. Batch 4a raised it from v12.2.3 and re-verified the
-whole contract — see `report/batches/04a-verification.md`. One thing about it will look
-like breakage and is not:
+whole contract — see `report/batches/04a-verification.md`.
 
-- **Every successful row write is followed by a "Error committing CHANGE LOG!" snackbar.**
-  The write landed; the *audit* POST to `/change_log` 404s because the local backend never
-  creates that table. See the `backend-dev` skill.
+**The "Error committing CHANGE LOG!" snackbar is gone.** Batches 4a–10 all reported it as a
+known non-regression: the row write landed, but the audit `POST /change_log` that
+`DataTable.postReqToChangeLog` fires from inside the PATCH's `.then()` 404'd, because
+`sql/` never applied `scripts/CREATE TABLE change_log.sql`. Batch 11 added
+`.claude/backend/sql/70-change-log.sql`, and with it the numbers every earlier batch pinned
+moved: `primary_keys()` **70 → 71**, and the OpenAPI `definitions` **23 → 24 for an
+authenticated edit user but still 23 anonymously** — the shipped script grants the table to
+`edituser` alone, so `anon` and `readuser` never see it. `src/api/schemas.test.ts`'s
+`toHaveLength(23)` was never affected either way: it reads the PostgREST **7.0.1** document
+captured on `origin/v2` in 2021, not this stack. Details in the `backend-dev` skill.
 
 ## Shell gotchas on this machine
 

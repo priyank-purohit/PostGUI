@@ -31,7 +31,7 @@ PostgREST answers, so it is safe to chain.
 |---|---|
 | PostgREST | **v16.3** on `http://127.0.0.1:3001` — already what `src/data/config.json` points at |
 | Postgres | **18-alpine** on `127.0.0.1:5434`, db `postgui`, `postgres`/`postgres` |
-| Data | pagila: ~15 tables, real FKs and PKs (film, actor, customer, rental, payment) |
+| Data | pagila: ~15 tables, real FKs and PKs (film, actor, customer, rental, payment), plus `change_log` |
 | Login (edit) | `admin@postgui.local` / `postgui` |
 | Login (read) | `read@postgui.local` / `postgui` |
 
@@ -39,7 +39,8 @@ PostgREST answers, so it is safe to chain.
 it from v12.2.3 to v16.3, the latest stable, and re-verified the whole contract against it:
 `login()` (both the bare-object and the one-element-array wire shapes), `foreign_keys()` =
 36, `primary_keys()` = 70, `Range`-header pagination, and both `Prefer: count=` modes are
-all unchanged. From v14 onward PostgREST only publishes even-numbered majors; v14 is the
+all unchanged. (`primary_keys()` is **71** since batch 11 added the `change_log` table;
+see below.) From v14 onward PostgREST only publishes even-numbered majors; v14 is the
 maintained older line, v16 the current one.
 
 **Do not downgrade below PostgREST 9 against this stack.** PostgREST 8 and earlier set each
@@ -87,7 +88,8 @@ in filename order, on first boot only. To re-run them after editing, use `reset`
 | `30-functions.sql` | `foreign_keys()` / `primary_keys()`, vendored verbatim from `scripts/` |
 | `40-roles.sh` | anon / readuser / edituser / authenticator |
 | `50-auth.sql` | `basic_auth` schema + `login()` + dev users |
-| `60-grants.sql` | table and function grants (runs last — needs the tables) |
+| `60-grants.sql` | table and function grants (needs the tables to exist) |
+| `70-change-log.sql` | the audit table, vendored verbatim from `scripts/` (runs last, on purpose) |
 
 Deliberate deviations from the SQL in `scripts/`, all noted in the file headers:
 
@@ -107,28 +109,52 @@ tables the caller owns or holds a privilege *other than SELECT* on — so it ret
 to `anon`/`readuser` and the edit feature silently stayed disabled. That is now fixed in
 `scripts/CREATE FUNCTION.sql` itself, and `30-functions.sql` is a verbatim copy again.
 A cold `reset` therefore doubles as an end-to-end test of the shipped script:
-`curl -s http://127.0.0.1:3001/rpc/primary_keys` must list **70** pagila tables, not `[]`.
+`curl -s http://127.0.0.1:3001/rpc/primary_keys` must list **71** tables, not `[]` — 70
+pagila tables plus `change_log`.
 
 Also pinned: **pagila is fetched at commit `23f7fe7a1e9f`**, the last revision before it
 started requiring `pgvector` and PostgreSQL 18's `uuidv7()`. Override with `PAGILA_REF=...`
 
-## Two things this stack does *not* provide
+## The `change_log` table (added in batch 11)
 
-Both are expected, both were measured in batch 4a, and neither is a regression.
+`scripts/CREATE TABLE change_log.sql` has shipped in this repo since 2018 and `sql/` never
+applied it, so `DataTable.postReqToChangeLog` — which POSTs the audit row from inside the
+PATCH's `.then()` — got a 404 and the snackbar read **"Error committing CHANGE LOG!"** after
+every *successful* write. Batches 4a–10 left it that way because the numbers moved; batch 11
+added `70-change-log.sql` and moved them. Measured on a cold `reset`:
 
-- **There is no `change_log` table.** `scripts/CREATE TABLE change_log.sql` ships in the
-  repo but `sql/` never applies it, so every successful write is followed by
-  `POST /change_log → 404` and the snackbar "Error committing CHANGE LOG!". The write
-  itself already succeeded — `DataTable.submitChanges` writes the audit row from inside
-  the PATCH's `.then()`. Adding the table would take `primary_keys()` from 70 to 71 and
-  `definitions` from 23 to 24, which every earlier batch's numbers are pinned to, so it
-  was deliberately left out.
-- **`GET /` lands on a white screen.** Not a backend fault: pagila's `film.special_features`
-  is `text[]`, PostgREST types it `"array"` in the OpenAPI document, `lib.getQBFilters`
-  passes that string through unmapped, and jQuery-QueryBuilder throws
-  `ConfigError: Invalid type "array"`, which takes down the React tree. It bites whenever
-  `film` is the first key in `definitions` — which it is on a fresh `reset`. Work around it
-  by navigating straight to a table route, e.g. `http://127.0.0.1:8771/db/0/table/actor/`.
+| | before | after |
+|---|---|---|
+| `GET /rpc/primary_keys` | 70 | **71** |
+| `GET /rpc/foreign_keys` | 36 | 36 (`change_log` has no FKs) |
+| `GET /` — **anonymous** `definitions` | 23 | **23** |
+| `GET /` — `Authorization: Bearer <edituser>` `definitions` | 23 | **24** |
+| `POST /change_log` as edituser | `404` | **`201`** |
+
+**The anonymous document is unchanged, and that is the shipped script's doing, not an
+oversight.** It grants `change_log` to `edituser` only (`SELECT, INSERT` — an audit table
+you can append to and read but not rewrite) and revokes everything else, so `anon` and
+`readuser` cannot see it and PostgREST leaves it out of their OpenAPI document. The table
+therefore appears in the schema tree when you log in with edit rights and not before.
+`DbSchema` has special-cased it as a first-table candidate since 2019, so it is never the
+table the app auto-selects.
+
+`70-change-log.sql` runs *after* `60-grants.sql` for that reason: 60-grants hands edituser
+full DML on every table in the schema, and applying the audit table first would let the
+blanket grant re-widen it.
+
+## A stale warning, now retired
+
+Earlier revisions of this file warned that **`GET /` lands on a white screen** against this
+stack: pagila's `film.special_features` is `text[]`, PostgREST types it `"array"` in the
+OpenAPI document, `lib.getQBFilters` passed that string through unmapped, and
+jQuery-QueryBuilder threw `ConfigError: Invalid type "array"`, which took down the React
+tree — and `film` is the first key in `definitions` on a fresh `reset`.
+
+Batch 7 replaced the query builder and made the type mapping total (`getQueryFields` in
+`src/utils/library.ts`; `src/utils/library.test.ts` pins it), so `/` renders. The warning is
+kept here only so that a reader who meets it in an older batch report knows it was fixed
+rather than forgotten.
 
 ## Troubleshooting
 
