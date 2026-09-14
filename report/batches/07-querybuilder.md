@@ -3,7 +3,7 @@ batch: 7
 name: jQuery-QueryBuilder to react-querybuilder
 phase: C — Features
 status: complete
-commits: a453a1c, 0903298, 18334f3
+commits: a453a1c, 0903298, 18334f3, 5bdd4f9
 ---
 
 ## Purpose
