@@ -1,11 +1,10 @@
-import React from 'react';
+import React from "react";
 
-import Divider from '@mui/material/Divider';
+import Divider from "@mui/material/Divider";
 
-import { OpenApiDefinitions, PrimaryKeyEntry } from '../api/schemas';
-import DbPicker from './DbPicker';
-import DbSchema from './DbSchema';
-
+import { OpenApiDefinitions, PrimaryKeyEntry } from "../api/schemas";
+import DbPicker from "./DbPicker";
+import DbSchema from "./DbSchema";
 
 // These used to be `Function`, which is the same as `any` for anything that has to pass
 // them on. DbSchema is TypeScript now and declares what it actually needs, so they are
@@ -28,7 +27,7 @@ interface ILeftPaneProps {
   publicDBStatus: string;
 }
 
-export const LeftPane: React.FunctionComponent<ILeftPaneProps> = props => {
+export const LeftPane: React.FunctionComponent<ILeftPaneProps> = (props) => {
   const rootClasses = props.leftPaneVisibility
     ? styleSheet.root
     : styleSheet.rootHide;
@@ -56,7 +55,7 @@ const styleSheet: Record<string, React.CSSProperties> = {
     float: "left",
     opacity: 1,
     visibility: "visible",
-    transition: "width 0.25s, visibility 0.2s, opacity 0.12s"
+    transition: "width 0.25s, visibility 0.2s, opacity 0.12s",
   },
   rootHide: {
     width: "0%",
@@ -64,12 +63,12 @@ const styleSheet: Record<string, React.CSSProperties> = {
     float: "left",
     opacity: 0,
     visibility: "hidden",
-    transition: "width 0.25s, visibility 0.2s, opacity 0.12s"
+    transition: "width 0.25s, visibility 0.2s, opacity 0.12s",
   },
   column: {
-    marginLeft: 27
+    marginLeft: 27,
   },
   lowBottomPadding: {
-    paddingBottom: 0
-  }
+    paddingBottom: 0,
+  },
 };

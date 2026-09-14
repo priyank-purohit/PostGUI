@@ -107,7 +107,9 @@ function NamedValueEditor(props: ValueEditorProps): React.ReactElement {
   return (
     <MaterialValueEditor
       {...props}
-      extraProps={{ slotProps: { htmlInput: { "aria-label": props.title ?? "" } } }}
+      extraProps={{
+        slotProps: { htmlInput: { "aria-label": props.title ?? "" } },
+      }}
     />
   );
 }

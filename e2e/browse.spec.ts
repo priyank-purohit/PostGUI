@@ -16,12 +16,16 @@ test("the schema tree lists pagila's tables, from the live OpenAPI document", as
   await page.goto("/db/0");
 
   const nav = page.getByRole("navigation", { name: "Database schema" });
-  await expect(nav.getByRole("heading", { name: "Tables and Columns" })).toBeVisible();
+  await expect(
+    nav.getByRole("heading", { name: "Tables and Columns" })
+  ).toBeVisible();
 
   // Five tables a reader can name, rather than a count -- a count would break the first
   // time somebody adds a view to the fixture, and would not say anything more.
   for (const table of ["actor", "film", "customer", "rental", "payment"]) {
-    await expect(nav.getByRole("button", { name: table, exact: true })).toBeVisible();
+    await expect(
+      nav.getByRole("button", { name: table, exact: true })
+    ).toBeVisible();
   }
 });
 
@@ -41,10 +45,10 @@ test("selecting a table shows its columns, its foreign-key chips and ten preview
   // ones in the DOM -- `film_id` is a foreign key in five pagila tables, and four of those
   // chips are inside a closed `Collapse`.
   await expect(
-    nav.locator('[title="Foreign Key to actor.actor_id"]:visible'),
+    nav.locator('[title="Foreign Key to actor.actor_id"]:visible')
   ).toBeVisible();
   await expect(
-    nav.locator('[title="Foreign Key to film.film_id"]:visible'),
+    nav.locator('[title="Foreign Key to film.film_id"]:visible')
   ).toBeVisible();
 
   // The preview: ten rows, and the chip that says how many of how many.
@@ -76,7 +80,9 @@ test("the landing route renders, which is the white-screen regression", async ({
   page.on("pageerror", (error) => errors.push(error.message));
 
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Query Builder" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Query Builder" })
+  ).toBeVisible();
   await expect(grid(page)).toBeVisible();
   expect(errors).toEqual([]);
 });

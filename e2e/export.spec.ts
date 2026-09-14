@@ -62,7 +62,9 @@ async function captureDownloads(page: Page): Promise<void> {
     // Playwright's click on a real link dispatches a native event that does not go through
     // this method at all. Calling through for a non-blob href is therefore dead code that
     // would only exist to keep a reference to an unbound prototype method.
-    HTMLAnchorElement.prototype.click = function click(this: HTMLAnchorElement) {
+    HTMLAnchorElement.prototype.click = function click(
+      this: HTMLAnchorElement
+    ) {
       const blob = byUrl.get(this.href);
       if (blob === undefined) {
         return;
@@ -103,7 +105,7 @@ function isCapturedBlob(value: unknown): value is CapturedBlob {
 
 async function downloads(page: Page): Promise<CapturedBlob[]> {
   const raw: unknown = await page.evaluate((): unknown =>
-    Reflect.get(window, "__captured"),
+    Reflect.get(window, "__captured")
   );
   return Array.isArray(raw) ? raw.filter(isCapturedBlob) : [];
 }
@@ -144,10 +146,14 @@ const EXPECTED_CSV = [
 ].join("\n");
 
 /** Hides a column by clicking it in the schema tree. */
-async function hideColumn(page: Page, table: string, column: string): Promise<void> {
+async function hideColumn(
+  page: Page,
+  table: string,
+  column: string
+): Promise<void> {
   await page.locator(`#schema-column-${table}-${column}`).click();
   await expect(
-    page.locator(`.MuiDataGrid-columnHeader[data-field="${column}"]`),
+    page.locator(`.MuiDataGrid-columnHeader[data-field="${column}"]`)
   ).toHaveCount(0);
 }
 
@@ -207,7 +213,7 @@ test("the export follows the query, not the table", async ({ page }) => {
     JSON.stringify({
       combinator: "and",
       rules: [{ field: "last_name", operator: "contains", value: "BERG" }],
-    }),
+    })
   );
   await openTable(page, "actor", `/?query=${query}`);
   await expect(page.getByText(/Displaying 5 of/)).toBeVisible();

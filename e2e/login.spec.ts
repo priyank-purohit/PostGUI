@@ -46,7 +46,9 @@ test("a wrong password is refused and the session stays logged out", async ({
   await expect(page.getByText("Edit Table Contents")).toHaveCount(0);
 });
 
-test("the read-only user gets a session but no edit rights", async ({ page }) => {
+test("the read-only user gets a session but no edit rights", async ({
+  page,
+}) => {
   // `read@postgui.local` maps to the `readuser` role, which holds SELECT and nothing
   // else. The application cannot know that from the token, so it offers the edit feature;
   // what it must not do is claim a write succeeded. This test records the *current*
@@ -56,7 +58,9 @@ test("the read-only user gets a session but no edit rights", async ({ page }) =>
   await expect(page.getByRole("button", { name: "Logout" })).toBeVisible();
 });
 
-test("logging out drops the session and disables editing again", async ({ page }) => {
+test("logging out drops the session and disables editing again", async ({
+  page,
+}) => {
   await openTable(page, "actor");
   await login(page, ADMIN);
   await expect(page.getByLabel("Enable table edit feature")).toBeEnabled();

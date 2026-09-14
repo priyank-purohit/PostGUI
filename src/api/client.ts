@@ -117,7 +117,12 @@ async function raw(request: RawRequest): Promise<RawResponse> {
   if (!response.ok) {
     const parsedBody = readErrorBody(text);
     if (response.status === 404) {
-      throw new ApiError({ kind: "missing", url, status: 404, body: parsedBody });
+      throw new ApiError({
+        kind: "missing",
+        url,
+        status: 404,
+        body: parsedBody,
+      });
     }
     if (response.status === 401 || response.status === 403) {
       throw new ApiError({
@@ -147,11 +152,7 @@ async function raw(request: RawRequest): Promise<RawResponse> {
  * schema becomes a `malformed` failure naming the offending fields, instead of an
  * `undefined` that turns into a `TypeError` three components away.
  */
-function parseOrThrow<T>(
-  schema: z.ZodType<T>,
-  text: string,
-  url: string,
-): T {
+function parseOrThrow<T>(schema: z.ZodType<T>, text: string, url: string): T {
   let json: unknown;
   try {
     json = JSON.parse(text);
@@ -183,7 +184,7 @@ function parseOrThrow<T>(
 async function getValidated<T>(
   schema: z.ZodType<T>,
   url: string,
-  options: AuthOptions,
+  options: AuthOptions
 ): Promise<T> {
   const response = await raw({ url, ...options });
   return parseOrThrow(schema, response.text, url);
@@ -201,7 +202,7 @@ function join(baseUrl: string, path: string): string {
 /** `GET /` -- the OpenAPI document the schema tree is built from. */
 export function fetchOpenApiDocument(
   baseUrl: string,
-  options: AuthOptions = {},
+  options: AuthOptions = {}
 ): Promise<OpenApiDocument> {
   return getValidated(openApiDocumentSchema, join(baseUrl, "/"), options);
 }
@@ -209,24 +210,24 @@ export function fetchOpenApiDocument(
 /** `GET /rpc/foreign_keys` -- drives the FK chips in the left pane. */
 export function fetchForeignKeys(
   baseUrl: string,
-  options: AuthOptions = {},
+  options: AuthOptions = {}
 ): Promise<ForeignKey[]> {
   return getValidated(
     foreignKeysResponseSchema,
     join(baseUrl, "/rpc/foreign_keys"),
-    options,
+    options
   );
 }
 
 /** `GET /rpc/primary_keys` -- gates row editing. `[]` is a valid answer, not an error. */
 export function fetchPrimaryKeys(
   baseUrl: string,
-  options: AuthOptions = {},
+  options: AuthOptions = {}
 ): Promise<PrimaryKeyEntry[]> {
   return getValidated(
     primaryKeysResponseSchema,
     join(baseUrl, "/rpc/primary_keys"),
-    options,
+    options
   );
 }
 
@@ -234,7 +235,7 @@ export function fetchPrimaryKeys(
 export async function login(
   baseUrl: string,
   credentials: { email: string; password: string },
-  options: AuthOptions = {},
+  options: AuthOptions = {}
 ): Promise<LoginSession> {
   const url = join(baseUrl, "/rpc/login");
   const response = await raw({
@@ -262,7 +263,7 @@ export interface FetchRowsOptions extends AuthOptions {
 /** `GET <url>` -- table rows, for a URL the query builder or downloads pane composed. */
 export async function fetchRows(
   url: string,
-  options: FetchRowsOptions = {},
+  options: FetchRowsOptions = {}
 ): Promise<RowsResult> {
   const { exactCount = false, range = null, ...auth } = options;
   const headers: Record<string, string> = {
@@ -282,7 +283,7 @@ export async function fetchRows(
 export async function insertRows(
   url: string,
   row: Record<string, JsonInput>,
-  options: AuthOptions = {},
+  options: AuthOptions = {}
 ): Promise<TableRow[]> {
   const response = await raw({
     url,
@@ -298,7 +299,7 @@ export async function insertRows(
 export async function patchRows(
   url: string,
   patch: Record<string, JsonInput>,
-  options: AuthOptions = {},
+  options: AuthOptions = {}
 ): Promise<TableRow[]> {
   const response = await raw({
     url,
@@ -313,7 +314,7 @@ export async function patchRows(
 /** `DELETE <url>` -- deletes the rows the URL's filters select. */
 export async function deleteRows(
   url: string,
-  options: AuthOptions = {},
+  options: AuthOptions = {}
 ): Promise<TableRow[]> {
   const response = await raw({
     url,

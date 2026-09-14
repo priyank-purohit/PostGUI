@@ -32,7 +32,7 @@ interface Rendered {
 }
 
 function renderPane(
-  overrides: Partial<React.ComponentProps<typeof HistoryPane>> = {},
+  overrides: Partial<React.ComponentProps<typeof HistoryPane>> = {}
 ): Rendered {
   const opened: Array<HistoryEntry> = [];
   render(
@@ -46,7 +46,7 @@ function renderPane(
         `https://postgui.example/db/${String(entry.dbIndex)}/table/${entry.table}`
       }
       {...overrides}
-    />,
+    />
   );
   return { opened };
 }
@@ -68,10 +68,7 @@ afterEach(() => {
 
 describe("what it shows", () => {
   it("lists the stored entries, newest first", () => {
-    localStorage.setItem(
-      "queryHistory",
-      JSON.stringify([actor, filmQuery]),
-    );
+    localStorage.setItem("queryHistory", JSON.stringify([actor, filmQuery]));
     renderPane();
 
     const names = screen
@@ -101,7 +98,7 @@ describe("what it shows", () => {
   it("hides entries belonging to another database", () => {
     localStorage.setItem(
       "queryHistory",
-      JSON.stringify([actor, { ...filmQuery, dbIndex: 1 }]),
+      JSON.stringify([actor, { ...filmQuery, dbIndex: 1 }])
     );
     renderPane();
 
@@ -131,7 +128,7 @@ describe("what it shows", () => {
             ],
           },
         ],
-      ]),
+      ])
     );
     renderPane();
 
@@ -177,7 +174,7 @@ describe("opening and sharing", () => {
     const { opened } = renderPane();
 
     fireEvent.click(
-      screen.getByRole("button", { name: "Copy a shareable link to film" }),
+      screen.getByRole("button", { name: "Copy a shareable link to film" })
     );
 
     await waitFor(() => {
@@ -185,7 +182,7 @@ describe("opening and sharing", () => {
     });
     expect(opened).toEqual([]);
     expect(writeText).toHaveBeenCalledWith(
-      "https://postgui.example/db/0/table/film",
+      "https://postgui.example/db/0/table/film"
     );
   });
 
@@ -201,14 +198,14 @@ describe("opening and sharing", () => {
     renderPane();
 
     fireEvent.click(
-      screen.getByRole("button", { name: "Copy a shareable link to film" }),
+      screen.getByRole("button", { name: "Copy a shareable link to film" })
     );
 
     await waitFor(() => {
       expect(
         screen.getByText(
-          "PostGUI could not reach the clipboard. Check the browser's permissions for this page.",
-        ),
+          "PostGUI could not reach the clipboard. Check the browser's permissions for this page."
+        )
       ).toBeDefined();
     });
   });
@@ -216,7 +213,10 @@ describe("opening and sharing", () => {
 
 describe("deleting", () => {
   it("empties both stores, once confirmed", async () => {
-    localStorage.setItem("localHistory", JSON.stringify([[`${API_URL}/actor`, null]]));
+    localStorage.setItem(
+      "localHistory",
+      JSON.stringify([[`${API_URL}/actor`, null]])
+    );
     localStorage.setItem("queryHistory", JSON.stringify([filmQuery]));
     renderPane();
 

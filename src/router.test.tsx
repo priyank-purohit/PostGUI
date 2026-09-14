@@ -109,15 +109,15 @@ describe("a shared link", () => {
 
     expect(window.location.pathname).toBe("/db/0/table/actor");
     expect(decodeURIComponent(window.location.search)).toBe(
-      decodeURIComponent(search),
+      decodeURIComponent(search)
     );
   });
 
   it("loads a link written by jQuery-QueryBuilder in 2019", async () => {
     go(
       `/queryBuilder/db/0/table/actor?query=${encodeURIComponent(
-        JSON.stringify(LEGACY_QUERY),
-      )}`,
+        JSON.stringify(LEGACY_QUERY)
+      )}`
     );
     await renderApp();
 
@@ -134,7 +134,7 @@ describe("an address this application does not have", () => {
     await renderApp();
 
     expect(
-      await screen.findByText("PostGUI has no page at that address."),
+      await screen.findByText("PostGUI has no page at that address.")
     ).toBeDefined();
     expect(window.location.pathname).toBe("/db/0/table/actor");
   });
@@ -145,8 +145,8 @@ describe("an address this application does not have", () => {
 
     expect(
       await screen.findByText(
-        "This link names database 9, and this deployment has 1.",
-      ),
+        "This link names database 9, and this deployment has 1."
+      )
     ).toBeDefined();
   });
 
@@ -157,8 +157,8 @@ describe("an address this application does not have", () => {
 
     expect(
       await screen.findByText(
-        "This database has no table called `nosuchtable`.",
-      ),
+        "This database has no table called `nosuchtable`."
+      )
     ).toBeDefined();
   });
 
@@ -168,8 +168,8 @@ describe("an address this application does not have", () => {
 
     expect(
       await screen.findByText(
-        "This link's saved query could not be read, so the query builder is empty.",
-      ),
+        "This link's saved query could not be read, so the query builder is empty."
+      )
     ).toBeDefined();
     // The link is left exactly as it arrived, so the reader can see what was wrong.
     expect(window.location.search).toContain("query=");
@@ -185,8 +185,8 @@ describe("an address this application does not have", () => {
 
     expect(
       await screen.findByText(
-        "This link's query filters on `nope`, which `actor` does not have.",
-      ),
+        "This link's query filters on `nope`, which `actor` does not have."
+      )
     ).toBeDefined();
   });
 });

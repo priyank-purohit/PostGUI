@@ -57,7 +57,7 @@ function fieldFor(column: string) {
  * this asserts that `getQueryFields` produces the one shape it means to.
  */
 const operatorListSchema = z.array(
-  z.looseObject({ name: z.string(), label: z.string() }),
+  z.looseObject({ name: z.string(), label: z.string() })
 );
 
 function operatorNames(column: string): Array<string> {
@@ -134,7 +134,7 @@ describe("getQueryFields", () => {
       0,
       "film",
       ["film_id", "title", "special_features"],
-      definitions,
+      definitions
     );
     expect(fields.map((field) => field.name)).toEqual([
       "film_id",
@@ -145,7 +145,7 @@ describe("getQueryFields", () => {
 
   it("falls back to text when there is no OpenAPI document at all", () => {
     expect(getQueryFields(0, "film", ["title"], null)[0]?.datatype).toBe(
-      "string",
+      "string"
     );
   });
 

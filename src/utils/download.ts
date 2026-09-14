@@ -46,7 +46,7 @@
  */
 export async function blobFromChunks(
   chunks: Iterable<string>,
-  type: string,
+  type: string
 ): Promise<Blob> {
   const encoder = new TextEncoder();
   const iterator = chunks[Symbol.iterator]();

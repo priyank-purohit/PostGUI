@@ -49,7 +49,7 @@ function renderDbSchema(): void {
   render(
     <QueryClientProvider client={queryClient}>
       <DbSchema {...props} />
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
 }
 
@@ -89,21 +89,19 @@ describe("the four states that used to share one message", () => {
     globalThis.fetch = () => Promise.reject(new TypeError("fetch failed"));
     renderDbSchema();
     await waitFor(() => {
-      expect(
-        screen.getByText(/Cannot reach the database at/),
-      ).toBeDefined();
+      expect(screen.getByText(/Cannot reach the database at/)).toBeDefined();
     });
   });
 
   it("says the function is missing only on a 404", async () => {
     primaryKeysRespondsWith(
       JSON.stringify({ code: "42883", message: "no such function" }),
-      404,
+      404
     );
     renderDbSchema();
     await waitFor(() => {
       expect(
-        screen.getByText(/has no primary_keys\(\) function/),
+        screen.getByText(/has no primary_keys\(\) function/)
       ).toBeDefined();
     });
   });
@@ -113,7 +111,9 @@ describe("the four states that used to share one message", () => {
     renderDbSchema();
     await waitFor(() => {
       expect(
-        screen.getByText(/reports no primary keys, so row editing stays disabled/),
+        screen.getByText(
+          /reports no primary keys, so row editing stays disabled/
+        )
       ).toBeDefined();
     });
   });
@@ -123,7 +123,7 @@ describe("the four states that used to share one message", () => {
     renderDbSchema();
     await waitFor(() => {
       expect(
-        screen.getByText(/in a shape PostGUI does not understand/),
+        screen.getByText(/in a shape PostGUI does not understand/)
       ).toBeDefined();
     });
   });
@@ -178,7 +178,7 @@ describe("selecting the first table settles", () => {
         <QueryClientProvider client={queryClient}>
           <Parent />
         </QueryClientProvider>
-      </StrictMode>,
+      </StrictMode>
     );
 
     await waitFor(() => {

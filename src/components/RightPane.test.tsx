@@ -63,7 +63,7 @@ function renderPane(node: React.ReactElement) {
   return render(
     <StrictMode>
       <QueryClientProvider client={queryClient}>{node}</QueryClientProvider>
-    </StrictMode>,
+    </StrictMode>
   );
 }
 
@@ -76,9 +76,14 @@ function renderPane(node: React.ReactElement) {
  * property being asserted is the same one: one press, one read.
  */
 function RoutedParent(): React.ReactElement {
-  const [view, setView] = useState<
-    Nullable<{ query: Nullable<Query>; rowLimit: number; exactCount: boolean }>
-  >(null);
+  const [view, setView] =
+    useState<
+      Nullable<{
+        query: Nullable<Query>;
+        rowLimit: number;
+        exactCount: boolean;
+      }>
+    >(null);
   return (
     <>
       <RightPane
@@ -164,9 +169,11 @@ describe("rendering", () => {
       const rule = container.querySelector(".rule");
       expect(rule).not.toBeNull();
       expect(rule?.querySelector(".rule-fields")?.textContent).toContain(
-        "actor_id",
+        "actor_id"
       );
-      expect(rule?.querySelector(".rule-operators")?.textContent).toContain("=");
+      expect(rule?.querySelector(".rule-operators")?.textContent).toContain(
+        "="
+      );
       expect(rule?.querySelector(".rule-value")).not.toBeNull();
     });
   });
@@ -251,7 +258,7 @@ describe("the address bar", () => {
           combinator: "and",
           rules: [{ field: "first_name", operator: "=", value: "PENELOPE" }],
         }}
-      />,
+      />
     );
 
     await waitFor(() => {
@@ -274,7 +281,7 @@ describe("the address bar", () => {
           combinator: "and",
           rules: [{ field: "first_name", operator: "=", value: "PENELOPE" }],
         }}
-      />,
+      />
     );
 
     await waitFor(() => {
@@ -312,18 +319,20 @@ describe("the address bar", () => {
             rowLimit={100}
             urlQuery={{
               combinator: "and",
-              rules: [{ field: "last_name", operator: "contains", value: "GU" }],
+              rules: [
+                { field: "last_name", operator: "contains", value: "GU" },
+              ],
             }}
           />
         </QueryClientProvider>
-      </StrictMode>,
+      </StrictMode>
     );
 
     await waitFor(() => {
       expect(reads.length).toBeGreaterThan(afterMount);
     });
     expect(reads[reads.length - 1]).toContain(
-      "/actor?and=(last_name.ilike.*GU*)&limit=100",
+      "/actor?and=(last_name.ilike.*GU*)&limit=100"
     );
     // The Options controls follow the address too.
     expect(screen.getByLabelText(/Row-limit/)).toHaveProperty("value", "100");
@@ -340,7 +349,7 @@ describe("loading the address's query into the builder", () => {
           combinator: "and",
           rules: [{ field: "first_name", operator: "contains", value: "PE" }],
         }}
-      />,
+      />
     );
 
     await waitFor(() => {
@@ -360,7 +369,7 @@ describe("loading the address's query into the builder", () => {
           combinator: "and",
           rules: [{ field: "film_id", operator: "=", value: "1" }],
         }}
-      />,
+      />
     );
 
     await new Promise((resolve) => setTimeout(resolve, 100));

@@ -117,7 +117,9 @@ const theme = createTheme({
      */
     MuiChip: {
       styleOverrides: {
-        outlinedSecondary: ({ theme: t }) => ({ color: t.palette.secondary.dark }),
+        outlinedSecondary: ({ theme: t }) => ({
+          color: t.palette.secondary.dark,
+        }),
       },
     },
     MuiButton: {

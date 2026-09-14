@@ -23,7 +23,7 @@ const props: DataTableProps = {
 /** The `data-id` @mui/x-data-grid stamps on each rendered row, in order. */
 function renderedRowIds(container: HTMLElement): string[] {
   return Array.from(container.querySelectorAll("[role='row'][data-id]")).map(
-    (row) => row.getAttribute("data-id") ?? "",
+    (row) => row.getAttribute("data-id") ?? ""
   );
 }
 
@@ -70,7 +70,7 @@ it("keys rows from the current table's primary keys, on mount and across a switc
       table="film_actor"
       columns={["actor_id", "film_id", "last_update"]}
       data={FILM_ACTOR_ROWS}
-    />,
+    />
   );
 
   // Composite key: both columns, in the order the database reports them, and
@@ -99,7 +99,8 @@ it("falls back to row position when the table has no primary key", () => {
 it("renders read-only cells until the edit feature is enabled", () => {
   const { container } = render(<DataTable {...props} />);
 
-  expect(container.querySelectorAll('[role="gridcell"][data-colindex]').length)
-    .toBeGreaterThan(0);
+  expect(
+    container.querySelectorAll('[role="gridcell"][data-colindex]').length
+  ).toBeGreaterThan(0);
   expect(container.querySelectorAll(".postgui-cell--editable").length).toBe(0);
 });

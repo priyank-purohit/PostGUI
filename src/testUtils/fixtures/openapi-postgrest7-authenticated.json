@@ -24,30 +24,30 @@
         "tags": ["Introspection"],
         "summary": "OpenAPI description (this document)",
         "produces": ["application/openapi+json", "application/json"],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/actor": {
       "get": {
         "tags": ["actor"],
         "parameters": [
-          {"$ref": "#/parameters/rowFilter.actor.actor_id"},
-          {"$ref": "#/parameters/rowFilter.actor.first_name"},
-          {"$ref": "#/parameters/rowFilter.actor.last_name"},
-          {"$ref": "#/parameters/rowFilter.actor.last_update"},
-          {"$ref": "#/parameters/select"},
-          {"$ref": "#/parameters/order"},
-          {"$ref": "#/parameters/range"},
-          {"$ref": "#/parameters/rangeUnit"},
-          {"$ref": "#/parameters/offset"},
-          {"$ref": "#/parameters/limit"},
-          {"$ref": "#/parameters/preferCount"}
+          { "$ref": "#/parameters/rowFilter.actor.actor_id" },
+          { "$ref": "#/parameters/rowFilter.actor.first_name" },
+          { "$ref": "#/parameters/rowFilter.actor.last_name" },
+          { "$ref": "#/parameters/rowFilter.actor.last_update" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/order" },
+          { "$ref": "#/parameters/range" },
+          { "$ref": "#/parameters/rangeUnit" },
+          { "$ref": "#/parameters/offset" },
+          { "$ref": "#/parameters/limit" },
+          { "$ref": "#/parameters/preferCount" }
         ],
         "responses": {
-          "206": {"description": "Partial Content"},
+          "206": { "description": "Partial Content" },
           "200": {
             "schema": {
-              "items": {"$ref": "#/definitions/actor"},
+              "items": { "$ref": "#/definitions/actor" },
               "type": "array"
             },
             "description": "OK"
@@ -57,57 +57,57 @@
       "post": {
         "tags": ["actor"],
         "parameters": [
-          {"$ref": "#/parameters/body.actor"},
-          {"$ref": "#/parameters/select"},
-          {"$ref": "#/parameters/preferReturn"}
+          { "$ref": "#/parameters/body.actor" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/preferReturn" }
         ],
-        "responses": {"201": {"description": "Created"}}
+        "responses": { "201": { "description": "Created" } }
       },
       "delete": {
         "tags": ["actor"],
         "parameters": [
-          {"$ref": "#/parameters/rowFilter.actor.actor_id"},
-          {"$ref": "#/parameters/rowFilter.actor.first_name"},
-          {"$ref": "#/parameters/rowFilter.actor.last_name"},
-          {"$ref": "#/parameters/rowFilter.actor.last_update"},
-          {"$ref": "#/parameters/preferReturn"}
+          { "$ref": "#/parameters/rowFilter.actor.actor_id" },
+          { "$ref": "#/parameters/rowFilter.actor.first_name" },
+          { "$ref": "#/parameters/rowFilter.actor.last_name" },
+          { "$ref": "#/parameters/rowFilter.actor.last_update" },
+          { "$ref": "#/parameters/preferReturn" }
         ],
-        "responses": {"204": {"description": "No Content"}}
+        "responses": { "204": { "description": "No Content" } }
       },
       "patch": {
         "tags": ["actor"],
         "parameters": [
-          {"$ref": "#/parameters/rowFilter.actor.actor_id"},
-          {"$ref": "#/parameters/rowFilter.actor.first_name"},
-          {"$ref": "#/parameters/rowFilter.actor.last_name"},
-          {"$ref": "#/parameters/rowFilter.actor.last_update"},
-          {"$ref": "#/parameters/body.actor"},
-          {"$ref": "#/parameters/preferReturn"}
+          { "$ref": "#/parameters/rowFilter.actor.actor_id" },
+          { "$ref": "#/parameters/rowFilter.actor.first_name" },
+          { "$ref": "#/parameters/rowFilter.actor.last_name" },
+          { "$ref": "#/parameters/rowFilter.actor.last_update" },
+          { "$ref": "#/parameters/body.actor" },
+          { "$ref": "#/parameters/preferReturn" }
         ],
-        "responses": {"204": {"description": "No Content"}}
+        "responses": { "204": { "description": "No Content" } }
       }
     },
     "/actor_info": {
       "get": {
         "tags": ["actor_info"],
         "parameters": [
-          {"$ref": "#/parameters/rowFilter.actor_info.actor_id"},
-          {"$ref": "#/parameters/rowFilter.actor_info.first_name"},
-          {"$ref": "#/parameters/rowFilter.actor_info.last_name"},
-          {"$ref": "#/parameters/rowFilter.actor_info.film_info"},
-          {"$ref": "#/parameters/select"},
-          {"$ref": "#/parameters/order"},
-          {"$ref": "#/parameters/range"},
-          {"$ref": "#/parameters/rangeUnit"},
-          {"$ref": "#/parameters/offset"},
-          {"$ref": "#/parameters/limit"},
-          {"$ref": "#/parameters/preferCount"}
+          { "$ref": "#/parameters/rowFilter.actor_info.actor_id" },
+          { "$ref": "#/parameters/rowFilter.actor_info.first_name" },
+          { "$ref": "#/parameters/rowFilter.actor_info.last_name" },
+          { "$ref": "#/parameters/rowFilter.actor_info.film_info" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/order" },
+          { "$ref": "#/parameters/range" },
+          { "$ref": "#/parameters/rangeUnit" },
+          { "$ref": "#/parameters/offset" },
+          { "$ref": "#/parameters/limit" },
+          { "$ref": "#/parameters/preferCount" }
         ],
         "responses": {
-          "206": {"description": "Partial Content"},
+          "206": { "description": "Partial Content" },
           "200": {
             "schema": {
-              "items": {"$ref": "#/definitions/actor_info"},
+              "items": { "$ref": "#/definitions/actor_info" },
               "type": "array"
             },
             "description": "OK"
@@ -119,27 +119,27 @@
       "get": {
         "tags": ["address"],
         "parameters": [
-          {"$ref": "#/parameters/rowFilter.address.address_id"},
-          {"$ref": "#/parameters/rowFilter.address.address"},
-          {"$ref": "#/parameters/rowFilter.address.address2"},
-          {"$ref": "#/parameters/rowFilter.address.district"},
-          {"$ref": "#/parameters/rowFilter.address.city_id"},
-          {"$ref": "#/parameters/rowFilter.address.postal_code"},
-          {"$ref": "#/parameters/rowFilter.address.phone"},
-          {"$ref": "#/parameters/rowFilter.address.last_update"},
-          {"$ref": "#/parameters/select"},
-          {"$ref": "#/parameters/order"},
-          {"$ref": "#/parameters/range"},
-          {"$ref": "#/parameters/rangeUnit"},
-          {"$ref": "#/parameters/offset"},
-          {"$ref": "#/parameters/limit"},
-          {"$ref": "#/parameters/preferCount"}
+          { "$ref": "#/parameters/rowFilter.address.address_id" },
+          { "$ref": "#/parameters/rowFilter.address.address" },
+          { "$ref": "#/parameters/rowFilter.address.address2" },
+          { "$ref": "#/parameters/rowFilter.address.district" },
+          { "$ref": "#/parameters/rowFilter.address.city_id" },
+          { "$ref": "#/parameters/rowFilter.address.postal_code" },
+          { "$ref": "#/parameters/rowFilter.address.phone" },
+          { "$ref": "#/parameters/rowFilter.address.last_update" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/order" },
+          { "$ref": "#/parameters/range" },
+          { "$ref": "#/parameters/rangeUnit" },
+          { "$ref": "#/parameters/offset" },
+          { "$ref": "#/parameters/limit" },
+          { "$ref": "#/parameters/preferCount" }
         ],
         "responses": {
-          "206": {"description": "Partial Content"},
+          "206": { "description": "Partial Content" },
           "200": {
             "schema": {
-              "items": {"$ref": "#/definitions/address"},
+              "items": { "$ref": "#/definitions/address" },
               "type": "array"
             },
             "description": "OK"
@@ -149,64 +149,64 @@
       "post": {
         "tags": ["address"],
         "parameters": [
-          {"$ref": "#/parameters/body.address"},
-          {"$ref": "#/parameters/select"},
-          {"$ref": "#/parameters/preferReturn"}
+          { "$ref": "#/parameters/body.address" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/preferReturn" }
         ],
-        "responses": {"201": {"description": "Created"}}
+        "responses": { "201": { "description": "Created" } }
       },
       "delete": {
         "tags": ["address"],
         "parameters": [
-          {"$ref": "#/parameters/rowFilter.address.address_id"},
-          {"$ref": "#/parameters/rowFilter.address.address"},
-          {"$ref": "#/parameters/rowFilter.address.address2"},
-          {"$ref": "#/parameters/rowFilter.address.district"},
-          {"$ref": "#/parameters/rowFilter.address.city_id"},
-          {"$ref": "#/parameters/rowFilter.address.postal_code"},
-          {"$ref": "#/parameters/rowFilter.address.phone"},
-          {"$ref": "#/parameters/rowFilter.address.last_update"},
-          {"$ref": "#/parameters/preferReturn"}
+          { "$ref": "#/parameters/rowFilter.address.address_id" },
+          { "$ref": "#/parameters/rowFilter.address.address" },
+          { "$ref": "#/parameters/rowFilter.address.address2" },
+          { "$ref": "#/parameters/rowFilter.address.district" },
+          { "$ref": "#/parameters/rowFilter.address.city_id" },
+          { "$ref": "#/parameters/rowFilter.address.postal_code" },
+          { "$ref": "#/parameters/rowFilter.address.phone" },
+          { "$ref": "#/parameters/rowFilter.address.last_update" },
+          { "$ref": "#/parameters/preferReturn" }
         ],
-        "responses": {"204": {"description": "No Content"}}
+        "responses": { "204": { "description": "No Content" } }
       },
       "patch": {
         "tags": ["address"],
         "parameters": [
-          {"$ref": "#/parameters/rowFilter.address.address_id"},
-          {"$ref": "#/parameters/rowFilter.address.address"},
-          {"$ref": "#/parameters/rowFilter.address.address2"},
-          {"$ref": "#/parameters/rowFilter.address.district"},
-          {"$ref": "#/parameters/rowFilter.address.city_id"},
-          {"$ref": "#/parameters/rowFilter.address.postal_code"},
-          {"$ref": "#/parameters/rowFilter.address.phone"},
-          {"$ref": "#/parameters/rowFilter.address.last_update"},
-          {"$ref": "#/parameters/body.address"},
-          {"$ref": "#/parameters/preferReturn"}
+          { "$ref": "#/parameters/rowFilter.address.address_id" },
+          { "$ref": "#/parameters/rowFilter.address.address" },
+          { "$ref": "#/parameters/rowFilter.address.address2" },
+          { "$ref": "#/parameters/rowFilter.address.district" },
+          { "$ref": "#/parameters/rowFilter.address.city_id" },
+          { "$ref": "#/parameters/rowFilter.address.postal_code" },
+          { "$ref": "#/parameters/rowFilter.address.phone" },
+          { "$ref": "#/parameters/rowFilter.address.last_update" },
+          { "$ref": "#/parameters/body.address" },
+          { "$ref": "#/parameters/preferReturn" }
         ],
-        "responses": {"204": {"description": "No Content"}}
+        "responses": { "204": { "description": "No Content" } }
       }
     },
     "/category": {
       "get": {
         "tags": ["category"],
         "parameters": [
-          {"$ref": "#/parameters/rowFilter.category.category_id"},
-          {"$ref": "#/parameters/rowFilter.category.name"},
-          {"$ref": "#/parameters/rowFilter.category.last_update"},
-          {"$ref": "#/parameters/select"},
-          {"$ref": "#/parameters/order"},
-          {"$ref": "#/parameters/range"},
-          {"$ref": "#/parameters/rangeUnit"},
-          {"$ref": "#/parameters/offset"},
-          {"$ref": "#/parameters/limit"},
-          {"$ref": "#/parameters/preferCount"}
+          { "$ref": "#/parameters/rowFilter.category.category_id" },
+          { "$ref": "#/parameters/rowFilter.category.name" },
+          { "$ref": "#/parameters/rowFilter.category.last_update" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/order" },
+          { "$ref": "#/parameters/range" },
+          { "$ref": "#/parameters/rangeUnit" },
+          { "$ref": "#/parameters/offset" },
+          { "$ref": "#/parameters/limit" },
+          { "$ref": "#/parameters/preferCount" }
         ],
         "responses": {
-          "206": {"description": "Partial Content"},
+          "206": { "description": "Partial Content" },
           "200": {
             "schema": {
-              "items": {"$ref": "#/definitions/category"},
+              "items": { "$ref": "#/definitions/category" },
               "type": "array"
             },
             "description": "OK"
@@ -216,62 +216,62 @@
       "post": {
         "tags": ["category"],
         "parameters": [
-          {"$ref": "#/parameters/body.category"},
-          {"$ref": "#/parameters/select"},
-          {"$ref": "#/parameters/preferReturn"}
+          { "$ref": "#/parameters/body.category" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/preferReturn" }
         ],
-        "responses": {"201": {"description": "Created"}}
+        "responses": { "201": { "description": "Created" } }
       },
       "delete": {
         "tags": ["category"],
         "parameters": [
-          {"$ref": "#/parameters/rowFilter.category.category_id"},
-          {"$ref": "#/parameters/rowFilter.category.name"},
-          {"$ref": "#/parameters/rowFilter.category.last_update"},
-          {"$ref": "#/parameters/preferReturn"}
+          { "$ref": "#/parameters/rowFilter.category.category_id" },
+          { "$ref": "#/parameters/rowFilter.category.name" },
+          { "$ref": "#/parameters/rowFilter.category.last_update" },
+          { "$ref": "#/parameters/preferReturn" }
         ],
-        "responses": {"204": {"description": "No Content"}}
+        "responses": { "204": { "description": "No Content" } }
       },
       "patch": {
         "tags": ["category"],
         "parameters": [
-          {"$ref": "#/parameters/rowFilter.category.category_id"},
-          {"$ref": "#/parameters/rowFilter.category.name"},
-          {"$ref": "#/parameters/rowFilter.category.last_update"},
-          {"$ref": "#/parameters/body.category"},
-          {"$ref": "#/parameters/preferReturn"}
+          { "$ref": "#/parameters/rowFilter.category.category_id" },
+          { "$ref": "#/parameters/rowFilter.category.name" },
+          { "$ref": "#/parameters/rowFilter.category.last_update" },
+          { "$ref": "#/parameters/body.category" },
+          { "$ref": "#/parameters/preferReturn" }
         ],
-        "responses": {"204": {"description": "No Content"}}
+        "responses": { "204": { "description": "No Content" } }
       }
     },
     "/change_log": {
       "get": {
         "tags": ["change_log"],
         "parameters": [
-          {"$ref": "#/parameters/rowFilter.change_log.p_id"},
-          {"$ref": "#/parameters/rowFilter.change_log.change_timestamp"},
-          {"$ref": "#/parameters/rowFilter.change_log.table_changed"},
+          { "$ref": "#/parameters/rowFilter.change_log.p_id" },
+          { "$ref": "#/parameters/rowFilter.change_log.change_timestamp" },
+          { "$ref": "#/parameters/rowFilter.change_log.table_changed" },
           {
             "$ref": "#/parameters/rowFilter.change_log.primary_key_of_changed_row"
           },
-          {"$ref": "#/parameters/rowFilter.change_log.column_changed"},
-          {"$ref": "#/parameters/rowFilter.change_log.old_value"},
-          {"$ref": "#/parameters/rowFilter.change_log.new_value"},
-          {"$ref": "#/parameters/rowFilter.change_log.notes"},
-          {"$ref": "#/parameters/rowFilter.change_log.user_name"},
-          {"$ref": "#/parameters/select"},
-          {"$ref": "#/parameters/order"},
-          {"$ref": "#/parameters/range"},
-          {"$ref": "#/parameters/rangeUnit"},
-          {"$ref": "#/parameters/offset"},
-          {"$ref": "#/parameters/limit"},
-          {"$ref": "#/parameters/preferCount"}
+          { "$ref": "#/parameters/rowFilter.change_log.column_changed" },
+          { "$ref": "#/parameters/rowFilter.change_log.old_value" },
+          { "$ref": "#/parameters/rowFilter.change_log.new_value" },
+          { "$ref": "#/parameters/rowFilter.change_log.notes" },
+          { "$ref": "#/parameters/rowFilter.change_log.user_name" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/order" },
+          { "$ref": "#/parameters/range" },
+          { "$ref": "#/parameters/rangeUnit" },
+          { "$ref": "#/parameters/offset" },
+          { "$ref": "#/parameters/limit" },
+          { "$ref": "#/parameters/preferCount" }
         ],
         "responses": {
-          "206": {"description": "Partial Content"},
+          "206": { "description": "Partial Content" },
           "200": {
             "schema": {
-              "items": {"$ref": "#/definitions/change_log"},
+              "items": { "$ref": "#/definitions/change_log" },
               "type": "array"
             },
             "description": "OK"
@@ -281,71 +281,71 @@
       "post": {
         "tags": ["change_log"],
         "parameters": [
-          {"$ref": "#/parameters/body.change_log"},
-          {"$ref": "#/parameters/select"},
-          {"$ref": "#/parameters/preferReturn"}
+          { "$ref": "#/parameters/body.change_log" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/preferReturn" }
         ],
-        "responses": {"201": {"description": "Created"}}
+        "responses": { "201": { "description": "Created" } }
       },
       "delete": {
         "tags": ["change_log"],
         "parameters": [
-          {"$ref": "#/parameters/rowFilter.change_log.p_id"},
-          {"$ref": "#/parameters/rowFilter.change_log.change_timestamp"},
-          {"$ref": "#/parameters/rowFilter.change_log.table_changed"},
+          { "$ref": "#/parameters/rowFilter.change_log.p_id" },
+          { "$ref": "#/parameters/rowFilter.change_log.change_timestamp" },
+          { "$ref": "#/parameters/rowFilter.change_log.table_changed" },
           {
             "$ref": "#/parameters/rowFilter.change_log.primary_key_of_changed_row"
           },
-          {"$ref": "#/parameters/rowFilter.change_log.column_changed"},
-          {"$ref": "#/parameters/rowFilter.change_log.old_value"},
-          {"$ref": "#/parameters/rowFilter.change_log.new_value"},
-          {"$ref": "#/parameters/rowFilter.change_log.notes"},
-          {"$ref": "#/parameters/rowFilter.change_log.user_name"},
-          {"$ref": "#/parameters/preferReturn"}
+          { "$ref": "#/parameters/rowFilter.change_log.column_changed" },
+          { "$ref": "#/parameters/rowFilter.change_log.old_value" },
+          { "$ref": "#/parameters/rowFilter.change_log.new_value" },
+          { "$ref": "#/parameters/rowFilter.change_log.notes" },
+          { "$ref": "#/parameters/rowFilter.change_log.user_name" },
+          { "$ref": "#/parameters/preferReturn" }
         ],
-        "responses": {"204": {"description": "No Content"}}
+        "responses": { "204": { "description": "No Content" } }
       },
       "patch": {
         "tags": ["change_log"],
         "parameters": [
-          {"$ref": "#/parameters/rowFilter.change_log.p_id"},
-          {"$ref": "#/parameters/rowFilter.change_log.change_timestamp"},
-          {"$ref": "#/parameters/rowFilter.change_log.table_changed"},
+          { "$ref": "#/parameters/rowFilter.change_log.p_id" },
+          { "$ref": "#/parameters/rowFilter.change_log.change_timestamp" },
+          { "$ref": "#/parameters/rowFilter.change_log.table_changed" },
           {
             "$ref": "#/parameters/rowFilter.change_log.primary_key_of_changed_row"
           },
-          {"$ref": "#/parameters/rowFilter.change_log.column_changed"},
-          {"$ref": "#/parameters/rowFilter.change_log.old_value"},
-          {"$ref": "#/parameters/rowFilter.change_log.new_value"},
-          {"$ref": "#/parameters/rowFilter.change_log.notes"},
-          {"$ref": "#/parameters/rowFilter.change_log.user_name"},
-          {"$ref": "#/parameters/body.change_log"},
-          {"$ref": "#/parameters/preferReturn"}
+          { "$ref": "#/parameters/rowFilter.change_log.column_changed" },
+          { "$ref": "#/parameters/rowFilter.change_log.old_value" },
+          { "$ref": "#/parameters/rowFilter.change_log.new_value" },
+          { "$ref": "#/parameters/rowFilter.change_log.notes" },
+          { "$ref": "#/parameters/rowFilter.change_log.user_name" },
+          { "$ref": "#/parameters/body.change_log" },
+          { "$ref": "#/parameters/preferReturn" }
         ],
-        "responses": {"204": {"description": "No Content"}}
+        "responses": { "204": { "description": "No Content" } }
       }
     },
     "/city": {
       "get": {
         "tags": ["city"],
         "parameters": [
-          {"$ref": "#/parameters/rowFilter.city.city_id"},
-          {"$ref": "#/parameters/rowFilter.city.city"},
-          {"$ref": "#/parameters/rowFilter.city.country_id"},
-          {"$ref": "#/parameters/rowFilter.city.last_update"},
-          {"$ref": "#/parameters/select"},
-          {"$ref": "#/parameters/order"},
-          {"$ref": "#/parameters/range"},
-          {"$ref": "#/parameters/rangeUnit"},
-          {"$ref": "#/parameters/offset"},
-          {"$ref": "#/parameters/limit"},
-          {"$ref": "#/parameters/preferCount"}
+          { "$ref": "#/parameters/rowFilter.city.city_id" },
+          { "$ref": "#/parameters/rowFilter.city.city" },
+          { "$ref": "#/parameters/rowFilter.city.country_id" },
+          { "$ref": "#/parameters/rowFilter.city.last_update" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/order" },
+          { "$ref": "#/parameters/range" },
+          { "$ref": "#/parameters/rangeUnit" },
+          { "$ref": "#/parameters/offset" },
+          { "$ref": "#/parameters/limit" },
+          { "$ref": "#/parameters/preferCount" }
         ],
         "responses": {
-          "206": {"description": "Partial Content"},
+          "206": { "description": "Partial Content" },
           "200": {
             "schema": {
-              "items": {"$ref": "#/definitions/city"},
+              "items": { "$ref": "#/definitions/city" },
               "type": "array"
             },
             "description": "OK"
@@ -355,56 +355,56 @@
       "post": {
         "tags": ["city"],
         "parameters": [
-          {"$ref": "#/parameters/body.city"},
-          {"$ref": "#/parameters/select"},
-          {"$ref": "#/parameters/preferReturn"}
+          { "$ref": "#/parameters/body.city" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/preferReturn" }
         ],
-        "responses": {"201": {"description": "Created"}}
+        "responses": { "201": { "description": "Created" } }
       },
       "delete": {
         "tags": ["city"],
         "parameters": [
-          {"$ref": "#/parameters/rowFilter.city.city_id"},
-          {"$ref": "#/parameters/rowFilter.city.city"},
-          {"$ref": "#/parameters/rowFilter.city.country_id"},
-          {"$ref": "#/parameters/rowFilter.city.last_update"},
-          {"$ref": "#/parameters/preferReturn"}
+          { "$ref": "#/parameters/rowFilter.city.city_id" },
+          { "$ref": "#/parameters/rowFilter.city.city" },
+          { "$ref": "#/parameters/rowFilter.city.country_id" },
+          { "$ref": "#/parameters/rowFilter.city.last_update" },
+          { "$ref": "#/parameters/preferReturn" }
         ],
-        "responses": {"204": {"description": "No Content"}}
+        "responses": { "204": { "description": "No Content" } }
       },
       "patch": {
         "tags": ["city"],
         "parameters": [
-          {"$ref": "#/parameters/rowFilter.city.city_id"},
-          {"$ref": "#/parameters/rowFilter.city.city"},
-          {"$ref": "#/parameters/rowFilter.city.country_id"},
-          {"$ref": "#/parameters/rowFilter.city.last_update"},
-          {"$ref": "#/parameters/body.city"},
-          {"$ref": "#/parameters/preferReturn"}
+          { "$ref": "#/parameters/rowFilter.city.city_id" },
+          { "$ref": "#/parameters/rowFilter.city.city" },
+          { "$ref": "#/parameters/rowFilter.city.country_id" },
+          { "$ref": "#/parameters/rowFilter.city.last_update" },
+          { "$ref": "#/parameters/body.city" },
+          { "$ref": "#/parameters/preferReturn" }
         ],
-        "responses": {"204": {"description": "No Content"}}
+        "responses": { "204": { "description": "No Content" } }
       }
     },
     "/country": {
       "get": {
         "tags": ["country"],
         "parameters": [
-          {"$ref": "#/parameters/rowFilter.country.country_id"},
-          {"$ref": "#/parameters/rowFilter.country.country"},
-          {"$ref": "#/parameters/rowFilter.country.last_update"},
-          {"$ref": "#/parameters/select"},
-          {"$ref": "#/parameters/order"},
-          {"$ref": "#/parameters/range"},
-          {"$ref": "#/parameters/rangeUnit"},
-          {"$ref": "#/parameters/offset"},
-          {"$ref": "#/parameters/limit"},
-          {"$ref": "#/parameters/preferCount"}
+          { "$ref": "#/parameters/rowFilter.country.country_id" },
+          { "$ref": "#/parameters/rowFilter.country.country" },
+          { "$ref": "#/parameters/rowFilter.country.last_update" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/order" },
+          { "$ref": "#/parameters/range" },
+          { "$ref": "#/parameters/rangeUnit" },
+          { "$ref": "#/parameters/offset" },
+          { "$ref": "#/parameters/limit" },
+          { "$ref": "#/parameters/preferCount" }
         ],
         "responses": {
-          "206": {"description": "Partial Content"},
+          "206": { "description": "Partial Content" },
           "200": {
             "schema": {
-              "items": {"$ref": "#/definitions/country"},
+              "items": { "$ref": "#/definitions/country" },
               "type": "array"
             },
             "description": "OK"
@@ -414,61 +414,61 @@
       "post": {
         "tags": ["country"],
         "parameters": [
-          {"$ref": "#/parameters/body.country"},
-          {"$ref": "#/parameters/select"},
-          {"$ref": "#/parameters/preferReturn"}
+          { "$ref": "#/parameters/body.country" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/preferReturn" }
         ],
-        "responses": {"201": {"description": "Created"}}
+        "responses": { "201": { "description": "Created" } }
       },
       "delete": {
         "tags": ["country"],
         "parameters": [
-          {"$ref": "#/parameters/rowFilter.country.country_id"},
-          {"$ref": "#/parameters/rowFilter.country.country"},
-          {"$ref": "#/parameters/rowFilter.country.last_update"},
-          {"$ref": "#/parameters/preferReturn"}
+          { "$ref": "#/parameters/rowFilter.country.country_id" },
+          { "$ref": "#/parameters/rowFilter.country.country" },
+          { "$ref": "#/parameters/rowFilter.country.last_update" },
+          { "$ref": "#/parameters/preferReturn" }
         ],
-        "responses": {"204": {"description": "No Content"}}
+        "responses": { "204": { "description": "No Content" } }
       },
       "patch": {
         "tags": ["country"],
         "parameters": [
-          {"$ref": "#/parameters/rowFilter.country.country_id"},
-          {"$ref": "#/parameters/rowFilter.country.country"},
-          {"$ref": "#/parameters/rowFilter.country.last_update"},
-          {"$ref": "#/parameters/body.country"},
-          {"$ref": "#/parameters/preferReturn"}
+          { "$ref": "#/parameters/rowFilter.country.country_id" },
+          { "$ref": "#/parameters/rowFilter.country.country" },
+          { "$ref": "#/parameters/rowFilter.country.last_update" },
+          { "$ref": "#/parameters/body.country" },
+          { "$ref": "#/parameters/preferReturn" }
         ],
-        "responses": {"204": {"description": "No Content"}}
+        "responses": { "204": { "description": "No Content" } }
       }
     },
     "/customer": {
       "get": {
         "tags": ["customer"],
         "parameters": [
-          {"$ref": "#/parameters/rowFilter.customer.customer_id"},
-          {"$ref": "#/parameters/rowFilter.customer.store_id"},
-          {"$ref": "#/parameters/rowFilter.customer.first_name"},
-          {"$ref": "#/parameters/rowFilter.customer.last_name"},
-          {"$ref": "#/parameters/rowFilter.customer.email"},
-          {"$ref": "#/parameters/rowFilter.customer.address_id"},
-          {"$ref": "#/parameters/rowFilter.customer.activebool"},
-          {"$ref": "#/parameters/rowFilter.customer.create_date"},
-          {"$ref": "#/parameters/rowFilter.customer.last_update"},
-          {"$ref": "#/parameters/rowFilter.customer.active"},
-          {"$ref": "#/parameters/select"},
-          {"$ref": "#/parameters/order"},
-          {"$ref": "#/parameters/range"},
-          {"$ref": "#/parameters/rangeUnit"},
-          {"$ref": "#/parameters/offset"},
-          {"$ref": "#/parameters/limit"},
-          {"$ref": "#/parameters/preferCount"}
+          { "$ref": "#/parameters/rowFilter.customer.customer_id" },
+          { "$ref": "#/parameters/rowFilter.customer.store_id" },
+          { "$ref": "#/parameters/rowFilter.customer.first_name" },
+          { "$ref": "#/parameters/rowFilter.customer.last_name" },
+          { "$ref": "#/parameters/rowFilter.customer.email" },
+          { "$ref": "#/parameters/rowFilter.customer.address_id" },
+          { "$ref": "#/parameters/rowFilter.customer.activebool" },
+          { "$ref": "#/parameters/rowFilter.customer.create_date" },
+          { "$ref": "#/parameters/rowFilter.customer.last_update" },
+          { "$ref": "#/parameters/rowFilter.customer.active" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/order" },
+          { "$ref": "#/parameters/range" },
+          { "$ref": "#/parameters/rangeUnit" },
+          { "$ref": "#/parameters/offset" },
+          { "$ref": "#/parameters/limit" },
+          { "$ref": "#/parameters/preferCount" }
         ],
         "responses": {
-          "206": {"description": "Partial Content"},
+          "206": { "description": "Partial Content" },
           "200": {
             "schema": {
-              "items": {"$ref": "#/definitions/customer"},
+              "items": { "$ref": "#/definitions/customer" },
               "type": "array"
             },
             "description": "OK"
@@ -478,74 +478,74 @@
       "post": {
         "tags": ["customer"],
         "parameters": [
-          {"$ref": "#/parameters/body.customer"},
-          {"$ref": "#/parameters/select"},
-          {"$ref": "#/parameters/preferReturn"}
+          { "$ref": "#/parameters/body.customer" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/preferReturn" }
         ],
-        "responses": {"201": {"description": "Created"}}
+        "responses": { "201": { "description": "Created" } }
       },
       "delete": {
         "tags": ["customer"],
         "parameters": [
-          {"$ref": "#/parameters/rowFilter.customer.customer_id"},
-          {"$ref": "#/parameters/rowFilter.customer.store_id"},
-          {"$ref": "#/parameters/rowFilter.customer.first_name"},
-          {"$ref": "#/parameters/rowFilter.customer.last_name"},
-          {"$ref": "#/parameters/rowFilter.customer.email"},
-          {"$ref": "#/parameters/rowFilter.customer.address_id"},
-          {"$ref": "#/parameters/rowFilter.customer.activebool"},
-          {"$ref": "#/parameters/rowFilter.customer.create_date"},
-          {"$ref": "#/parameters/rowFilter.customer.last_update"},
-          {"$ref": "#/parameters/rowFilter.customer.active"},
-          {"$ref": "#/parameters/preferReturn"}
+          { "$ref": "#/parameters/rowFilter.customer.customer_id" },
+          { "$ref": "#/parameters/rowFilter.customer.store_id" },
+          { "$ref": "#/parameters/rowFilter.customer.first_name" },
+          { "$ref": "#/parameters/rowFilter.customer.last_name" },
+          { "$ref": "#/parameters/rowFilter.customer.email" },
+          { "$ref": "#/parameters/rowFilter.customer.address_id" },
+          { "$ref": "#/parameters/rowFilter.customer.activebool" },
+          { "$ref": "#/parameters/rowFilter.customer.create_date" },
+          { "$ref": "#/parameters/rowFilter.customer.last_update" },
+          { "$ref": "#/parameters/rowFilter.customer.active" },
+          { "$ref": "#/parameters/preferReturn" }
         ],
-        "responses": {"204": {"description": "No Content"}}
+        "responses": { "204": { "description": "No Content" } }
       },
       "patch": {
         "tags": ["customer"],
         "parameters": [
-          {"$ref": "#/parameters/rowFilter.customer.customer_id"},
-          {"$ref": "#/parameters/rowFilter.customer.store_id"},
-          {"$ref": "#/parameters/rowFilter.customer.first_name"},
-          {"$ref": "#/parameters/rowFilter.customer.last_name"},
-          {"$ref": "#/parameters/rowFilter.customer.email"},
-          {"$ref": "#/parameters/rowFilter.customer.address_id"},
-          {"$ref": "#/parameters/rowFilter.customer.activebool"},
-          {"$ref": "#/parameters/rowFilter.customer.create_date"},
-          {"$ref": "#/parameters/rowFilter.customer.last_update"},
-          {"$ref": "#/parameters/rowFilter.customer.active"},
-          {"$ref": "#/parameters/body.customer"},
-          {"$ref": "#/parameters/preferReturn"}
+          { "$ref": "#/parameters/rowFilter.customer.customer_id" },
+          { "$ref": "#/parameters/rowFilter.customer.store_id" },
+          { "$ref": "#/parameters/rowFilter.customer.first_name" },
+          { "$ref": "#/parameters/rowFilter.customer.last_name" },
+          { "$ref": "#/parameters/rowFilter.customer.email" },
+          { "$ref": "#/parameters/rowFilter.customer.address_id" },
+          { "$ref": "#/parameters/rowFilter.customer.activebool" },
+          { "$ref": "#/parameters/rowFilter.customer.create_date" },
+          { "$ref": "#/parameters/rowFilter.customer.last_update" },
+          { "$ref": "#/parameters/rowFilter.customer.active" },
+          { "$ref": "#/parameters/body.customer" },
+          { "$ref": "#/parameters/preferReturn" }
         ],
-        "responses": {"204": {"description": "No Content"}}
+        "responses": { "204": { "description": "No Content" } }
       }
     },
     "/customer_list": {
       "get": {
         "tags": ["customer_list"],
         "parameters": [
-          {"$ref": "#/parameters/rowFilter.customer_list.id"},
-          {"$ref": "#/parameters/rowFilter.customer_list.name"},
-          {"$ref": "#/parameters/rowFilter.customer_list.address"},
-          {"$ref": "#/parameters/rowFilter.customer_list.zip code"},
-          {"$ref": "#/parameters/rowFilter.customer_list.phone"},
-          {"$ref": "#/parameters/rowFilter.customer_list.city"},
-          {"$ref": "#/parameters/rowFilter.customer_list.country"},
-          {"$ref": "#/parameters/rowFilter.customer_list.notes"},
-          {"$ref": "#/parameters/rowFilter.customer_list.sid"},
-          {"$ref": "#/parameters/select"},
-          {"$ref": "#/parameters/order"},
-          {"$ref": "#/parameters/range"},
-          {"$ref": "#/parameters/rangeUnit"},
-          {"$ref": "#/parameters/offset"},
-          {"$ref": "#/parameters/limit"},
-          {"$ref": "#/parameters/preferCount"}
+          { "$ref": "#/parameters/rowFilter.customer_list.id" },
+          { "$ref": "#/parameters/rowFilter.customer_list.name" },
+          { "$ref": "#/parameters/rowFilter.customer_list.address" },
+          { "$ref": "#/parameters/rowFilter.customer_list.zip code" },
+          { "$ref": "#/parameters/rowFilter.customer_list.phone" },
+          { "$ref": "#/parameters/rowFilter.customer_list.city" },
+          { "$ref": "#/parameters/rowFilter.customer_list.country" },
+          { "$ref": "#/parameters/rowFilter.customer_list.notes" },
+          { "$ref": "#/parameters/rowFilter.customer_list.sid" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/order" },
+          { "$ref": "#/parameters/range" },
+          { "$ref": "#/parameters/rangeUnit" },
+          { "$ref": "#/parameters/offset" },
+          { "$ref": "#/parameters/limit" },
+          { "$ref": "#/parameters/preferCount" }
         ],
         "responses": {
-          "206": {"description": "Partial Content"},
+          "206": { "description": "Partial Content" },
           "200": {
             "schema": {
-              "items": {"$ref": "#/definitions/customer_list"},
+              "items": { "$ref": "#/definitions/customer_list" },
               "type": "array"
             },
             "description": "OK"
@@ -557,32 +557,32 @@
       "get": {
         "tags": ["film"],
         "parameters": [
-          {"$ref": "#/parameters/rowFilter.film.film_id"},
-          {"$ref": "#/parameters/rowFilter.film.title"},
-          {"$ref": "#/parameters/rowFilter.film.description"},
-          {"$ref": "#/parameters/rowFilter.film.release_year"},
-          {"$ref": "#/parameters/rowFilter.film.language_id"},
-          {"$ref": "#/parameters/rowFilter.film.rental_duration"},
-          {"$ref": "#/parameters/rowFilter.film.rental_rate"},
-          {"$ref": "#/parameters/rowFilter.film.length"},
-          {"$ref": "#/parameters/rowFilter.film.replacement_cost"},
-          {"$ref": "#/parameters/rowFilter.film.rating"},
-          {"$ref": "#/parameters/rowFilter.film.last_update"},
-          {"$ref": "#/parameters/rowFilter.film.special_features"},
-          {"$ref": "#/parameters/rowFilter.film.fulltext"},
-          {"$ref": "#/parameters/select"},
-          {"$ref": "#/parameters/order"},
-          {"$ref": "#/parameters/range"},
-          {"$ref": "#/parameters/rangeUnit"},
-          {"$ref": "#/parameters/offset"},
-          {"$ref": "#/parameters/limit"},
-          {"$ref": "#/parameters/preferCount"}
+          { "$ref": "#/parameters/rowFilter.film.film_id" },
+          { "$ref": "#/parameters/rowFilter.film.title" },
+          { "$ref": "#/parameters/rowFilter.film.description" },
+          { "$ref": "#/parameters/rowFilter.film.release_year" },
+          { "$ref": "#/parameters/rowFilter.film.language_id" },
+          { "$ref": "#/parameters/rowFilter.film.rental_duration" },
+          { "$ref": "#/parameters/rowFilter.film.rental_rate" },
+          { "$ref": "#/parameters/rowFilter.film.length" },
+          { "$ref": "#/parameters/rowFilter.film.replacement_cost" },
+          { "$ref": "#/parameters/rowFilter.film.rating" },
+          { "$ref": "#/parameters/rowFilter.film.last_update" },
+          { "$ref": "#/parameters/rowFilter.film.special_features" },
+          { "$ref": "#/parameters/rowFilter.film.fulltext" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/order" },
+          { "$ref": "#/parameters/range" },
+          { "$ref": "#/parameters/rangeUnit" },
+          { "$ref": "#/parameters/offset" },
+          { "$ref": "#/parameters/limit" },
+          { "$ref": "#/parameters/preferCount" }
         ],
         "responses": {
-          "206": {"description": "Partial Content"},
+          "206": { "description": "Partial Content" },
           "200": {
             "schema": {
-              "items": {"$ref": "#/definitions/film"},
+              "items": { "$ref": "#/definitions/film" },
               "type": "array"
             },
             "description": "OK"
@@ -592,74 +592,74 @@
       "post": {
         "tags": ["film"],
         "parameters": [
-          {"$ref": "#/parameters/body.film"},
-          {"$ref": "#/parameters/select"},
-          {"$ref": "#/parameters/preferReturn"}
+          { "$ref": "#/parameters/body.film" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/preferReturn" }
         ],
-        "responses": {"201": {"description": "Created"}}
+        "responses": { "201": { "description": "Created" } }
       },
       "delete": {
         "tags": ["film"],
         "parameters": [
-          {"$ref": "#/parameters/rowFilter.film.film_id"},
-          {"$ref": "#/parameters/rowFilter.film.title"},
-          {"$ref": "#/parameters/rowFilter.film.description"},
-          {"$ref": "#/parameters/rowFilter.film.release_year"},
-          {"$ref": "#/parameters/rowFilter.film.language_id"},
-          {"$ref": "#/parameters/rowFilter.film.rental_duration"},
-          {"$ref": "#/parameters/rowFilter.film.rental_rate"},
-          {"$ref": "#/parameters/rowFilter.film.length"},
-          {"$ref": "#/parameters/rowFilter.film.replacement_cost"},
-          {"$ref": "#/parameters/rowFilter.film.rating"},
-          {"$ref": "#/parameters/rowFilter.film.last_update"},
-          {"$ref": "#/parameters/rowFilter.film.special_features"},
-          {"$ref": "#/parameters/rowFilter.film.fulltext"},
-          {"$ref": "#/parameters/preferReturn"}
+          { "$ref": "#/parameters/rowFilter.film.film_id" },
+          { "$ref": "#/parameters/rowFilter.film.title" },
+          { "$ref": "#/parameters/rowFilter.film.description" },
+          { "$ref": "#/parameters/rowFilter.film.release_year" },
+          { "$ref": "#/parameters/rowFilter.film.language_id" },
+          { "$ref": "#/parameters/rowFilter.film.rental_duration" },
+          { "$ref": "#/parameters/rowFilter.film.rental_rate" },
+          { "$ref": "#/parameters/rowFilter.film.length" },
+          { "$ref": "#/parameters/rowFilter.film.replacement_cost" },
+          { "$ref": "#/parameters/rowFilter.film.rating" },
+          { "$ref": "#/parameters/rowFilter.film.last_update" },
+          { "$ref": "#/parameters/rowFilter.film.special_features" },
+          { "$ref": "#/parameters/rowFilter.film.fulltext" },
+          { "$ref": "#/parameters/preferReturn" }
         ],
-        "responses": {"204": {"description": "No Content"}}
+        "responses": { "204": { "description": "No Content" } }
       },
       "patch": {
         "tags": ["film"],
         "parameters": [
-          {"$ref": "#/parameters/rowFilter.film.film_id"},
-          {"$ref": "#/parameters/rowFilter.film.title"},
-          {"$ref": "#/parameters/rowFilter.film.description"},
-          {"$ref": "#/parameters/rowFilter.film.release_year"},
-          {"$ref": "#/parameters/rowFilter.film.language_id"},
-          {"$ref": "#/parameters/rowFilter.film.rental_duration"},
-          {"$ref": "#/parameters/rowFilter.film.rental_rate"},
-          {"$ref": "#/parameters/rowFilter.film.length"},
-          {"$ref": "#/parameters/rowFilter.film.replacement_cost"},
-          {"$ref": "#/parameters/rowFilter.film.rating"},
-          {"$ref": "#/parameters/rowFilter.film.last_update"},
-          {"$ref": "#/parameters/rowFilter.film.special_features"},
-          {"$ref": "#/parameters/rowFilter.film.fulltext"},
-          {"$ref": "#/parameters/body.film"},
-          {"$ref": "#/parameters/preferReturn"}
+          { "$ref": "#/parameters/rowFilter.film.film_id" },
+          { "$ref": "#/parameters/rowFilter.film.title" },
+          { "$ref": "#/parameters/rowFilter.film.description" },
+          { "$ref": "#/parameters/rowFilter.film.release_year" },
+          { "$ref": "#/parameters/rowFilter.film.language_id" },
+          { "$ref": "#/parameters/rowFilter.film.rental_duration" },
+          { "$ref": "#/parameters/rowFilter.film.rental_rate" },
+          { "$ref": "#/parameters/rowFilter.film.length" },
+          { "$ref": "#/parameters/rowFilter.film.replacement_cost" },
+          { "$ref": "#/parameters/rowFilter.film.rating" },
+          { "$ref": "#/parameters/rowFilter.film.last_update" },
+          { "$ref": "#/parameters/rowFilter.film.special_features" },
+          { "$ref": "#/parameters/rowFilter.film.fulltext" },
+          { "$ref": "#/parameters/body.film" },
+          { "$ref": "#/parameters/preferReturn" }
         ],
-        "responses": {"204": {"description": "No Content"}}
+        "responses": { "204": { "description": "No Content" } }
       }
     },
     "/film_actor": {
       "get": {
         "tags": ["film_actor"],
         "parameters": [
-          {"$ref": "#/parameters/rowFilter.film_actor.actor_id"},
-          {"$ref": "#/parameters/rowFilter.film_actor.film_id"},
-          {"$ref": "#/parameters/rowFilter.film_actor.last_update"},
-          {"$ref": "#/parameters/select"},
-          {"$ref": "#/parameters/order"},
-          {"$ref": "#/parameters/range"},
-          {"$ref": "#/parameters/rangeUnit"},
-          {"$ref": "#/parameters/offset"},
-          {"$ref": "#/parameters/limit"},
-          {"$ref": "#/parameters/preferCount"}
+          { "$ref": "#/parameters/rowFilter.film_actor.actor_id" },
+          { "$ref": "#/parameters/rowFilter.film_actor.film_id" },
+          { "$ref": "#/parameters/rowFilter.film_actor.last_update" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/order" },
+          { "$ref": "#/parameters/range" },
+          { "$ref": "#/parameters/rangeUnit" },
+          { "$ref": "#/parameters/offset" },
+          { "$ref": "#/parameters/limit" },
+          { "$ref": "#/parameters/preferCount" }
         ],
         "responses": {
-          "206": {"description": "Partial Content"},
+          "206": { "description": "Partial Content" },
           "200": {
             "schema": {
-              "items": {"$ref": "#/definitions/film_actor"},
+              "items": { "$ref": "#/definitions/film_actor" },
               "type": "array"
             },
             "description": "OK"
@@ -669,54 +669,54 @@
       "post": {
         "tags": ["film_actor"],
         "parameters": [
-          {"$ref": "#/parameters/body.film_actor"},
-          {"$ref": "#/parameters/select"},
-          {"$ref": "#/parameters/preferReturn"}
+          { "$ref": "#/parameters/body.film_actor" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/preferReturn" }
         ],
-        "responses": {"201": {"description": "Created"}}
+        "responses": { "201": { "description": "Created" } }
       },
       "delete": {
         "tags": ["film_actor"],
         "parameters": [
-          {"$ref": "#/parameters/rowFilter.film_actor.actor_id"},
-          {"$ref": "#/parameters/rowFilter.film_actor.film_id"},
-          {"$ref": "#/parameters/rowFilter.film_actor.last_update"},
-          {"$ref": "#/parameters/preferReturn"}
+          { "$ref": "#/parameters/rowFilter.film_actor.actor_id" },
+          { "$ref": "#/parameters/rowFilter.film_actor.film_id" },
+          { "$ref": "#/parameters/rowFilter.film_actor.last_update" },
+          { "$ref": "#/parameters/preferReturn" }
         ],
-        "responses": {"204": {"description": "No Content"}}
+        "responses": { "204": { "description": "No Content" } }
       },
       "patch": {
         "tags": ["film_actor"],
         "parameters": [
-          {"$ref": "#/parameters/rowFilter.film_actor.actor_id"},
-          {"$ref": "#/parameters/rowFilter.film_actor.film_id"},
-          {"$ref": "#/parameters/rowFilter.film_actor.last_update"},
-          {"$ref": "#/parameters/body.film_actor"},
-          {"$ref": "#/parameters/preferReturn"}
+          { "$ref": "#/parameters/rowFilter.film_actor.actor_id" },
+          { "$ref": "#/parameters/rowFilter.film_actor.film_id" },
+          { "$ref": "#/parameters/rowFilter.film_actor.last_update" },
+          { "$ref": "#/parameters/body.film_actor" },
+          { "$ref": "#/parameters/preferReturn" }
         ],
-        "responses": {"204": {"description": "No Content"}}
+        "responses": { "204": { "description": "No Content" } }
       }
     },
     "/film_category": {
       "get": {
         "tags": ["film_category"],
         "parameters": [
-          {"$ref": "#/parameters/rowFilter.film_category.film_id"},
-          {"$ref": "#/parameters/rowFilter.film_category.category_id"},
-          {"$ref": "#/parameters/rowFilter.film_category.last_update"},
-          {"$ref": "#/parameters/select"},
-          {"$ref": "#/parameters/order"},
-          {"$ref": "#/parameters/range"},
-          {"$ref": "#/parameters/rangeUnit"},
-          {"$ref": "#/parameters/offset"},
-          {"$ref": "#/parameters/limit"},
-          {"$ref": "#/parameters/preferCount"}
+          { "$ref": "#/parameters/rowFilter.film_category.film_id" },
+          { "$ref": "#/parameters/rowFilter.film_category.category_id" },
+          { "$ref": "#/parameters/rowFilter.film_category.last_update" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/order" },
+          { "$ref": "#/parameters/range" },
+          { "$ref": "#/parameters/rangeUnit" },
+          { "$ref": "#/parameters/offset" },
+          { "$ref": "#/parameters/limit" },
+          { "$ref": "#/parameters/preferCount" }
         ],
         "responses": {
-          "206": {"description": "Partial Content"},
+          "206": { "description": "Partial Content" },
           "200": {
             "schema": {
-              "items": {"$ref": "#/definitions/film_category"},
+              "items": { "$ref": "#/definitions/film_category" },
               "type": "array"
             },
             "description": "OK"
@@ -726,59 +726,59 @@
       "post": {
         "tags": ["film_category"],
         "parameters": [
-          {"$ref": "#/parameters/body.film_category"},
-          {"$ref": "#/parameters/select"},
-          {"$ref": "#/parameters/preferReturn"}
+          { "$ref": "#/parameters/body.film_category" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/preferReturn" }
         ],
-        "responses": {"201": {"description": "Created"}}
+        "responses": { "201": { "description": "Created" } }
       },
       "delete": {
         "tags": ["film_category"],
         "parameters": [
-          {"$ref": "#/parameters/rowFilter.film_category.film_id"},
-          {"$ref": "#/parameters/rowFilter.film_category.category_id"},
-          {"$ref": "#/parameters/rowFilter.film_category.last_update"},
-          {"$ref": "#/parameters/preferReturn"}
+          { "$ref": "#/parameters/rowFilter.film_category.film_id" },
+          { "$ref": "#/parameters/rowFilter.film_category.category_id" },
+          { "$ref": "#/parameters/rowFilter.film_category.last_update" },
+          { "$ref": "#/parameters/preferReturn" }
         ],
-        "responses": {"204": {"description": "No Content"}}
+        "responses": { "204": { "description": "No Content" } }
       },
       "patch": {
         "tags": ["film_category"],
         "parameters": [
-          {"$ref": "#/parameters/rowFilter.film_category.film_id"},
-          {"$ref": "#/parameters/rowFilter.film_category.category_id"},
-          {"$ref": "#/parameters/rowFilter.film_category.last_update"},
-          {"$ref": "#/parameters/body.film_category"},
-          {"$ref": "#/parameters/preferReturn"}
+          { "$ref": "#/parameters/rowFilter.film_category.film_id" },
+          { "$ref": "#/parameters/rowFilter.film_category.category_id" },
+          { "$ref": "#/parameters/rowFilter.film_category.last_update" },
+          { "$ref": "#/parameters/body.film_category" },
+          { "$ref": "#/parameters/preferReturn" }
         ],
-        "responses": {"204": {"description": "No Content"}}
+        "responses": { "204": { "description": "No Content" } }
       }
     },
     "/film_list": {
       "get": {
         "tags": ["film_list"],
         "parameters": [
-          {"$ref": "#/parameters/rowFilter.film_list.fid"},
-          {"$ref": "#/parameters/rowFilter.film_list.title"},
-          {"$ref": "#/parameters/rowFilter.film_list.description"},
-          {"$ref": "#/parameters/rowFilter.film_list.category"},
-          {"$ref": "#/parameters/rowFilter.film_list.price"},
-          {"$ref": "#/parameters/rowFilter.film_list.length"},
-          {"$ref": "#/parameters/rowFilter.film_list.rating"},
-          {"$ref": "#/parameters/rowFilter.film_list.actors"},
-          {"$ref": "#/parameters/select"},
-          {"$ref": "#/parameters/order"},
-          {"$ref": "#/parameters/range"},
-          {"$ref": "#/parameters/rangeUnit"},
-          {"$ref": "#/parameters/offset"},
-          {"$ref": "#/parameters/limit"},
-          {"$ref": "#/parameters/preferCount"}
+          { "$ref": "#/parameters/rowFilter.film_list.fid" },
+          { "$ref": "#/parameters/rowFilter.film_list.title" },
+          { "$ref": "#/parameters/rowFilter.film_list.description" },
+          { "$ref": "#/parameters/rowFilter.film_list.category" },
+          { "$ref": "#/parameters/rowFilter.film_list.price" },
+          { "$ref": "#/parameters/rowFilter.film_list.length" },
+          { "$ref": "#/parameters/rowFilter.film_list.rating" },
+          { "$ref": "#/parameters/rowFilter.film_list.actors" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/order" },
+          { "$ref": "#/parameters/range" },
+          { "$ref": "#/parameters/rangeUnit" },
+          { "$ref": "#/parameters/offset" },
+          { "$ref": "#/parameters/limit" },
+          { "$ref": "#/parameters/preferCount" }
         ],
         "responses": {
-          "206": {"description": "Partial Content"},
+          "206": { "description": "Partial Content" },
           "200": {
             "schema": {
-              "items": {"$ref": "#/definitions/film_list"},
+              "items": { "$ref": "#/definitions/film_list" },
               "type": "array"
             },
             "description": "OK"
@@ -790,23 +790,23 @@
       "get": {
         "tags": ["inventory"],
         "parameters": [
-          {"$ref": "#/parameters/rowFilter.inventory.inventory_id"},
-          {"$ref": "#/parameters/rowFilter.inventory.film_id"},
-          {"$ref": "#/parameters/rowFilter.inventory.store_id"},
-          {"$ref": "#/parameters/rowFilter.inventory.last_update"},
-          {"$ref": "#/parameters/select"},
-          {"$ref": "#/parameters/order"},
-          {"$ref": "#/parameters/range"},
-          {"$ref": "#/parameters/rangeUnit"},
-          {"$ref": "#/parameters/offset"},
-          {"$ref": "#/parameters/limit"},
-          {"$ref": "#/parameters/preferCount"}
+          { "$ref": "#/parameters/rowFilter.inventory.inventory_id" },
+          { "$ref": "#/parameters/rowFilter.inventory.film_id" },
+          { "$ref": "#/parameters/rowFilter.inventory.store_id" },
+          { "$ref": "#/parameters/rowFilter.inventory.last_update" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/order" },
+          { "$ref": "#/parameters/range" },
+          { "$ref": "#/parameters/rangeUnit" },
+          { "$ref": "#/parameters/offset" },
+          { "$ref": "#/parameters/limit" },
+          { "$ref": "#/parameters/preferCount" }
         ],
         "responses": {
-          "206": {"description": "Partial Content"},
+          "206": { "description": "Partial Content" },
           "200": {
             "schema": {
-              "items": {"$ref": "#/definitions/inventory"},
+              "items": { "$ref": "#/definitions/inventory" },
               "type": "array"
             },
             "description": "OK"
@@ -816,56 +816,56 @@
       "post": {
         "tags": ["inventory"],
         "parameters": [
-          {"$ref": "#/parameters/body.inventory"},
-          {"$ref": "#/parameters/select"},
-          {"$ref": "#/parameters/preferReturn"}
+          { "$ref": "#/parameters/body.inventory" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/preferReturn" }
         ],
-        "responses": {"201": {"description": "Created"}}
+        "responses": { "201": { "description": "Created" } }
       },
       "delete": {
         "tags": ["inventory"],
         "parameters": [
-          {"$ref": "#/parameters/rowFilter.inventory.inventory_id"},
-          {"$ref": "#/parameters/rowFilter.inventory.film_id"},
-          {"$ref": "#/parameters/rowFilter.inventory.store_id"},
-          {"$ref": "#/parameters/rowFilter.inventory.last_update"},
-          {"$ref": "#/parameters/preferReturn"}
+          { "$ref": "#/parameters/rowFilter.inventory.inventory_id" },
+          { "$ref": "#/parameters/rowFilter.inventory.film_id" },
+          { "$ref": "#/parameters/rowFilter.inventory.store_id" },
+          { "$ref": "#/parameters/rowFilter.inventory.last_update" },
+          { "$ref": "#/parameters/preferReturn" }
         ],
-        "responses": {"204": {"description": "No Content"}}
+        "responses": { "204": { "description": "No Content" } }
       },
       "patch": {
         "tags": ["inventory"],
         "parameters": [
-          {"$ref": "#/parameters/rowFilter.inventory.inventory_id"},
-          {"$ref": "#/parameters/rowFilter.inventory.film_id"},
-          {"$ref": "#/parameters/rowFilter.inventory.store_id"},
-          {"$ref": "#/parameters/rowFilter.inventory.last_update"},
-          {"$ref": "#/parameters/body.inventory"},
-          {"$ref": "#/parameters/preferReturn"}
+          { "$ref": "#/parameters/rowFilter.inventory.inventory_id" },
+          { "$ref": "#/parameters/rowFilter.inventory.film_id" },
+          { "$ref": "#/parameters/rowFilter.inventory.store_id" },
+          { "$ref": "#/parameters/rowFilter.inventory.last_update" },
+          { "$ref": "#/parameters/body.inventory" },
+          { "$ref": "#/parameters/preferReturn" }
         ],
-        "responses": {"204": {"description": "No Content"}}
+        "responses": { "204": { "description": "No Content" } }
       }
     },
     "/language": {
       "get": {
         "tags": ["language"],
         "parameters": [
-          {"$ref": "#/parameters/rowFilter.language.language_id"},
-          {"$ref": "#/parameters/rowFilter.language.name"},
-          {"$ref": "#/parameters/rowFilter.language.last_update"},
-          {"$ref": "#/parameters/select"},
-          {"$ref": "#/parameters/order"},
-          {"$ref": "#/parameters/range"},
-          {"$ref": "#/parameters/rangeUnit"},
-          {"$ref": "#/parameters/offset"},
-          {"$ref": "#/parameters/limit"},
-          {"$ref": "#/parameters/preferCount"}
+          { "$ref": "#/parameters/rowFilter.language.language_id" },
+          { "$ref": "#/parameters/rowFilter.language.name" },
+          { "$ref": "#/parameters/rowFilter.language.last_update" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/order" },
+          { "$ref": "#/parameters/range" },
+          { "$ref": "#/parameters/rangeUnit" },
+          { "$ref": "#/parameters/offset" },
+          { "$ref": "#/parameters/limit" },
+          { "$ref": "#/parameters/preferCount" }
         ],
         "responses": {
-          "206": {"description": "Partial Content"},
+          "206": { "description": "Partial Content" },
           "200": {
             "schema": {
-              "items": {"$ref": "#/definitions/language"},
+              "items": { "$ref": "#/definitions/language" },
               "type": "array"
             },
             "description": "OK"
@@ -875,63 +875,69 @@
       "post": {
         "tags": ["language"],
         "parameters": [
-          {"$ref": "#/parameters/body.language"},
-          {"$ref": "#/parameters/select"},
-          {"$ref": "#/parameters/preferReturn"}
+          { "$ref": "#/parameters/body.language" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/preferReturn" }
         ],
-        "responses": {"201": {"description": "Created"}}
+        "responses": { "201": { "description": "Created" } }
       },
       "delete": {
         "tags": ["language"],
         "parameters": [
-          {"$ref": "#/parameters/rowFilter.language.language_id"},
-          {"$ref": "#/parameters/rowFilter.language.name"},
-          {"$ref": "#/parameters/rowFilter.language.last_update"},
-          {"$ref": "#/parameters/preferReturn"}
+          { "$ref": "#/parameters/rowFilter.language.language_id" },
+          { "$ref": "#/parameters/rowFilter.language.name" },
+          { "$ref": "#/parameters/rowFilter.language.last_update" },
+          { "$ref": "#/parameters/preferReturn" }
         ],
-        "responses": {"204": {"description": "No Content"}}
+        "responses": { "204": { "description": "No Content" } }
       },
       "patch": {
         "tags": ["language"],
         "parameters": [
-          {"$ref": "#/parameters/rowFilter.language.language_id"},
-          {"$ref": "#/parameters/rowFilter.language.name"},
-          {"$ref": "#/parameters/rowFilter.language.last_update"},
-          {"$ref": "#/parameters/body.language"},
-          {"$ref": "#/parameters/preferReturn"}
+          { "$ref": "#/parameters/rowFilter.language.language_id" },
+          { "$ref": "#/parameters/rowFilter.language.name" },
+          { "$ref": "#/parameters/rowFilter.language.last_update" },
+          { "$ref": "#/parameters/body.language" },
+          { "$ref": "#/parameters/preferReturn" }
         ],
-        "responses": {"204": {"description": "No Content"}}
+        "responses": { "204": { "description": "No Content" } }
       }
     },
     "/nicer_but_slower_film_list": {
       "get": {
         "tags": ["nicer_but_slower_film_list"],
         "parameters": [
-          {"$ref": "#/parameters/rowFilter.nicer_but_slower_film_list.fid"},
-          {"$ref": "#/parameters/rowFilter.nicer_but_slower_film_list.title"},
+          { "$ref": "#/parameters/rowFilter.nicer_but_slower_film_list.fid" },
+          { "$ref": "#/parameters/rowFilter.nicer_but_slower_film_list.title" },
           {
             "$ref": "#/parameters/rowFilter.nicer_but_slower_film_list.description"
           },
           {
             "$ref": "#/parameters/rowFilter.nicer_but_slower_film_list.category"
           },
-          {"$ref": "#/parameters/rowFilter.nicer_but_slower_film_list.price"},
-          {"$ref": "#/parameters/rowFilter.nicer_but_slower_film_list.length"},
-          {"$ref": "#/parameters/rowFilter.nicer_but_slower_film_list.rating"},
-          {"$ref": "#/parameters/rowFilter.nicer_but_slower_film_list.actors"},
-          {"$ref": "#/parameters/select"},
-          {"$ref": "#/parameters/order"},
-          {"$ref": "#/parameters/range"},
-          {"$ref": "#/parameters/rangeUnit"},
-          {"$ref": "#/parameters/offset"},
-          {"$ref": "#/parameters/limit"},
-          {"$ref": "#/parameters/preferCount"}
+          { "$ref": "#/parameters/rowFilter.nicer_but_slower_film_list.price" },
+          {
+            "$ref": "#/parameters/rowFilter.nicer_but_slower_film_list.length"
+          },
+          {
+            "$ref": "#/parameters/rowFilter.nicer_but_slower_film_list.rating"
+          },
+          {
+            "$ref": "#/parameters/rowFilter.nicer_but_slower_film_list.actors"
+          },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/order" },
+          { "$ref": "#/parameters/range" },
+          { "$ref": "#/parameters/rangeUnit" },
+          { "$ref": "#/parameters/offset" },
+          { "$ref": "#/parameters/limit" },
+          { "$ref": "#/parameters/preferCount" }
         ],
         "responses": {
-          "206": {"description": "Partial Content"},
+          "206": { "description": "Partial Content" },
           "200": {
             "schema": {
-              "items": {"$ref": "#/definitions/nicer_but_slower_film_list"},
+              "items": { "$ref": "#/definitions/nicer_but_slower_film_list" },
               "type": "array"
             },
             "description": "OK"
@@ -943,25 +949,25 @@
       "get": {
         "tags": ["payment"],
         "parameters": [
-          {"$ref": "#/parameters/rowFilter.payment.payment_id"},
-          {"$ref": "#/parameters/rowFilter.payment.customer_id"},
-          {"$ref": "#/parameters/rowFilter.payment.staff_id"},
-          {"$ref": "#/parameters/rowFilter.payment.rental_id"},
-          {"$ref": "#/parameters/rowFilter.payment.amount"},
-          {"$ref": "#/parameters/rowFilter.payment.payment_date"},
-          {"$ref": "#/parameters/select"},
-          {"$ref": "#/parameters/order"},
-          {"$ref": "#/parameters/range"},
-          {"$ref": "#/parameters/rangeUnit"},
-          {"$ref": "#/parameters/offset"},
-          {"$ref": "#/parameters/limit"},
-          {"$ref": "#/parameters/preferCount"}
+          { "$ref": "#/parameters/rowFilter.payment.payment_id" },
+          { "$ref": "#/parameters/rowFilter.payment.customer_id" },
+          { "$ref": "#/parameters/rowFilter.payment.staff_id" },
+          { "$ref": "#/parameters/rowFilter.payment.rental_id" },
+          { "$ref": "#/parameters/rowFilter.payment.amount" },
+          { "$ref": "#/parameters/rowFilter.payment.payment_date" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/order" },
+          { "$ref": "#/parameters/range" },
+          { "$ref": "#/parameters/rangeUnit" },
+          { "$ref": "#/parameters/offset" },
+          { "$ref": "#/parameters/limit" },
+          { "$ref": "#/parameters/preferCount" }
         ],
         "responses": {
-          "206": {"description": "Partial Content"},
+          "206": { "description": "Partial Content" },
           "200": {
             "schema": {
-              "items": {"$ref": "#/definitions/payment"},
+              "items": { "$ref": "#/definitions/payment" },
               "type": "array"
             },
             "description": "OK"
@@ -971,64 +977,64 @@
       "post": {
         "tags": ["payment"],
         "parameters": [
-          {"$ref": "#/parameters/body.payment"},
-          {"$ref": "#/parameters/select"},
-          {"$ref": "#/parameters/preferReturn"}
+          { "$ref": "#/parameters/body.payment" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/preferReturn" }
         ],
-        "responses": {"201": {"description": "Created"}}
+        "responses": { "201": { "description": "Created" } }
       },
       "delete": {
         "tags": ["payment"],
         "parameters": [
-          {"$ref": "#/parameters/rowFilter.payment.payment_id"},
-          {"$ref": "#/parameters/rowFilter.payment.customer_id"},
-          {"$ref": "#/parameters/rowFilter.payment.staff_id"},
-          {"$ref": "#/parameters/rowFilter.payment.rental_id"},
-          {"$ref": "#/parameters/rowFilter.payment.amount"},
-          {"$ref": "#/parameters/rowFilter.payment.payment_date"},
-          {"$ref": "#/parameters/preferReturn"}
+          { "$ref": "#/parameters/rowFilter.payment.payment_id" },
+          { "$ref": "#/parameters/rowFilter.payment.customer_id" },
+          { "$ref": "#/parameters/rowFilter.payment.staff_id" },
+          { "$ref": "#/parameters/rowFilter.payment.rental_id" },
+          { "$ref": "#/parameters/rowFilter.payment.amount" },
+          { "$ref": "#/parameters/rowFilter.payment.payment_date" },
+          { "$ref": "#/parameters/preferReturn" }
         ],
-        "responses": {"204": {"description": "No Content"}}
+        "responses": { "204": { "description": "No Content" } }
       },
       "patch": {
         "tags": ["payment"],
         "parameters": [
-          {"$ref": "#/parameters/rowFilter.payment.payment_id"},
-          {"$ref": "#/parameters/rowFilter.payment.customer_id"},
-          {"$ref": "#/parameters/rowFilter.payment.staff_id"},
-          {"$ref": "#/parameters/rowFilter.payment.rental_id"},
-          {"$ref": "#/parameters/rowFilter.payment.amount"},
-          {"$ref": "#/parameters/rowFilter.payment.payment_date"},
-          {"$ref": "#/parameters/body.payment"},
-          {"$ref": "#/parameters/preferReturn"}
+          { "$ref": "#/parameters/rowFilter.payment.payment_id" },
+          { "$ref": "#/parameters/rowFilter.payment.customer_id" },
+          { "$ref": "#/parameters/rowFilter.payment.staff_id" },
+          { "$ref": "#/parameters/rowFilter.payment.rental_id" },
+          { "$ref": "#/parameters/rowFilter.payment.amount" },
+          { "$ref": "#/parameters/rowFilter.payment.payment_date" },
+          { "$ref": "#/parameters/body.payment" },
+          { "$ref": "#/parameters/preferReturn" }
         ],
-        "responses": {"204": {"description": "No Content"}}
+        "responses": { "204": { "description": "No Content" } }
       }
     },
     "/rental": {
       "get": {
         "tags": ["rental"],
         "parameters": [
-          {"$ref": "#/parameters/rowFilter.rental.rental_id"},
-          {"$ref": "#/parameters/rowFilter.rental.rental_date"},
-          {"$ref": "#/parameters/rowFilter.rental.inventory_id"},
-          {"$ref": "#/parameters/rowFilter.rental.customer_id"},
-          {"$ref": "#/parameters/rowFilter.rental.return_date"},
-          {"$ref": "#/parameters/rowFilter.rental.staff_id"},
-          {"$ref": "#/parameters/rowFilter.rental.last_update"},
-          {"$ref": "#/parameters/select"},
-          {"$ref": "#/parameters/order"},
-          {"$ref": "#/parameters/range"},
-          {"$ref": "#/parameters/rangeUnit"},
-          {"$ref": "#/parameters/offset"},
-          {"$ref": "#/parameters/limit"},
-          {"$ref": "#/parameters/preferCount"}
+          { "$ref": "#/parameters/rowFilter.rental.rental_id" },
+          { "$ref": "#/parameters/rowFilter.rental.rental_date" },
+          { "$ref": "#/parameters/rowFilter.rental.inventory_id" },
+          { "$ref": "#/parameters/rowFilter.rental.customer_id" },
+          { "$ref": "#/parameters/rowFilter.rental.return_date" },
+          { "$ref": "#/parameters/rowFilter.rental.staff_id" },
+          { "$ref": "#/parameters/rowFilter.rental.last_update" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/order" },
+          { "$ref": "#/parameters/range" },
+          { "$ref": "#/parameters/rangeUnit" },
+          { "$ref": "#/parameters/offset" },
+          { "$ref": "#/parameters/limit" },
+          { "$ref": "#/parameters/preferCount" }
         ],
         "responses": {
-          "206": {"description": "Partial Content"},
+          "206": { "description": "Partial Content" },
           "200": {
             "schema": {
-              "items": {"$ref": "#/definitions/rental"},
+              "items": { "$ref": "#/definitions/rental" },
               "type": "array"
             },
             "description": "OK"
@@ -1038,61 +1044,63 @@
       "post": {
         "tags": ["rental"],
         "parameters": [
-          {"$ref": "#/parameters/body.rental"},
-          {"$ref": "#/parameters/select"},
-          {"$ref": "#/parameters/preferReturn"}
+          { "$ref": "#/parameters/body.rental" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/preferReturn" }
         ],
-        "responses": {"201": {"description": "Created"}}
+        "responses": { "201": { "description": "Created" } }
       },
       "delete": {
         "tags": ["rental"],
         "parameters": [
-          {"$ref": "#/parameters/rowFilter.rental.rental_id"},
-          {"$ref": "#/parameters/rowFilter.rental.rental_date"},
-          {"$ref": "#/parameters/rowFilter.rental.inventory_id"},
-          {"$ref": "#/parameters/rowFilter.rental.customer_id"},
-          {"$ref": "#/parameters/rowFilter.rental.return_date"},
-          {"$ref": "#/parameters/rowFilter.rental.staff_id"},
-          {"$ref": "#/parameters/rowFilter.rental.last_update"},
-          {"$ref": "#/parameters/preferReturn"}
+          { "$ref": "#/parameters/rowFilter.rental.rental_id" },
+          { "$ref": "#/parameters/rowFilter.rental.rental_date" },
+          { "$ref": "#/parameters/rowFilter.rental.inventory_id" },
+          { "$ref": "#/parameters/rowFilter.rental.customer_id" },
+          { "$ref": "#/parameters/rowFilter.rental.return_date" },
+          { "$ref": "#/parameters/rowFilter.rental.staff_id" },
+          { "$ref": "#/parameters/rowFilter.rental.last_update" },
+          { "$ref": "#/parameters/preferReturn" }
         ],
-        "responses": {"204": {"description": "No Content"}}
+        "responses": { "204": { "description": "No Content" } }
       },
       "patch": {
         "tags": ["rental"],
         "parameters": [
-          {"$ref": "#/parameters/rowFilter.rental.rental_id"},
-          {"$ref": "#/parameters/rowFilter.rental.rental_date"},
-          {"$ref": "#/parameters/rowFilter.rental.inventory_id"},
-          {"$ref": "#/parameters/rowFilter.rental.customer_id"},
-          {"$ref": "#/parameters/rowFilter.rental.return_date"},
-          {"$ref": "#/parameters/rowFilter.rental.staff_id"},
-          {"$ref": "#/parameters/rowFilter.rental.last_update"},
-          {"$ref": "#/parameters/body.rental"},
-          {"$ref": "#/parameters/preferReturn"}
+          { "$ref": "#/parameters/rowFilter.rental.rental_id" },
+          { "$ref": "#/parameters/rowFilter.rental.rental_date" },
+          { "$ref": "#/parameters/rowFilter.rental.inventory_id" },
+          { "$ref": "#/parameters/rowFilter.rental.customer_id" },
+          { "$ref": "#/parameters/rowFilter.rental.return_date" },
+          { "$ref": "#/parameters/rowFilter.rental.staff_id" },
+          { "$ref": "#/parameters/rowFilter.rental.last_update" },
+          { "$ref": "#/parameters/body.rental" },
+          { "$ref": "#/parameters/preferReturn" }
         ],
-        "responses": {"204": {"description": "No Content"}}
+        "responses": { "204": { "description": "No Content" } }
       }
     },
     "/sales_by_film_category": {
       "get": {
         "tags": ["sales_by_film_category"],
         "parameters": [
-          {"$ref": "#/parameters/rowFilter.sales_by_film_category.category"},
-          {"$ref": "#/parameters/rowFilter.sales_by_film_category.total_sales"},
-          {"$ref": "#/parameters/select"},
-          {"$ref": "#/parameters/order"},
-          {"$ref": "#/parameters/range"},
-          {"$ref": "#/parameters/rangeUnit"},
-          {"$ref": "#/parameters/offset"},
-          {"$ref": "#/parameters/limit"},
-          {"$ref": "#/parameters/preferCount"}
+          { "$ref": "#/parameters/rowFilter.sales_by_film_category.category" },
+          {
+            "$ref": "#/parameters/rowFilter.sales_by_film_category.total_sales"
+          },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/order" },
+          { "$ref": "#/parameters/range" },
+          { "$ref": "#/parameters/rangeUnit" },
+          { "$ref": "#/parameters/offset" },
+          { "$ref": "#/parameters/limit" },
+          { "$ref": "#/parameters/preferCount" }
         ],
         "responses": {
-          "206": {"description": "Partial Content"},
+          "206": { "description": "Partial Content" },
           "200": {
             "schema": {
-              "items": {"$ref": "#/definitions/sales_by_film_category"},
+              "items": { "$ref": "#/definitions/sales_by_film_category" },
               "type": "array"
             },
             "description": "OK"
@@ -1104,22 +1112,22 @@
       "get": {
         "tags": ["sales_by_store"],
         "parameters": [
-          {"$ref": "#/parameters/rowFilter.sales_by_store.store"},
-          {"$ref": "#/parameters/rowFilter.sales_by_store.manager"},
-          {"$ref": "#/parameters/rowFilter.sales_by_store.total_sales"},
-          {"$ref": "#/parameters/select"},
-          {"$ref": "#/parameters/order"},
-          {"$ref": "#/parameters/range"},
-          {"$ref": "#/parameters/rangeUnit"},
-          {"$ref": "#/parameters/offset"},
-          {"$ref": "#/parameters/limit"},
-          {"$ref": "#/parameters/preferCount"}
+          { "$ref": "#/parameters/rowFilter.sales_by_store.store" },
+          { "$ref": "#/parameters/rowFilter.sales_by_store.manager" },
+          { "$ref": "#/parameters/rowFilter.sales_by_store.total_sales" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/order" },
+          { "$ref": "#/parameters/range" },
+          { "$ref": "#/parameters/rangeUnit" },
+          { "$ref": "#/parameters/offset" },
+          { "$ref": "#/parameters/limit" },
+          { "$ref": "#/parameters/preferCount" }
         ],
         "responses": {
-          "206": {"description": "Partial Content"},
+          "206": { "description": "Partial Content" },
           "200": {
             "schema": {
-              "items": {"$ref": "#/definitions/sales_by_store"},
+              "items": { "$ref": "#/definitions/sales_by_store" },
               "type": "array"
             },
             "description": "OK"
@@ -1131,30 +1139,30 @@
       "get": {
         "tags": ["staff"],
         "parameters": [
-          {"$ref": "#/parameters/rowFilter.staff.staff_id"},
-          {"$ref": "#/parameters/rowFilter.staff.first_name"},
-          {"$ref": "#/parameters/rowFilter.staff.last_name"},
-          {"$ref": "#/parameters/rowFilter.staff.address_id"},
-          {"$ref": "#/parameters/rowFilter.staff.email"},
-          {"$ref": "#/parameters/rowFilter.staff.store_id"},
-          {"$ref": "#/parameters/rowFilter.staff.active"},
-          {"$ref": "#/parameters/rowFilter.staff.username"},
-          {"$ref": "#/parameters/rowFilter.staff.password"},
-          {"$ref": "#/parameters/rowFilter.staff.last_update"},
-          {"$ref": "#/parameters/rowFilter.staff.picture"},
-          {"$ref": "#/parameters/select"},
-          {"$ref": "#/parameters/order"},
-          {"$ref": "#/parameters/range"},
-          {"$ref": "#/parameters/rangeUnit"},
-          {"$ref": "#/parameters/offset"},
-          {"$ref": "#/parameters/limit"},
-          {"$ref": "#/parameters/preferCount"}
+          { "$ref": "#/parameters/rowFilter.staff.staff_id" },
+          { "$ref": "#/parameters/rowFilter.staff.first_name" },
+          { "$ref": "#/parameters/rowFilter.staff.last_name" },
+          { "$ref": "#/parameters/rowFilter.staff.address_id" },
+          { "$ref": "#/parameters/rowFilter.staff.email" },
+          { "$ref": "#/parameters/rowFilter.staff.store_id" },
+          { "$ref": "#/parameters/rowFilter.staff.active" },
+          { "$ref": "#/parameters/rowFilter.staff.username" },
+          { "$ref": "#/parameters/rowFilter.staff.password" },
+          { "$ref": "#/parameters/rowFilter.staff.last_update" },
+          { "$ref": "#/parameters/rowFilter.staff.picture" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/order" },
+          { "$ref": "#/parameters/range" },
+          { "$ref": "#/parameters/rangeUnit" },
+          { "$ref": "#/parameters/offset" },
+          { "$ref": "#/parameters/limit" },
+          { "$ref": "#/parameters/preferCount" }
         ],
         "responses": {
-          "206": {"description": "Partial Content"},
+          "206": { "description": "Partial Content" },
           "200": {
             "schema": {
-              "items": {"$ref": "#/definitions/staff"},
+              "items": { "$ref": "#/definitions/staff" },
               "type": "array"
             },
             "description": "OK"
@@ -1164,75 +1172,75 @@
       "post": {
         "tags": ["staff"],
         "parameters": [
-          {"$ref": "#/parameters/body.staff"},
-          {"$ref": "#/parameters/select"},
-          {"$ref": "#/parameters/preferReturn"}
+          { "$ref": "#/parameters/body.staff" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/preferReturn" }
         ],
-        "responses": {"201": {"description": "Created"}}
+        "responses": { "201": { "description": "Created" } }
       },
       "delete": {
         "tags": ["staff"],
         "parameters": [
-          {"$ref": "#/parameters/rowFilter.staff.staff_id"},
-          {"$ref": "#/parameters/rowFilter.staff.first_name"},
-          {"$ref": "#/parameters/rowFilter.staff.last_name"},
-          {"$ref": "#/parameters/rowFilter.staff.address_id"},
-          {"$ref": "#/parameters/rowFilter.staff.email"},
-          {"$ref": "#/parameters/rowFilter.staff.store_id"},
-          {"$ref": "#/parameters/rowFilter.staff.active"},
-          {"$ref": "#/parameters/rowFilter.staff.username"},
-          {"$ref": "#/parameters/rowFilter.staff.password"},
-          {"$ref": "#/parameters/rowFilter.staff.last_update"},
-          {"$ref": "#/parameters/rowFilter.staff.picture"},
-          {"$ref": "#/parameters/preferReturn"}
+          { "$ref": "#/parameters/rowFilter.staff.staff_id" },
+          { "$ref": "#/parameters/rowFilter.staff.first_name" },
+          { "$ref": "#/parameters/rowFilter.staff.last_name" },
+          { "$ref": "#/parameters/rowFilter.staff.address_id" },
+          { "$ref": "#/parameters/rowFilter.staff.email" },
+          { "$ref": "#/parameters/rowFilter.staff.store_id" },
+          { "$ref": "#/parameters/rowFilter.staff.active" },
+          { "$ref": "#/parameters/rowFilter.staff.username" },
+          { "$ref": "#/parameters/rowFilter.staff.password" },
+          { "$ref": "#/parameters/rowFilter.staff.last_update" },
+          { "$ref": "#/parameters/rowFilter.staff.picture" },
+          { "$ref": "#/parameters/preferReturn" }
         ],
-        "responses": {"204": {"description": "No Content"}}
+        "responses": { "204": { "description": "No Content" } }
       },
       "patch": {
         "tags": ["staff"],
         "parameters": [
-          {"$ref": "#/parameters/rowFilter.staff.staff_id"},
-          {"$ref": "#/parameters/rowFilter.staff.first_name"},
-          {"$ref": "#/parameters/rowFilter.staff.last_name"},
-          {"$ref": "#/parameters/rowFilter.staff.address_id"},
-          {"$ref": "#/parameters/rowFilter.staff.email"},
-          {"$ref": "#/parameters/rowFilter.staff.store_id"},
-          {"$ref": "#/parameters/rowFilter.staff.active"},
-          {"$ref": "#/parameters/rowFilter.staff.username"},
-          {"$ref": "#/parameters/rowFilter.staff.password"},
-          {"$ref": "#/parameters/rowFilter.staff.last_update"},
-          {"$ref": "#/parameters/rowFilter.staff.picture"},
-          {"$ref": "#/parameters/body.staff"},
-          {"$ref": "#/parameters/preferReturn"}
+          { "$ref": "#/parameters/rowFilter.staff.staff_id" },
+          { "$ref": "#/parameters/rowFilter.staff.first_name" },
+          { "$ref": "#/parameters/rowFilter.staff.last_name" },
+          { "$ref": "#/parameters/rowFilter.staff.address_id" },
+          { "$ref": "#/parameters/rowFilter.staff.email" },
+          { "$ref": "#/parameters/rowFilter.staff.store_id" },
+          { "$ref": "#/parameters/rowFilter.staff.active" },
+          { "$ref": "#/parameters/rowFilter.staff.username" },
+          { "$ref": "#/parameters/rowFilter.staff.password" },
+          { "$ref": "#/parameters/rowFilter.staff.last_update" },
+          { "$ref": "#/parameters/rowFilter.staff.picture" },
+          { "$ref": "#/parameters/body.staff" },
+          { "$ref": "#/parameters/preferReturn" }
         ],
-        "responses": {"204": {"description": "No Content"}}
+        "responses": { "204": { "description": "No Content" } }
       }
     },
     "/staff_list": {
       "get": {
         "tags": ["staff_list"],
         "parameters": [
-          {"$ref": "#/parameters/rowFilter.staff_list.id"},
-          {"$ref": "#/parameters/rowFilter.staff_list.name"},
-          {"$ref": "#/parameters/rowFilter.staff_list.address"},
-          {"$ref": "#/parameters/rowFilter.staff_list.zip code"},
-          {"$ref": "#/parameters/rowFilter.staff_list.phone"},
-          {"$ref": "#/parameters/rowFilter.staff_list.city"},
-          {"$ref": "#/parameters/rowFilter.staff_list.country"},
-          {"$ref": "#/parameters/rowFilter.staff_list.sid"},
-          {"$ref": "#/parameters/select"},
-          {"$ref": "#/parameters/order"},
-          {"$ref": "#/parameters/range"},
-          {"$ref": "#/parameters/rangeUnit"},
-          {"$ref": "#/parameters/offset"},
-          {"$ref": "#/parameters/limit"},
-          {"$ref": "#/parameters/preferCount"}
+          { "$ref": "#/parameters/rowFilter.staff_list.id" },
+          { "$ref": "#/parameters/rowFilter.staff_list.name" },
+          { "$ref": "#/parameters/rowFilter.staff_list.address" },
+          { "$ref": "#/parameters/rowFilter.staff_list.zip code" },
+          { "$ref": "#/parameters/rowFilter.staff_list.phone" },
+          { "$ref": "#/parameters/rowFilter.staff_list.city" },
+          { "$ref": "#/parameters/rowFilter.staff_list.country" },
+          { "$ref": "#/parameters/rowFilter.staff_list.sid" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/order" },
+          { "$ref": "#/parameters/range" },
+          { "$ref": "#/parameters/rangeUnit" },
+          { "$ref": "#/parameters/offset" },
+          { "$ref": "#/parameters/limit" },
+          { "$ref": "#/parameters/preferCount" }
         ],
         "responses": {
-          "206": {"description": "Partial Content"},
+          "206": { "description": "Partial Content" },
           "200": {
             "schema": {
-              "items": {"$ref": "#/definitions/staff_list"},
+              "items": { "$ref": "#/definitions/staff_list" },
               "type": "array"
             },
             "description": "OK"
@@ -1244,23 +1252,23 @@
       "get": {
         "tags": ["store"],
         "parameters": [
-          {"$ref": "#/parameters/rowFilter.store.store_id"},
-          {"$ref": "#/parameters/rowFilter.store.manager_staff_id"},
-          {"$ref": "#/parameters/rowFilter.store.address_id"},
-          {"$ref": "#/parameters/rowFilter.store.last_update"},
-          {"$ref": "#/parameters/select"},
-          {"$ref": "#/parameters/order"},
-          {"$ref": "#/parameters/range"},
-          {"$ref": "#/parameters/rangeUnit"},
-          {"$ref": "#/parameters/offset"},
-          {"$ref": "#/parameters/limit"},
-          {"$ref": "#/parameters/preferCount"}
+          { "$ref": "#/parameters/rowFilter.store.store_id" },
+          { "$ref": "#/parameters/rowFilter.store.manager_staff_id" },
+          { "$ref": "#/parameters/rowFilter.store.address_id" },
+          { "$ref": "#/parameters/rowFilter.store.last_update" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/order" },
+          { "$ref": "#/parameters/range" },
+          { "$ref": "#/parameters/rangeUnit" },
+          { "$ref": "#/parameters/offset" },
+          { "$ref": "#/parameters/limit" },
+          { "$ref": "#/parameters/preferCount" }
         ],
         "responses": {
-          "206": {"description": "Partial Content"},
+          "206": { "description": "Partial Content" },
           "200": {
             "schema": {
-              "items": {"$ref": "#/definitions/store"},
+              "items": { "$ref": "#/definitions/store" },
               "type": "array"
             },
             "description": "OK"
@@ -1270,34 +1278,34 @@
       "post": {
         "tags": ["store"],
         "parameters": [
-          {"$ref": "#/parameters/body.store"},
-          {"$ref": "#/parameters/select"},
-          {"$ref": "#/parameters/preferReturn"}
+          { "$ref": "#/parameters/body.store" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/preferReturn" }
         ],
-        "responses": {"201": {"description": "Created"}}
+        "responses": { "201": { "description": "Created" } }
       },
       "delete": {
         "tags": ["store"],
         "parameters": [
-          {"$ref": "#/parameters/rowFilter.store.store_id"},
-          {"$ref": "#/parameters/rowFilter.store.manager_staff_id"},
-          {"$ref": "#/parameters/rowFilter.store.address_id"},
-          {"$ref": "#/parameters/rowFilter.store.last_update"},
-          {"$ref": "#/parameters/preferReturn"}
+          { "$ref": "#/parameters/rowFilter.store.store_id" },
+          { "$ref": "#/parameters/rowFilter.store.manager_staff_id" },
+          { "$ref": "#/parameters/rowFilter.store.address_id" },
+          { "$ref": "#/parameters/rowFilter.store.last_update" },
+          { "$ref": "#/parameters/preferReturn" }
         ],
-        "responses": {"204": {"description": "No Content"}}
+        "responses": { "204": { "description": "No Content" } }
       },
       "patch": {
         "tags": ["store"],
         "parameters": [
-          {"$ref": "#/parameters/rowFilter.store.store_id"},
-          {"$ref": "#/parameters/rowFilter.store.manager_staff_id"},
-          {"$ref": "#/parameters/rowFilter.store.address_id"},
-          {"$ref": "#/parameters/rowFilter.store.last_update"},
-          {"$ref": "#/parameters/body.store"},
-          {"$ref": "#/parameters/preferReturn"}
+          { "$ref": "#/parameters/rowFilter.store.store_id" },
+          { "$ref": "#/parameters/rowFilter.store.manager_staff_id" },
+          { "$ref": "#/parameters/rowFilter.store.address_id" },
+          { "$ref": "#/parameters/rowFilter.store.last_update" },
+          { "$ref": "#/parameters/body.store" },
+          { "$ref": "#/parameters/preferReturn" }
         ],
-        "responses": {"204": {"description": "No Content"}}
+        "responses": { "204": { "description": "No Content" } }
       }
     },
     "/rpc/rewards_report": {
@@ -1327,9 +1335,9 @@
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/pgp_key_id": {
@@ -1339,13 +1347,13 @@
         "parameters": [
           {
             "required": true,
-            "schema": {"type": "object"},
+            "schema": { "type": "object" },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/decrypt_iv": {
@@ -1355,13 +1363,13 @@
         "parameters": [
           {
             "required": true,
-            "schema": {"type": "object"},
+            "schema": { "type": "object" },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/sign": {
@@ -1375,17 +1383,17 @@
               "required": ["payload", "secret"],
               "type": "object",
               "properties": {
-                "secret": {"format": "text", "type": "string"},
-                "payload": {"format": "json", "type": "string"},
-                "algorithm": {"format": "text", "type": "string"}
+                "secret": { "format": "text", "type": "string" },
+                "payload": { "format": "json", "type": "string" },
+                "algorithm": { "format": "text", "type": "string" }
               }
             },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/armor": {
@@ -1395,13 +1403,13 @@
         "parameters": [
           {
             "required": true,
-            "schema": {"type": "object"},
+            "schema": { "type": "object" },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/film_not_in_stock": {
@@ -1415,16 +1423,16 @@
               "required": ["p_film_id", "p_store_id"],
               "type": "object",
               "properties": {
-                "p_store_id": {"format": "integer", "type": "integer"},
-                "p_film_id": {"format": "integer", "type": "integer"}
+                "p_store_id": { "format": "integer", "type": "integer" },
+                "p_film_id": { "format": "integer", "type": "integer" }
               }
             },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/pgp_pub_encrypt_bytea": {
@@ -1434,13 +1442,13 @@
         "parameters": [
           {
             "required": true,
-            "schema": {"type": "object"},
+            "schema": { "type": "object" },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/_group_concat": {
@@ -1450,13 +1458,13 @@
         "parameters": [
           {
             "required": true,
-            "schema": {"type": "object"},
+            "schema": { "type": "object" },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/pgp_sym_encrypt_bytea": {
@@ -1466,13 +1474,13 @@
         "parameters": [
           {
             "required": true,
-            "schema": {"type": "object"},
+            "schema": { "type": "object" },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/group_concat": {
@@ -1482,13 +1490,13 @@
         "parameters": [
           {
             "required": true,
-            "schema": {"type": "object"},
+            "schema": { "type": "object" },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/crypt": {
@@ -1498,13 +1506,13 @@
         "parameters": [
           {
             "required": true,
-            "schema": {"type": "object"},
+            "schema": { "type": "object" },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/film_in_stock": {
@@ -1518,16 +1526,16 @@
               "required": ["p_film_id", "p_store_id"],
               "type": "object",
               "properties": {
-                "p_store_id": {"format": "integer", "type": "integer"},
-                "p_film_id": {"format": "integer", "type": "integer"}
+                "p_store_id": { "format": "integer", "type": "integer" },
+                "p_film_id": { "format": "integer", "type": "integer" }
               }
             },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/gen_salt": {
@@ -1537,13 +1545,13 @@
         "parameters": [
           {
             "required": true,
-            "schema": {"type": "object"},
+            "schema": { "type": "object" },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/gen_random_uuid": {
@@ -1553,13 +1561,13 @@
         "parameters": [
           {
             "required": true,
-            "schema": {"type": "object"},
+            "schema": { "type": "object" },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/verify": {
@@ -1573,17 +1581,17 @@
               "required": ["token", "secret"],
               "type": "object",
               "properties": {
-                "token": {"format": "text", "type": "string"},
-                "secret": {"format": "text", "type": "string"},
-                "algorithm": {"format": "text", "type": "string"}
+                "token": { "format": "text", "type": "string" },
+                "secret": { "format": "text", "type": "string" },
+                "algorithm": { "format": "text", "type": "string" }
               }
             },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/encrypt_iv": {
@@ -1593,13 +1601,13 @@
         "parameters": [
           {
             "required": true,
-            "schema": {"type": "object"},
+            "schema": { "type": "object" },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/inventory_held_by_customer": {
@@ -1613,15 +1621,15 @@
               "required": ["p_inventory_id"],
               "type": "object",
               "properties": {
-                "p_inventory_id": {"format": "integer", "type": "integer"}
+                "p_inventory_id": { "format": "integer", "type": "integer" }
               }
             },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/pgp_armor_headers": {
@@ -1631,13 +1639,13 @@
         "parameters": [
           {
             "required": true,
-            "schema": {"type": "object"},
+            "schema": { "type": "object" },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/digest": {
@@ -1647,13 +1655,13 @@
         "parameters": [
           {
             "required": true,
-            "schema": {"type": "object"},
+            "schema": { "type": "object" },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/url_decode": {
@@ -1666,14 +1674,14 @@
             "schema": {
               "required": ["data"],
               "type": "object",
-              "properties": {"data": {"format": "text", "type": "string"}}
+              "properties": { "data": { "format": "text", "type": "string" } }
             },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/decrypt": {
@@ -1683,13 +1691,13 @@
         "parameters": [
           {
             "required": true,
-            "schema": {"type": "object"},
+            "schema": { "type": "object" },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/inventory_in_stock": {
@@ -1703,15 +1711,15 @@
               "required": ["p_inventory_id"],
               "type": "object",
               "properties": {
-                "p_inventory_id": {"format": "integer", "type": "integer"}
+                "p_inventory_id": { "format": "integer", "type": "integer" }
               }
             },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/pgp_pub_decrypt": {
@@ -1721,13 +1729,13 @@
         "parameters": [
           {
             "required": true,
-            "schema": {"type": "object"},
+            "schema": { "type": "object" },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/pgp_sym_decrypt": {
@@ -1737,13 +1745,13 @@
         "parameters": [
           {
             "required": true,
-            "schema": {"type": "object"},
+            "schema": { "type": "object" },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/foreign_keys": {
@@ -1753,13 +1761,13 @@
         "parameters": [
           {
             "required": true,
-            "schema": {"type": "object"},
+            "schema": { "type": "object" },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/gen_random_bytes": {
@@ -1769,13 +1777,13 @@
         "parameters": [
           {
             "required": true,
-            "schema": {"type": "object"},
+            "schema": { "type": "object" },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/login": {
@@ -1789,16 +1797,16 @@
               "required": ["email", "pass"],
               "type": "object",
               "properties": {
-                "email": {"format": "text", "type": "string"},
-                "pass": {"format": "text", "type": "string"}
+                "email": { "format": "text", "type": "string" },
+                "pass": { "format": "text", "type": "string" }
               }
             },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/algorithm_sign": {
@@ -1812,17 +1820,17 @@
               "required": ["signables", "secret", "algorithm"],
               "type": "object",
               "properties": {
-                "signables": {"format": "text", "type": "string"},
-                "secret": {"format": "text", "type": "string"},
-                "algorithm": {"format": "text", "type": "string"}
+                "signables": { "format": "text", "type": "string" },
+                "secret": { "format": "text", "type": "string" },
+                "algorithm": { "format": "text", "type": "string" }
               }
             },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/get_customer_balance": {
@@ -1840,15 +1848,15 @@
                   "format": "timestamp without time zone",
                   "type": "string"
                 },
-                "p_customer_id": {"format": "integer", "type": "integer"}
+                "p_customer_id": { "format": "integer", "type": "integer" }
               }
             },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/pgp_pub_decrypt_bytea": {
@@ -1858,13 +1866,13 @@
         "parameters": [
           {
             "required": true,
-            "schema": {"type": "object"},
+            "schema": { "type": "object" },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/pgp_sym_decrypt_bytea": {
@@ -1874,13 +1882,13 @@
         "parameters": [
           {
             "required": true,
-            "schema": {"type": "object"},
+            "schema": { "type": "object" },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/last_day": {
@@ -1894,15 +1902,15 @@
               "required": ["timestamp"],
               "type": "object",
               "properties": {
-                "timestamp": {"format": "without time zone", "type": "string"}
+                "timestamp": { "format": "without time zone", "type": "string" }
               }
             },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/url_encode": {
@@ -1915,14 +1923,14 @@
             "schema": {
               "required": ["data"],
               "type": "object",
-              "properties": {"data": {"format": "bytea", "type": "string"}}
+              "properties": { "data": { "format": "bytea", "type": "string" } }
             },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/dearmor": {
@@ -1932,13 +1940,13 @@
         "parameters": [
           {
             "required": true,
-            "schema": {"type": "object"},
+            "schema": { "type": "object" },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/pgp_sym_encrypt": {
@@ -1948,13 +1956,13 @@
         "parameters": [
           {
             "required": true,
-            "schema": {"type": "object"},
+            "schema": { "type": "object" },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/pgp_pub_encrypt": {
@@ -1964,13 +1972,13 @@
         "parameters": [
           {
             "required": true,
-            "schema": {"type": "object"},
+            "schema": { "type": "object" },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/encrypt": {
@@ -1980,13 +1988,13 @@
         "parameters": [
           {
             "required": true,
-            "schema": {"type": "object"},
+            "schema": { "type": "object" },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/hmac": {
@@ -1996,13 +2004,13 @@
         "parameters": [
           {
             "required": true,
-            "schema": {"type": "object"},
+            "schema": { "type": "object" },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/primary_keys": {
@@ -2012,13 +2020,13 @@
         "parameters": [
           {
             "required": true,
-            "schema": {"type": "object"},
+            "schema": { "type": "object" },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/last_updated": {
@@ -2028,13 +2036,13 @@
         "parameters": [
           {
             "required": true,
-            "schema": {"type": "object"},
+            "schema": { "type": "object" },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     }
   },
@@ -2066,7 +2074,7 @@
     },
     "actor_info": {
       "properties": {
-        "actor_id": {"format": "integer", "type": "integer"},
+        "actor_id": { "format": "integer", "type": "integer" },
         "first_name": {
           "maxLength": 45,
           "format": "character varying",
@@ -2077,7 +2085,7 @@
           "format": "character varying",
           "type": "string"
         },
-        "film_info": {"format": "text", "type": "string"}
+        "film_info": { "format": "text", "type": "string" }
       },
       "type": "object"
     },
@@ -2174,13 +2182,13 @@
           "format": "timestamp without time zone",
           "type": "string"
         },
-        "table_changed": {"format": "text", "type": "string"},
-        "primary_key_of_changed_row": {"format": "text", "type": "string"},
-        "column_changed": {"format": "text", "type": "string"},
-        "old_value": {"format": "text", "type": "string"},
-        "new_value": {"format": "text", "type": "string"},
-        "notes": {"format": "text", "type": "string"},
-        "user_name": {"format": "text", "type": "string"}
+        "table_changed": { "format": "text", "type": "string" },
+        "primary_key_of_changed_row": { "format": "text", "type": "string" },
+        "column_changed": { "format": "text", "type": "string" },
+        "old_value": { "format": "text", "type": "string" },
+        "new_value": { "format": "text", "type": "string" },
+        "notes": { "format": "text", "type": "string" },
+        "user_name": { "format": "text", "type": "string" }
       },
       "type": "object"
     },
@@ -2245,7 +2253,7 @@
           "type": "integer",
           "description": "Note:\nThis is a Primary Key.<pk/>"
         },
-        "store_id": {"format": "smallint", "type": "integer"},
+        "store_id": { "format": "smallint", "type": "integer" },
         "first_name": {
           "maxLength": 45,
           "format": "character varying",
@@ -2266,13 +2274,17 @@
           "type": "integer",
           "description": "Note:\nThis is a Foreign Key to `address.address_id`.<fk table='address' column='address_id'/>"
         },
-        "activebool": {"default": true, "format": "boolean", "type": "boolean"},
-        "create_date": {"format": "date", "type": "string"},
+        "activebool": {
+          "default": true,
+          "format": "boolean",
+          "type": "boolean"
+        },
+        "create_date": { "format": "date", "type": "string" },
         "last_update": {
           "format": "timestamp without time zone",
           "type": "string"
         },
-        "active": {"format": "integer", "type": "integer"}
+        "active": { "format": "integer", "type": "integer" }
       },
       "type": "object"
     },
@@ -2283,7 +2295,7 @@
           "type": "integer",
           "description": "Note:\nThis is a Primary Key.<pk/>"
         },
-        "name": {"format": "text", "type": "string"},
+        "name": { "format": "text", "type": "string" },
         "address": {
           "maxLength": 50,
           "format": "character varying",
@@ -2309,8 +2321,8 @@
           "format": "character varying",
           "type": "string"
         },
-        "notes": {"format": "text", "type": "string"},
-        "sid": {"format": "smallint", "type": "integer"}
+        "notes": { "format": "text", "type": "string" },
+        "sid": { "format": "smallint", "type": "integer" }
       },
       "type": "object"
     },
@@ -2336,8 +2348,8 @@
           "format": "character varying",
           "type": "string"
         },
-        "description": {"format": "text", "type": "string"},
-        "release_year": {"format": "integer", "type": "integer"},
+        "description": { "format": "text", "type": "string" },
+        "release_year": { "format": "integer", "type": "integer" },
         "language_id": {
           "format": "smallint",
           "type": "integer",
@@ -2348,8 +2360,12 @@
           "format": "smallint",
           "type": "integer"
         },
-        "rental_rate": {"default": 4.99, "format": "numeric", "type": "number"},
-        "length": {"format": "smallint", "type": "integer"},
+        "rental_rate": {
+          "default": 4.99,
+          "format": "numeric",
+          "type": "number"
+        },
+        "length": { "format": "smallint", "type": "integer" },
         "replacement_cost": {
           "default": 19.99,
           "format": "numeric",
@@ -2364,8 +2380,8 @@
           "format": "timestamp without time zone",
           "type": "string"
         },
-        "special_features": {"format": "ARRAY", "type": "string"},
-        "fulltext": {"format": "tsvector", "type": "string"}
+        "special_features": { "format": "ARRAY", "type": "string" },
+        "fulltext": { "format": "tsvector", "type": "string" }
       },
       "type": "object"
     },
@@ -2421,20 +2437,20 @@
           "format": "character varying",
           "type": "string"
         },
-        "description": {"format": "text", "type": "string"},
+        "description": { "format": "text", "type": "string" },
         "category": {
           "maxLength": 25,
           "format": "character varying",
           "type": "string"
         },
-        "price": {"format": "numeric", "type": "number"},
-        "length": {"format": "smallint", "type": "integer"},
+        "price": { "format": "numeric", "type": "number" },
+        "length": { "format": "smallint", "type": "integer" },
         "rating": {
           "format": "public.mpaa_rating",
           "type": "string",
           "enum": ["G", "PG", "PG-13", "R", "NC-17"]
         },
-        "actors": {"format": "text", "type": "string"}
+        "actors": { "format": "text", "type": "string" }
       },
       "type": "object"
     },
@@ -2451,7 +2467,7 @@
           "type": "integer",
           "description": "Note:\nThis is a Foreign Key to `film.film_id`.<fk table='film' column='film_id'/>"
         },
-        "store_id": {"format": "smallint", "type": "integer"},
+        "store_id": { "format": "smallint", "type": "integer" },
         "last_update": {
           "format": "timestamp without time zone",
           "type": "string"
@@ -2467,7 +2483,7 @@
           "type": "integer",
           "description": "Note:\nThis is a Primary Key.<pk/>"
         },
-        "name": {"maxLength": 20, "format": "character", "type": "string"},
+        "name": { "maxLength": 20, "format": "character", "type": "string" },
         "last_update": {
           "format": "timestamp without time zone",
           "type": "string"
@@ -2487,20 +2503,20 @@
           "format": "character varying",
           "type": "string"
         },
-        "description": {"format": "text", "type": "string"},
+        "description": { "format": "text", "type": "string" },
         "category": {
           "maxLength": 25,
           "format": "character varying",
           "type": "string"
         },
-        "price": {"format": "numeric", "type": "number"},
-        "length": {"format": "smallint", "type": "integer"},
+        "price": { "format": "numeric", "type": "number" },
+        "length": { "format": "smallint", "type": "integer" },
         "rating": {
           "format": "public.mpaa_rating",
           "type": "string",
           "enum": ["G", "PG", "PG-13", "R", "NC-17"]
         },
-        "actors": {"format": "text", "type": "string"}
+        "actors": { "format": "text", "type": "string" }
       },
       "type": "object"
     },
@@ -2534,7 +2550,7 @@
           "type": "integer",
           "description": "Note:\nThis is a Foreign Key to `rental.rental_id`.<fk table='rental' column='rental_id'/>"
         },
-        "amount": {"format": "numeric", "type": "number"},
+        "amount": { "format": "numeric", "type": "number" },
         "payment_date": {
           "format": "timestamp without time zone",
           "type": "string"
@@ -2594,15 +2610,15 @@
           "format": "character varying",
           "type": "string"
         },
-        "total_sales": {"format": "numeric", "type": "number"}
+        "total_sales": { "format": "numeric", "type": "number" }
       },
       "type": "object"
     },
     "sales_by_store": {
       "properties": {
-        "store": {"format": "text", "type": "string"},
-        "manager": {"format": "text", "type": "string"},
-        "total_sales": {"format": "numeric", "type": "number"}
+        "store": { "format": "text", "type": "string" },
+        "manager": { "format": "text", "type": "string" },
+        "total_sales": { "format": "numeric", "type": "number" }
       },
       "type": "object"
     },
@@ -2643,8 +2659,8 @@
           "format": "character varying",
           "type": "string"
         },
-        "store_id": {"format": "smallint", "type": "integer"},
-        "active": {"default": true, "format": "boolean", "type": "boolean"},
+        "store_id": { "format": "smallint", "type": "integer" },
+        "active": { "default": true, "format": "boolean", "type": "boolean" },
         "username": {
           "maxLength": 16,
           "format": "character varying",
@@ -2659,7 +2675,7 @@
           "format": "timestamp without time zone",
           "type": "string"
         },
-        "picture": {"format": "bytea", "type": "string"}
+        "picture": { "format": "bytea", "type": "string" }
       },
       "type": "object"
     },
@@ -2670,7 +2686,7 @@
           "type": "integer",
           "description": "Note:\nThis is a Primary Key.<pk/>"
         },
-        "name": {"format": "text", "type": "string"},
+        "name": { "format": "text", "type": "string" },
         "address": {
           "maxLength": 50,
           "format": "character varying",
@@ -2696,7 +2712,7 @@
           "format": "character varying",
           "type": "string"
         },
-        "sid": {"format": "smallint", "type": "integer"}
+        "sid": { "format": "smallint", "type": "integer" }
       },
       "type": "object"
     },
@@ -2805,7 +2821,7 @@
       "name": "actor",
       "description": "actor",
       "required": false,
-      "schema": {"$ref": "#/definitions/actor"},
+      "schema": { "$ref": "#/definitions/actor" },
       "in": "body"
     },
     "rowFilter.actor.actor_id": {
@@ -2840,7 +2856,7 @@
       "name": "actor_info",
       "description": "actor_info",
       "required": false,
-      "schema": {"$ref": "#/definitions/actor_info"},
+      "schema": { "$ref": "#/definitions/actor_info" },
       "in": "body"
     },
     "rowFilter.actor_info.actor_id": {
@@ -2875,7 +2891,7 @@
       "name": "address",
       "description": "address",
       "required": false,
-      "schema": {"$ref": "#/definitions/address"},
+      "schema": { "$ref": "#/definitions/address" },
       "in": "body"
     },
     "rowFilter.address.address_id": {
@@ -2938,7 +2954,7 @@
       "name": "category",
       "description": "category",
       "required": false,
-      "schema": {"$ref": "#/definitions/category"},
+      "schema": { "$ref": "#/definitions/category" },
       "in": "body"
     },
     "rowFilter.category.category_id": {
@@ -2966,7 +2982,7 @@
       "name": "change_log",
       "description": "change_log",
       "required": false,
-      "schema": {"$ref": "#/definitions/change_log"},
+      "schema": { "$ref": "#/definitions/change_log" },
       "in": "body"
     },
     "rowFilter.change_log.p_id": {
@@ -3036,7 +3052,7 @@
       "name": "city",
       "description": "city",
       "required": false,
-      "schema": {"$ref": "#/definitions/city"},
+      "schema": { "$ref": "#/definitions/city" },
       "in": "body"
     },
     "rowFilter.city.city_id": {
@@ -3071,7 +3087,7 @@
       "name": "country",
       "description": "country",
       "required": false,
-      "schema": {"$ref": "#/definitions/country"},
+      "schema": { "$ref": "#/definitions/country" },
       "in": "body"
     },
     "rowFilter.country.country_id": {
@@ -3099,7 +3115,7 @@
       "name": "customer",
       "description": "customer",
       "required": false,
-      "schema": {"$ref": "#/definitions/customer"},
+      "schema": { "$ref": "#/definitions/customer" },
       "in": "body"
     },
     "rowFilter.customer.customer_id": {
@@ -3176,7 +3192,7 @@
       "name": "customer_list",
       "description": "customer_list",
       "required": false,
-      "schema": {"$ref": "#/definitions/customer_list"},
+      "schema": { "$ref": "#/definitions/customer_list" },
       "in": "body"
     },
     "rowFilter.customer_list.id": {
@@ -3246,7 +3262,7 @@
       "name": "film",
       "description": "film",
       "required": false,
-      "schema": {"$ref": "#/definitions/film"},
+      "schema": { "$ref": "#/definitions/film" },
       "in": "body"
     },
     "rowFilter.film.film_id": {
@@ -3344,7 +3360,7 @@
       "name": "film_actor",
       "description": "film_actor",
       "required": false,
-      "schema": {"$ref": "#/definitions/film_actor"},
+      "schema": { "$ref": "#/definitions/film_actor" },
       "in": "body"
     },
     "rowFilter.film_actor.actor_id": {
@@ -3372,7 +3388,7 @@
       "name": "film_category",
       "description": "film_category",
       "required": false,
-      "schema": {"$ref": "#/definitions/film_category"},
+      "schema": { "$ref": "#/definitions/film_category" },
       "in": "body"
     },
     "rowFilter.film_category.film_id": {
@@ -3400,7 +3416,7 @@
       "name": "film_list",
       "description": "film_list",
       "required": false,
-      "schema": {"$ref": "#/definitions/film_list"},
+      "schema": { "$ref": "#/definitions/film_list" },
       "in": "body"
     },
     "rowFilter.film_list.fid": {
@@ -3463,7 +3479,7 @@
       "name": "inventory",
       "description": "inventory",
       "required": false,
-      "schema": {"$ref": "#/definitions/inventory"},
+      "schema": { "$ref": "#/definitions/inventory" },
       "in": "body"
     },
     "rowFilter.inventory.inventory_id": {
@@ -3498,7 +3514,7 @@
       "name": "language",
       "description": "language",
       "required": false,
-      "schema": {"$ref": "#/definitions/language"},
+      "schema": { "$ref": "#/definitions/language" },
       "in": "body"
     },
     "rowFilter.language.language_id": {
@@ -3526,7 +3542,7 @@
       "name": "nicer_but_slower_film_list",
       "description": "nicer_but_slower_film_list",
       "required": false,
-      "schema": {"$ref": "#/definitions/nicer_but_slower_film_list"},
+      "schema": { "$ref": "#/definitions/nicer_but_slower_film_list" },
       "in": "body"
     },
     "rowFilter.nicer_but_slower_film_list.fid": {
@@ -3589,7 +3605,7 @@
       "name": "payment",
       "description": "payment",
       "required": false,
-      "schema": {"$ref": "#/definitions/payment"},
+      "schema": { "$ref": "#/definitions/payment" },
       "in": "body"
     },
     "rowFilter.payment.payment_id": {
@@ -3638,7 +3654,7 @@
       "name": "rental",
       "description": "rental",
       "required": false,
-      "schema": {"$ref": "#/definitions/rental"},
+      "schema": { "$ref": "#/definitions/rental" },
       "in": "body"
     },
     "rowFilter.rental.rental_id": {
@@ -3694,7 +3710,7 @@
       "name": "sales_by_film_category",
       "description": "sales_by_film_category",
       "required": false,
-      "schema": {"$ref": "#/definitions/sales_by_film_category"},
+      "schema": { "$ref": "#/definitions/sales_by_film_category" },
       "in": "body"
     },
     "rowFilter.sales_by_film_category.category": {
@@ -3715,7 +3731,7 @@
       "name": "sales_by_store",
       "description": "sales_by_store",
       "required": false,
-      "schema": {"$ref": "#/definitions/sales_by_store"},
+      "schema": { "$ref": "#/definitions/sales_by_store" },
       "in": "body"
     },
     "rowFilter.sales_by_store.store": {
@@ -3743,7 +3759,7 @@
       "name": "staff",
       "description": "staff",
       "required": false,
-      "schema": {"$ref": "#/definitions/staff"},
+      "schema": { "$ref": "#/definitions/staff" },
       "in": "body"
     },
     "rowFilter.staff.staff_id": {
@@ -3827,7 +3843,7 @@
       "name": "staff_list",
       "description": "staff_list",
       "required": false,
-      "schema": {"$ref": "#/definitions/staff_list"},
+      "schema": { "$ref": "#/definitions/staff_list" },
       "in": "body"
     },
     "rowFilter.staff_list.id": {
@@ -3890,7 +3906,7 @@
       "name": "store",
       "description": "store",
       "required": false,
-      "schema": {"$ref": "#/definitions/store"},
+      "schema": { "$ref": "#/definitions/store" },
       "in": "body"
     },
     "rowFilter.store.store_id": {

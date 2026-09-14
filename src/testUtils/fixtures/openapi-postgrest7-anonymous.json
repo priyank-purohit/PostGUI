@@ -24,7 +24,7 @@
         "tags": ["Introspection"],
         "summary": "OpenAPI description (this document)",
         "produces": ["application/openapi+json", "application/json"],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/pgp_key_id": {
@@ -34,13 +34,13 @@
         "parameters": [
           {
             "required": true,
-            "schema": {"type": "object"},
+            "schema": { "type": "object" },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/decrypt_iv": {
@@ -50,13 +50,13 @@
         "parameters": [
           {
             "required": true,
-            "schema": {"type": "object"},
+            "schema": { "type": "object" },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/sign": {
@@ -70,17 +70,17 @@
               "required": ["payload", "secret"],
               "type": "object",
               "properties": {
-                "secret": {"format": "text", "type": "string"},
-                "payload": {"format": "json", "type": "string"},
-                "algorithm": {"format": "text", "type": "string"}
+                "secret": { "format": "text", "type": "string" },
+                "payload": { "format": "json", "type": "string" },
+                "algorithm": { "format": "text", "type": "string" }
               }
             },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/armor": {
@@ -90,13 +90,13 @@
         "parameters": [
           {
             "required": true,
-            "schema": {"type": "object"},
+            "schema": { "type": "object" },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/pgp_pub_encrypt_bytea": {
@@ -106,13 +106,13 @@
         "parameters": [
           {
             "required": true,
-            "schema": {"type": "object"},
+            "schema": { "type": "object" },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/pgp_sym_encrypt_bytea": {
@@ -122,13 +122,13 @@
         "parameters": [
           {
             "required": true,
-            "schema": {"type": "object"},
+            "schema": { "type": "object" },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/crypt": {
@@ -138,13 +138,13 @@
         "parameters": [
           {
             "required": true,
-            "schema": {"type": "object"},
+            "schema": { "type": "object" },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/gen_salt": {
@@ -154,13 +154,13 @@
         "parameters": [
           {
             "required": true,
-            "schema": {"type": "object"},
+            "schema": { "type": "object" },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/gen_random_uuid": {
@@ -170,13 +170,13 @@
         "parameters": [
           {
             "required": true,
-            "schema": {"type": "object"},
+            "schema": { "type": "object" },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/verify": {
@@ -190,17 +190,17 @@
               "required": ["token", "secret"],
               "type": "object",
               "properties": {
-                "token": {"format": "text", "type": "string"},
-                "secret": {"format": "text", "type": "string"},
-                "algorithm": {"format": "text", "type": "string"}
+                "token": { "format": "text", "type": "string" },
+                "secret": { "format": "text", "type": "string" },
+                "algorithm": { "format": "text", "type": "string" }
               }
             },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/encrypt_iv": {
@@ -210,13 +210,13 @@
         "parameters": [
           {
             "required": true,
-            "schema": {"type": "object"},
+            "schema": { "type": "object" },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/pgp_armor_headers": {
@@ -226,13 +226,13 @@
         "parameters": [
           {
             "required": true,
-            "schema": {"type": "object"},
+            "schema": { "type": "object" },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/digest": {
@@ -242,13 +242,13 @@
         "parameters": [
           {
             "required": true,
-            "schema": {"type": "object"},
+            "schema": { "type": "object" },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/url_decode": {
@@ -261,14 +261,14 @@
             "schema": {
               "required": ["data"],
               "type": "object",
-              "properties": {"data": {"format": "text", "type": "string"}}
+              "properties": { "data": { "format": "text", "type": "string" } }
             },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/decrypt": {
@@ -278,13 +278,13 @@
         "parameters": [
           {
             "required": true,
-            "schema": {"type": "object"},
+            "schema": { "type": "object" },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/pgp_pub_decrypt": {
@@ -294,13 +294,13 @@
         "parameters": [
           {
             "required": true,
-            "schema": {"type": "object"},
+            "schema": { "type": "object" },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/pgp_sym_decrypt": {
@@ -310,13 +310,13 @@
         "parameters": [
           {
             "required": true,
-            "schema": {"type": "object"},
+            "schema": { "type": "object" },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/foreign_keys": {
@@ -326,13 +326,13 @@
         "parameters": [
           {
             "required": true,
-            "schema": {"type": "object"},
+            "schema": { "type": "object" },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/gen_random_bytes": {
@@ -342,13 +342,13 @@
         "parameters": [
           {
             "required": true,
-            "schema": {"type": "object"},
+            "schema": { "type": "object" },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/login": {
@@ -362,16 +362,16 @@
               "required": ["email", "pass"],
               "type": "object",
               "properties": {
-                "email": {"format": "text", "type": "string"},
-                "pass": {"format": "text", "type": "string"}
+                "email": { "format": "text", "type": "string" },
+                "pass": { "format": "text", "type": "string" }
               }
             },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/algorithm_sign": {
@@ -385,17 +385,17 @@
               "required": ["signables", "secret", "algorithm"],
               "type": "object",
               "properties": {
-                "signables": {"format": "text", "type": "string"},
-                "secret": {"format": "text", "type": "string"},
-                "algorithm": {"format": "text", "type": "string"}
+                "signables": { "format": "text", "type": "string" },
+                "secret": { "format": "text", "type": "string" },
+                "algorithm": { "format": "text", "type": "string" }
               }
             },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/pgp_pub_decrypt_bytea": {
@@ -405,13 +405,13 @@
         "parameters": [
           {
             "required": true,
-            "schema": {"type": "object"},
+            "schema": { "type": "object" },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/pgp_sym_decrypt_bytea": {
@@ -421,13 +421,13 @@
         "parameters": [
           {
             "required": true,
-            "schema": {"type": "object"},
+            "schema": { "type": "object" },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/url_encode": {
@@ -440,14 +440,14 @@
             "schema": {
               "required": ["data"],
               "type": "object",
-              "properties": {"data": {"format": "bytea", "type": "string"}}
+              "properties": { "data": { "format": "bytea", "type": "string" } }
             },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/dearmor": {
@@ -457,13 +457,13 @@
         "parameters": [
           {
             "required": true,
-            "schema": {"type": "object"},
+            "schema": { "type": "object" },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/pgp_sym_encrypt": {
@@ -473,13 +473,13 @@
         "parameters": [
           {
             "required": true,
-            "schema": {"type": "object"},
+            "schema": { "type": "object" },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/pgp_pub_encrypt": {
@@ -489,13 +489,13 @@
         "parameters": [
           {
             "required": true,
-            "schema": {"type": "object"},
+            "schema": { "type": "object" },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/encrypt": {
@@ -505,13 +505,13 @@
         "parameters": [
           {
             "required": true,
-            "schema": {"type": "object"},
+            "schema": { "type": "object" },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/hmac": {
@@ -521,13 +521,13 @@
         "parameters": [
           {
             "required": true,
-            "schema": {"type": "object"},
+            "schema": { "type": "object" },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     },
     "/rpc/primary_keys": {
@@ -537,13 +537,13 @@
         "parameters": [
           {
             "required": true,
-            "schema": {"type": "object"},
+            "schema": { "type": "object" },
             "in": "body",
             "name": "args"
           },
-          {"$ref": "#/parameters/preferParams"}
+          { "$ref": "#/parameters/preferParams" }
         ],
-        "responses": {"200": {"description": "OK"}}
+        "responses": { "200": { "description": "OK" } }
       }
     }
   },

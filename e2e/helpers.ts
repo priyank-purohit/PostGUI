@@ -42,7 +42,11 @@ export async function adminToken(): Promise<string> {
 /** A PostgREST request as the edit user, for arranging and checking state around a test. */
 export async function api(
   path: string,
-  init: { method?: string; body?: string; headers?: Record<string, string> } = {},
+  init: {
+    method?: string;
+    body?: string;
+    headers?: Record<string, string>;
+  } = {}
 ): Promise<Response> {
   const token = await adminToken();
   return fetch(`${POSTGREST_URL}${path}`, {
@@ -72,7 +76,7 @@ export async function apiRows(path: string): Promise<TableRow[]> {
 export async function openTable(
   page: Page,
   table: string,
-  search = "",
+  search = ""
 ): Promise<void> {
   await page.goto(`/db/0/table/${table}${search}`);
   // The card's title, which is a `<span>` inside MUI's `CardHeader` rather than a
@@ -96,7 +100,7 @@ export function cell(page: Page, field: string, rowIndex: number): Locator {
 /** Logs in through the dialog, as a user would. */
 export async function login(
   page: Page,
-  who: { email: string; password: string } = ADMIN,
+  who: { email: string; password: string } = ADMIN
 ): Promise<void> {
   await page.getByRole("button", { name: "Login" }).click();
   await page.getByLabel("Email Address").fill(who.email);
@@ -130,7 +134,7 @@ export async function enableEditing(page: Page): Promise<void> {
  */
 export async function snackbarsDuring(
   page: Page,
-  run: () => Promise<void>,
+  run: () => Promise<void>
 ): Promise<string[]> {
   await page.evaluate(() => {
     const seen: string[] = [];
@@ -142,7 +146,8 @@ export async function snackbarsDuring(
           // `dataset` rather than a property invented on `window`: it is typed
           // (`DOMStringMap`), so this file needs no `as` and no ambient declaration for a
           // global that exists only while one action is in flight.
-          document.documentElement.dataset["postguiSnackbars"] = JSON.stringify(seen);
+          document.documentElement.dataset["postguiSnackbars"] =
+            JSON.stringify(seen);
         }
       }
     };
@@ -158,7 +163,7 @@ export async function snackbarsDuring(
   await run();
 
   const raw = await page.evaluate(
-    () => document.documentElement.dataset["postguiSnackbars"] ?? "[]",
+    () => document.documentElement.dataset["postguiSnackbars"] ?? "[]"
   );
   const parsed: unknown = JSON.parse(raw);
   return Array.isArray(parsed)

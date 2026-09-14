@@ -64,7 +64,12 @@ import { failureOf } from "../api/errors";
 import { describeFailure } from "../api/messages";
 import { isCancellation, queryRows } from "../api/queries";
 import type { TableRow } from "../api/schemas";
-import { blobFromChunks, copyText, saveBlob, textFromChunks } from "../utils/download";
+import {
+  blobFromChunks,
+  copyText,
+  saveBlob,
+  textFromChunks,
+} from "../utils/download";
 import {
   columnValues,
   delimitedChunks,
@@ -228,7 +233,10 @@ export default function Downloads(props: DownloadsProps): React.JSX.Element {
         case "json":
           return { chunks: jsonChunks(rows), mimeType: "application/json" };
         case "xml":
-          return { chunks: xmlChunks(rows, table), mimeType: "application/xml" };
+          return {
+            chunks: xmlChunks(rows, table),
+            mimeType: "application/xml",
+          };
         case "fasta":
           return {
             chunks: fastaChunks(rows, {
@@ -269,7 +277,7 @@ export default function Downloads(props: DownloadsProps): React.JSX.Element {
       sequenceColumn,
       table,
       uniqueValuesOnly,
-    ],
+    ]
   );
 
   /**
@@ -284,7 +292,7 @@ export default function Downloads(props: DownloadsProps): React.JSX.Element {
   const fetchBatch = useCallback(async (): Promise<TableRow[]> => {
     const target = url.replace(
       /limit=\d*/g,
-      `limit=${String(MAX_ROWS_IN_DOWNLOAD)}`,
+      `limit=${String(MAX_ROWS_IN_DOWNLOAD)}`
     );
     const result = await queryRows(target, {
       token: isLoggedIn === true && token !== null ? token : null,
@@ -367,7 +375,7 @@ export default function Downloads(props: DownloadsProps): React.JSX.Element {
         setFileNameCustom("");
       }
     },
-    [],
+    []
   );
 
   const handleDelimiterChange = useCallback(
@@ -381,7 +389,7 @@ export default function Downloads(props: DownloadsProps): React.JSX.Element {
         setFileNameCustom("");
       }
     },
-    [],
+    []
   );
 
   const handleBatchSizeClick = useCallback((size: BatchSize): void => {
@@ -411,7 +419,10 @@ export default function Downloads(props: DownloadsProps): React.JSX.Element {
   /** Step the window forward, clamping the last one to the real row count. */
   const handleNextBatch = useCallback((): void => {
     const range = rowsPerBatch(batchSize);
-    if (knownTotalRows !== null && batchLower + range + range > knownTotalRows) {
+    if (
+      knownTotalRows !== null &&
+      batchLower + range + range > knownTotalRows
+    ) {
       setBatchLower(Math.trunc(knownTotalRows / range) * range);
       setBatchUpper(knownTotalRows);
     } else {
@@ -575,7 +586,9 @@ export default function Downloads(props: DownloadsProps): React.JSX.Element {
                 : styleSheet.inlineTextField1
             }
           >
-            <div style={knownTotalRows === null ? undefined : styleSheet.hidden}>
+            <div
+              style={knownTotalRows === null ? undefined : styleSheet.hidden}
+            >
               <Typography variant="body2" style={styleSheet.inlineTextField1}>
                 Re-run query with "Get exact row count" option selected
               </Typography>
@@ -672,7 +685,9 @@ export default function Downloads(props: DownloadsProps): React.JSX.Element {
         <Button
           color="primary"
           disabled={
-            format !== "delimitedColumn" && format !== "json" && format !== "xml"
+            format !== "delimitedColumn" &&
+            format !== "json" &&
+            format !== "xml"
           }
           style={styleSheet.button}
           onClick={handleCopyClick}

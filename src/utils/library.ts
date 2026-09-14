@@ -43,7 +43,7 @@ export type ColumnConfigKey = keyof typeof columnRuleSchema.shape;
 
 // Returns value of KEY from config file
 export function getValueFromConfig<K extends ConfigKey>(
-  key: K,
+  key: K
 ): Defined<IConfig[K]> | null {
   return config[key] ?? null;
 }
@@ -57,7 +57,7 @@ export function getDatabases(): Array<IConfigDatabase> {
 // NOTE: check for null value when this function is used
 export function getDbConfig<K extends DatabaseConfigKey>(
   dbIndex: number,
-  option: K,
+  option: K
 ): Defined<IConfigDatabase[K]> | null {
   const database = config.databases[dbIndex];
   if (database === undefined) {
@@ -71,7 +71,7 @@ export function getDbConfig<K extends DatabaseConfigKey>(
 export function getTableConfig<K extends TableConfigKey>(
   dbIndex: number,
   table: string,
-  option: K,
+  option: K
 ): Defined<ITableRule[K]> | null {
   const rule = getDbConfig(dbIndex, "tableRules")?.[table];
   if (rule === undefined) {
@@ -85,7 +85,7 @@ export function getTableConfig<K extends TableConfigKey>(
 export function getColumnConfigGlobal<K extends ColumnConfigKey>(
   dbIndex: number,
   column: string,
-  option: K,
+  option: K
 ): Defined<IColumnRule[K]> | null {
   const rule = getDbConfig(dbIndex, "columnRulesGlobal")?.[column];
   if (rule === undefined) {
@@ -100,7 +100,7 @@ export function getColumnConfig<K extends ColumnConfigKey>(
   dbIndex: number,
   table: string,
   column: string,
-  option: K,
+  option: K
 ): Defined<IColumnRule[K]> | null {
   const rule = getTableConfig(dbIndex, table, "columnRules")?.[column];
   const value = rule?.[option];
@@ -113,7 +113,7 @@ export function getColumnConfig<K extends ColumnConfigKey>(
 export function isColumnInDefaultView(
   dbIndex: number,
   table: string,
-  column: string,
+  column: string
 ): Nullable<boolean> {
   const defaultColumns = getTableConfig(dbIndex, table, "defaultViewColumns");
   if (defaultColumns === null) {
@@ -269,7 +269,7 @@ export function getQueryFields(
   dbIndex: number,
   table: string,
   columns: Array<string>,
-  definitions: Nullable<OpenApiDefinitions> = null,
+  definitions: Nullable<OpenApiDefinitions> = null
 ): Array<QueryField> {
   if (columns.length <= 0) {
     // No table is selected yet. The pane that renders the builder is hidden in that
@@ -295,7 +295,7 @@ export function getQueryFields(
       dbIndex,
       table,
       column,
-      "operators",
+      "operators"
     );
     const operatorNames = configuredOperators ?? defaultOperatorsFor(datatype);
 
@@ -304,7 +304,7 @@ export function getQueryFields(
       dbIndex,
       table,
       column,
-      "defaultValue",
+      "defaultValue"
     );
     const regexAllowed = getDbConfig(dbIndex, "regexSupport") === true;
 
@@ -317,10 +317,10 @@ export function getQueryFields(
       operators: operatorOptions(
         regexAllowed && datatype === "string"
           ? [...operatorNames, "matchesRegex"]
-          : operatorNames,
+          : operatorNames
       ),
       valueEditorType: valueEditorFor(
-        getColumnConfig(dbIndex, table, column, "input"),
+        getColumnConfig(dbIndex, table, column, "input")
       ),
       // `text`, not `number`, for the numeric types. That is what the old code forced
       // (`input: type === "integer" || type === "double" ? "text" : ...`), and it is what
@@ -328,7 +328,9 @@ export function getQueryFields(
       // it could not be submitted either -- the integer validator rejected the list and
       // `getRules()` returned null, so numeric `in` has never worked until now.
       inputType: "text",
-      ...(values === null ? {} : { values: values.map((value) => ({ name: value, label: value })) }),
+      ...(values === null
+        ? {}
+        : { values: values.map((value) => ({ name: value, label: value })) }),
       ...(defaultValue === null ? {} : { defaultValue }),
     });
   }
@@ -352,7 +354,7 @@ export function isJsonString(str: string): boolean {
 // searches for an array element in an array of arrays (2D only)
 export function searchForArrayInArray(
   element: ReadonlyArray<unknown>,
-  array: ReadonlyArray<unknown>,
+  array: ReadonlyArray<unknown>
 ): number {
   for (let i = 0; i < array.length; i++) {
     const candidate = array[i];
@@ -378,7 +380,7 @@ export function searchForArrayInArray(
 // returns true if ELEMENT is in ARRAY
 export function inArray(
   element: unknown,
-  array: Maybe<ReadonlyArray<unknown>>,
+  array: Maybe<ReadonlyArray<unknown>>
 ): boolean {
   if (array && element) {
     if (Array.isArray(element)) {
@@ -407,7 +409,7 @@ export function visitPage(url = "https://www.google.ca"): void {
 
 // Extracts the keys from a JSON string DATA
 export function getKeysFromJSON(
-  data: Record<string, Record<string, unknown>>,
+  data: Record<string, Record<string, unknown>>
 ): Array<string> {
   const keys: Array<string> = [];
   for (const value of Object.values(data)) {

@@ -25,7 +25,10 @@ import tseslint from "typescript-eslint";
  * one rule set, it applies to every file, and every finding is an error.
  */
 
-const typeChecked = [js.configs.recommended, ...tseslint.configs.strictTypeChecked];
+const typeChecked = [
+  js.configs.recommended,
+  ...tseslint.configs.strictTypeChecked,
+];
 
 /**
  * `eslint-plugin-react-hooks`, deferred here from batch 2 on the grounds that the

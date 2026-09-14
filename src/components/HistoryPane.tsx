@@ -128,7 +128,7 @@ function truncate(text: string): string {
  */
 function summaryText(
   lines: ReadonlyArray<QueryLine>,
-  expanded: boolean,
+  expanded: boolean
 ): string {
   if (lines.length === 0) {
     return "Get random rows...";
@@ -171,14 +171,17 @@ export function HistoryPane(props: HistoryPaneProps): React.ReactElement {
   }, [current]);
 
   const expandSoon = useMemo(
-    () => debounce((key: string) => { setExpandedKey(key); }, HOVER_DELAY_MS),
-    [],
+    () =>
+      debounce((key: string) => {
+        setExpandedKey(key);
+      }, HOVER_DELAY_MS),
+    []
   );
   useEffect(
     () => () => {
       expandSoon.cancel();
     },
-    [expandSoon],
+    [expandSoon]
   );
 
   const handleShare = useCallback(
@@ -187,10 +190,10 @@ export function HistoryPane(props: HistoryPaneProps): React.ReactElement {
       setMessage(
         copied
           ? "Link copied!"
-          : "PostGUI could not reach the clipboard. Check the browser's permissions for this page.",
+          : "PostGUI could not reach the clipboard. Check the browser's permissions for this page."
       );
     },
-    [hrefFor],
+    [hrefFor]
   );
 
   const handleDeleteAll = useCallback(() => {
@@ -201,9 +204,8 @@ export function HistoryPane(props: HistoryPaneProps): React.ReactElement {
 
   /** Newest first, and only this database's. */
   const shown = useMemo(
-    () =>
-      entries.filter((entry) => entry.dbIndex === dbIndex).reverse(),
-    [entries, dbIndex],
+    () => entries.filter((entry) => entry.dbIndex === dbIndex).reverse(),
+    [entries, dbIndex]
   );
 
   return (
@@ -299,7 +301,7 @@ export function HistoryPane(props: HistoryPaneProps): React.ReactElement {
           {shown.map((entry) => {
             const key = entryKey(entry);
             const tableName = truncate(
-              lib.getTableConfig(dbIndex, entry.table, "rename") ?? entry.table,
+              lib.getTableConfig(dbIndex, entry.table, "rename") ?? entry.table
             );
             const lines =
               entry.query === null
@@ -311,8 +313,8 @@ export function HistoryPane(props: HistoryPaneProps): React.ReactElement {
                         dbIndex,
                         entry.table,
                         column,
-                        "rename",
-                      ) ?? column,
+                        "rename"
+                      ) ?? column
                   );
 
             return (

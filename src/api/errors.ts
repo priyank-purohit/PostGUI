@@ -36,7 +36,12 @@ export type ApiFailure =
   /** No HTTP response at all: DNS, connection refused, TLS, CORS, offline. */
   | { kind: "unreachable"; url: string; detail: string }
   /** 404. For `/rpc/<name>` this really does mean the function is not installed. */
-  | { kind: "missing"; url: string; status: number; body: PostgrestErrorBody | null }
+  | {
+      kind: "missing";
+      url: string;
+      status: number;
+      body: PostgrestErrorBody | null;
+    }
   /** 401 / 403. The endpoint exists; this role may not call it. */
   | {
       kind: "unauthorized";
@@ -45,7 +50,12 @@ export type ApiFailure =
       body: PostgrestErrorBody | null;
     }
   /** Any other non-2xx. */
-  | { kind: "http"; url: string; status: number; body: PostgrestErrorBody | null }
+  | {
+      kind: "http";
+      url: string;
+      status: number;
+      body: PostgrestErrorBody | null;
+    }
   /** 2xx, but the body is not the documented shape. This is the Zod verdict. */
   | { kind: "malformed"; url: string; detail: string }
   /** An `AbortController` cancelled it -- a user action, not an error. */

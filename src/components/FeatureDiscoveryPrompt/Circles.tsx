@@ -281,7 +281,9 @@ export default class Circles extends Component<CirclesProps, CirclesState> {
       this.setState({ pos: this.content.getBoundingClientRect(), open: true });
     }
     this.returnFocusTo =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
     this.node?.focus();
   }
 

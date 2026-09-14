@@ -19,13 +19,13 @@ import {
 describe("validateAppSearch", () => {
   it("keeps the three parameters PostGUI understands", () => {
     expect(
-      validateAppSearch({ query: { a: 1 }, rowLimit: 10, exactCount: true }),
+      validateAppSearch({ query: { a: 1 }, rowLimit: 10, exactCount: true })
     ).toEqual({ query: { a: 1 }, rowLimit: 10, exactCount: true });
   });
 
   it("drops everything else, because what it returns is what the address bar gets", () => {
     expect(validateAppSearch({ utm_source: "email", table: "actor" })).toEqual(
-      {},
+      {}
     );
   });
 
@@ -96,7 +96,7 @@ describe("readAppSearch", () => {
 
   it("names both when both are wrong", () => {
     expect(
-      readAppSearch({ rowLimit: "lots", exactCount: "perhaps" }).unreadable,
+      readAppSearch({ rowLimit: "lots", exactCount: "perhaps" }).unreadable
     ).toEqual(["rowLimit", "exactCount"]);
   });
 });
@@ -110,7 +110,11 @@ describe("searchFor", () => {
 
   it("writes the three parameters when they mean something", () => {
     expect(
-      searchFor({ query: { combinator: "and" }, rowLimit: 25, exactCount: true }),
+      searchFor({
+        query: { combinator: "and" },
+        rowLimit: 25,
+        exactCount: true,
+      })
     ).toEqual({ query: { combinator: "and" }, rowLimit: 25, exactCount: true });
   });
 

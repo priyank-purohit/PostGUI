@@ -58,7 +58,6 @@ describe("cancellation", () => {
     expect(signals[0]?.aborted).toBe(true);
     await expect(pending).rejects.toSatisfy(isCancellation);
   });
-
 });
 
 /*

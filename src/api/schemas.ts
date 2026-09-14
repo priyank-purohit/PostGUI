@@ -40,7 +40,7 @@ export const jsonValueSchema: z.ZodType<JsonValue> = z.lazy(() =>
     z.null(),
     z.array(jsonValueSchema),
     z.record(z.string(), jsonValueSchema),
-  ]),
+  ])
 );
 
 // ---------------------------------------------------------------------------------
@@ -159,7 +159,7 @@ function isUnknownArray(value: unknown): value is readonly unknown[] {
 
 export const loginResponseSchema = z.preprocess(
   (value) => (isUnknownArray(value) && value.length === 1 ? value[0] : value),
-  loginPayloadSchema,
+  loginPayloadSchema
 );
 
 export type LoginSession = z.infer<typeof loginPayloadSchema>;

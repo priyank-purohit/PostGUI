@@ -30,11 +30,7 @@ import {
   fetchPrimaryKeys,
 } from "./client";
 import { postgrestKeys } from "./queries";
-import type {
-  ForeignKey,
-  OpenApiDocument,
-  PrimaryKeyEntry,
-} from "./schemas";
+import type { ForeignKey, OpenApiDocument, PrimaryKeyEntry } from "./schemas";
 
 /**
  * One read of the PostgREST API, as a component sees it.
@@ -58,7 +54,9 @@ export function isSettled(read: Read<unknown>): boolean {
 
 /** The data of a settled, successful read; `undefined` in every other state. */
 export function dataOf<T>(read: Read<T> | undefined): T | undefined {
-  return read !== undefined && read.status === "success" ? read.data : undefined;
+  return read !== undefined && read.status === "success"
+    ? read.data
+    : undefined;
 }
 
 function toRead<T>(result: UseQueryResult<T>, enabled: boolean): Read<T> {
@@ -82,7 +80,7 @@ function toRead<T>(result: UseQueryResult<T>, enabled: boolean): Read<T> {
  */
 export function useOpenApiDocument(
   baseUrl: Nullable<string>,
-  jwt: Nullable<string>,
+  jwt: Nullable<string>
 ): Read<OpenApiDocument> {
   const enabled = baseUrl !== null;
   const result = useQuery({
@@ -97,7 +95,7 @@ export function useOpenApiDocument(
 export function useForeignKeys(
   baseUrl: Nullable<string>,
   jwt: Nullable<string>,
-  wanted: boolean,
+  wanted: boolean
 ): Read<Array<ForeignKey>> {
   const enabled = baseUrl !== null && wanted;
   const result = useQuery({
@@ -112,7 +110,7 @@ export function useForeignKeys(
 export function usePrimaryKeys(
   baseUrl: Nullable<string>,
   jwt: Nullable<string>,
-  wanted: boolean,
+  wanted: boolean
 ): Read<Array<PrimaryKeyEntry>> {
   const enabled = baseUrl !== null && wanted;
   const result = useQuery({

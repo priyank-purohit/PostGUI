@@ -141,7 +141,7 @@ import { SubmitButton } from "./SubmitButton";
  */
 const QueryBuilderPane = lazy(() => import("./QueryBuilderPane"));
 const DataTable = lazy<React.ComponentType<DataTableProps>>(
-  () => import("./DataTable"),
+  () => import("./DataTable")
 );
 
 /** How long a finished Submit keeps showing its tick or cross. */
@@ -191,7 +191,7 @@ export interface RightPaneProps {
   onSubmit: (
     query: Nullable<Query>,
     rowLimit: number,
-    exactCount: boolean,
+    exactCount: boolean
   ) => void;
 }
 
@@ -236,7 +236,7 @@ function viewOf(table: string, result: RowsResult): RowsView {
       1 +
       Number.parseInt(
         result.contentRange.replace("/*", "").replace("0-", ""),
-        10,
+        10
       ),
     total: Number.parseInt(result.contentRange.replace(/0-\d*\//, ""), 10),
   };
@@ -283,7 +283,7 @@ export function RightPane(props: RightPaneProps): React.ReactElement {
    */
   const [query, setQuery] = useState<Query>(EMPTY_QUERY);
   const [rowLimit, setRowLimit] = useState<number>(
-    Math.min(props.rowLimit, MAX_ROWS_IN_OUTPUT) || 25000,
+    Math.min(props.rowLimit, MAX_ROWS_IN_OUTPUT) || 25000
   );
   const [exactRowCount, setExactRowCount] = useState<boolean>(exactCount);
   const [url, setUrl] = useState<string>("");
@@ -363,7 +363,7 @@ export function RightPane(props: RightPaneProps): React.ReactElement {
       () => {
         resetRowsRequest();
       },
-      requestStatus === "error" ? STATUS_RESET_MS * 4 : STATUS_RESET_MS,
+      requestStatus === "error" ? STATUS_RESET_MS * 4 : STATUS_RESET_MS
     );
     return () => {
       clearTimeout(timer);
@@ -461,7 +461,7 @@ export function RightPane(props: RightPaneProps): React.ReactElement {
     setQuery((current) =>
       JSON.stringify(toSavedQuery(current)) === JSON.stringify(urlQuery)
         ? current
-        : urlQuery,
+        : urlQuery
     );
   }, [urlQuery, columns]);
 
@@ -545,7 +545,7 @@ export function RightPane(props: RightPaneProps): React.ReactElement {
       }
       setRowLimit(Math.min(Math.max(parsed, 1), MAX_ROWS_IN_OUTPUT));
     },
-    [],
+    []
   );
 
   const increaseRowLimit = useCallback(() => {
@@ -554,7 +554,7 @@ export function RightPane(props: RightPaneProps): React.ReactElement {
 
   const fields = useMemo(
     () => lib.getQueryFields(dbIndex, table, columns, dbSchemaDefinitions),
-    [dbIndex, table, columns, dbSchemaDefinitions],
+    [dbIndex, table, columns, dbSchemaDefinitions]
   );
 
   const tableDisplayName =
@@ -604,7 +604,9 @@ export function RightPane(props: RightPaneProps): React.ReactElement {
           Query Builder
         </Typography>
         <Box id="query-builder" sx={styleSheet.queryBuilder}>
-          <Suspense fallback={<ChunkPlaceholder height={96} label="query builder" />}>
+          <Suspense
+            fallback={<ChunkPlaceholder height={96} label="query builder" />}
+          >
             <QueryBuilderPane
               fields={fields}
               query={query}
@@ -663,7 +665,9 @@ export function RightPane(props: RightPaneProps): React.ReactElement {
               <SubmitButton
                 getRules={handleSubmit}
                 loading={requestStatus === "pending"}
-                success={requestStatus === "success" || requestStatus === "error"}
+                success={
+                  requestStatus === "success" || requestStatus === "error"
+                }
                 error={requestStatus === "error"}
               />
             </div>
@@ -687,18 +691,22 @@ export function RightPane(props: RightPaneProps): React.ReactElement {
         />
 
         <div style={styleSheet.cardMarginLeftRightTop}>
-          <Suspense fallback={<ChunkPlaceholder height={400} label="results table" />}>
+          <Suspense
+            fallback={<ChunkPlaceholder height={400} label="results table" />}
+          >
             <DataTable
-            {...props}
-            table={table}
-            columns={props.visibleColumns.length > 0 ? props.visibleColumns : columns}
-            allColumns={columns}
-            data={shownRows}
-            columnFields={fields}
-            url={url}
-            totalRows={view.table === table ? view.total : null}
-            insertNewRow={insertNewRow}
-            refreshRows={refreshRows}
+              {...props}
+              table={table}
+              columns={
+                props.visibleColumns.length > 0 ? props.visibleColumns : columns
+              }
+              allColumns={columns}
+              data={shownRows}
+              columnFields={fields}
+              url={url}
+              totalRows={view.table === table ? view.total : null}
+              insertNewRow={insertNewRow}
+              refreshRows={refreshRows}
               noDataText={noDataText}
             />
           </Suspense>

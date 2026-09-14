@@ -109,7 +109,7 @@ export function fromLegacyEntry(value: unknown): Nullable<HistoryEntry> {
   }
   const [url, rules] = pair.data;
   const database = databaseUrls().find((candidate) =>
-    url.startsWith(candidate.url),
+    url.startsWith(candidate.url)
   );
   if (database === undefined) {
     return null;
@@ -186,7 +186,9 @@ export function readHistory(): Array<HistoryEntry> {
   // A route the user reached twice is one entry, at its most recent position.
   const deduped: Array<HistoryEntry> = [];
   for (const entry of entries) {
-    const existing = deduped.findIndex((candidate) => sameEntry(candidate, entry));
+    const existing = deduped.findIndex((candidate) =>
+      sameEntry(candidate, entry)
+    );
     if (existing !== -1) {
       deduped.splice(existing, 1);
     }
@@ -200,7 +202,7 @@ export function writeHistory(entries: ReadonlyArray<HistoryEntry>): void {
   try {
     localStorage.setItem(
       STORAGE_KEY,
-      JSON.stringify(entries.slice(-HISTORY_LIMIT)),
+      JSON.stringify(entries.slice(-HISTORY_LIMIT))
     );
   } catch (error) {
     // Quota, or storage disabled. Reported rather than swallowed: the 2019 code caught
@@ -236,7 +238,7 @@ export function clearHistory(): void {
  */
 export function recordVisit(
   entries: ReadonlyArray<HistoryEntry>,
-  visit: HistoryEntry,
+  visit: HistoryEntry
 ): Array<HistoryEntry> {
   const next = entries.filter((entry) => !sameEntry(entry, visit));
   next.push(visit);
@@ -253,7 +255,7 @@ function ruleText(
   field: string,
   operator: string,
   value: RuleValue,
-  renameColumn: (column: string) => string,
+  renameColumn: (column: string) => string
 ): string {
   const label = operatorLabel(operator);
   const printed = value === null ? "" : String(value);
@@ -279,7 +281,7 @@ function ruleText(
 export function queryLines(
   query: Query,
   renameColumn: (column: string) => string = (column) => column,
-  depth = 0,
+  depth = 0
 ): Array<QueryLine> {
   const lines: Array<QueryLine> = [];
   if (query.rules.length > 1) {

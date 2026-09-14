@@ -64,10 +64,16 @@ describe("blobFromChunks", () => {
    */
   it("rethrows the generator's own error, not the stream's", async () => {
     await expect(
-      blobFromChunks(xmlChunks([{ "zip code": "12345" }], "customer_list"), "application/xml"),
+      blobFromChunks(
+        xmlChunks([{ "zip code": "12345" }], "customer_list"),
+        "application/xml"
+      )
     ).rejects.toThrow(ExportError);
     await expect(
-      blobFromChunks(xmlChunks([{ "zip code": "12345" }], "customer_list"), "application/xml"),
+      blobFromChunks(
+        xmlChunks([{ "zip code": "12345" }], "customer_list"),
+        "application/xml"
+      )
     ).rejects.toThrow(/cannot be an XML element name/);
   });
 });
@@ -109,7 +115,9 @@ describe("copyText", () => {
       configurable: true,
       value: {
         writeText: () =>
-          Promise.reject(new DOMException("Write permission denied.", "NotAllowedError")),
+          Promise.reject(
+            new DOMException("Write permission denied.", "NotAllowedError")
+          ),
       },
     });
     try {

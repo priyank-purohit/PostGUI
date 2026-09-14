@@ -165,7 +165,7 @@ const rowLimitSchema = z
 const booleanSchema = z
   .union([z.boolean(), z.enum(["true", "false", "True", "False"])])
   .transform((value) =>
-    typeof value === "boolean" ? value : value.toLowerCase() === "true",
+    typeof value === "boolean" ? value : value.toLowerCase() === "true"
   );
 
 /** The row limit and the count flag, plus what could not be read. */
@@ -213,7 +213,10 @@ export function searchFor(options: {
     search.query = options.query;
   }
   if (options.rowLimit !== undefined) {
-    search.rowLimit = Math.min(Math.max(Math.trunc(options.rowLimit), 1), MAX_ROW_LIMIT);
+    search.rowLimit = Math.min(
+      Math.max(Math.trunc(options.rowLimit), 1),
+      MAX_ROW_LIMIT
+    );
   }
   if (options.exactCount === true) {
     search.exactCount = true;
@@ -233,7 +236,7 @@ export function searchFor(options: {
  */
 export function parseDbIndex(
   segment: string | undefined,
-  databaseCount: number,
+  databaseCount: number
 ): Nullable<number> {
   if (segment === undefined || !/^\d+$/.test(segment)) {
     return null;

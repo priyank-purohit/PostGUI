@@ -26,11 +26,7 @@ import { CancelledError, QueryClient } from "@tanstack/react-query";
 
 import { isAborted } from "./errors";
 
-import {
-  fetchRows,
-  type FetchRowsOptions,
-  type RowsResult,
-} from "./client";
+import { fetchRows, type FetchRowsOptions, type RowsResult } from "./client";
 
 /**
  * `retry: false` is deliberate. The default three retries with backoff would turn
@@ -84,7 +80,7 @@ export const postgrestKeys = {
  */
 export function queryRows(
   url: string,
-  options: Omit<FetchRowsOptions, "signal"> = {},
+  options: Omit<FetchRowsOptions, "signal"> = {}
 ): Promise<RowsResult> {
   return queryClient.query({
     queryKey: postgrestKeys.rows(url),

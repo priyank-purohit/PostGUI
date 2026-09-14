@@ -27,7 +27,9 @@ const INJECTED = {
 
 describe("resolveConfig", () => {
   it("uses the bundled configuration when nothing is injected", () => {
-    expect(resolveConfig(BUNDLED, undefined).databases[0]?.title).toBe("Bundled");
+    expect(resolveConfig(BUNDLED, undefined).databases[0]?.title).toBe(
+      "Bundled"
+    );
     expect(resolveConfig(BUNDLED, null).databases[0]?.title).toBe("Bundled");
   });
 
@@ -39,7 +41,9 @@ describe("resolveConfig", () => {
   });
 
   it("falls back to the bundled configuration when the injected one is malformed", () => {
-    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const logged = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
 
     // `databases` must be an array of objects with a title and a url.
     const resolved = resolveConfig(BUNDLED, { databases: "every one of them" });
@@ -51,7 +55,9 @@ describe("resolveConfig", () => {
   });
 
   it("falls back to an empty configuration when both are malformed", () => {
-    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const logged = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
 
     const resolved = resolveConfig({ databases: 7 }, { databases: 7 });
 

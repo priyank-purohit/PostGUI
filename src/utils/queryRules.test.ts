@@ -91,7 +91,7 @@ describe("parseSavedQuery, on the current format", () => {
       parseSavedQuery({
         combinator: "and",
         rules: [{ field: "last_name", operator: "null" }],
-      }),
+      })
     ).toEqual({
       combinator: "and",
       rules: [{ field: "last_name", operator: "null", value: "" }],
@@ -110,7 +110,10 @@ describe("parseSavedQuery, on malformed input", () => {
     ["an array", [{ field: "a", operator: "=", value: "b" }]],
     ["an empty object", {}],
     ["a group with no combinator", { rules: [] }],
-    ["a group whose combinator is not and/or", { combinator: "xor", rules: [] }],
+    [
+      "a group whose combinator is not and/or",
+      { combinator: "xor", rules: [] },
+    ],
     ["a group whose rules are not an array", { combinator: "and", rules: {} }],
     [
       "a rule with no field",
@@ -160,7 +163,7 @@ describe("parseSavedQuery, on malformed input", () => {
       parseSavedQuery({
         combinator: "and",
         rules: [{ field: "actor_id", operator: "≈", value: "1" }],
-      }),
+      })
     ).toBeNull();
   });
 });
@@ -169,8 +172,8 @@ describe("parseSavedQueryJson", () => {
   it("reads a query out of a string", () => {
     expect(
       parseSavedQueryJson(
-        '{"combinator":"and","rules":[{"field":"a","operator":"=","value":"b"}]}',
-      ),
+        '{"combinator":"and","rules":[{"field":"a","operator":"=","value":"b"}]}'
+      )
     ).toEqual({
       combinator: "and",
       rules: [{ field: "a", operator: "=", value: "b" }],
@@ -216,7 +219,7 @@ describe("the jQuery-QueryBuilder format", () => {
   it("produces the URL the old builder produced for it", () => {
     // The 2019 code's URL for this query, verbatim from the same history entry.
     expect(buildFilterParam(mustParse(savedBeforeTheMigration))).toBe(
-      "and=(first_name.eq.PENELOPE)",
+      "and=(first_name.eq.PENELOPE)"
     );
   });
 
@@ -260,7 +263,7 @@ describe("the jQuery-QueryBuilder format", () => {
       parseSavedQuery({
         condition: "OR",
         rules: [{ id: "last_name", operator: "equal", value: "X" }],
-      }),
+      })
     ).toEqual({
       combinator: "or",
       not: false,
@@ -273,7 +276,7 @@ describe("the jQuery-QueryBuilder format", () => {
       parseSavedQuery({
         condition: "AND",
         rules: [{ id: "a", field: "a", operator: "between", value: "1,2" }],
-      }),
+      })
     ).toBeNull();
   });
 });
@@ -282,7 +285,7 @@ describe("buildFilterParam", () => {
   const of = (
     field: string,
     operator: string,
-    value: string | null = "",
+    value: string | null = ""
   ): Query => ({ combinator: "and", rules: [{ field, operator, value }] });
 
   /**
@@ -304,7 +307,7 @@ describe("buildFilterParam", () => {
   it("quotes a value carrying a non-word character", () => {
     // Live reading from the old builder: and=(first_name.eq."O'HARA")
     expect(buildFilterParam(of("first_name", "=", "O'HARA"))).toBe(
-      'and=(first_name.eq."O\'HARA")',
+      'and=(first_name.eq."O\'HARA")'
     );
   });
 
@@ -316,7 +319,7 @@ describe("buildFilterParam", () => {
     // a real difference between the two filter syntaxes and the reason this quoting rule
     // is only safe because every URL this builder composes uses `and=(...)`.)
     expect(buildFilterParam(of("title", "contains", "ACAD*"))).toBe(
-      'and=(title.ilike."ACAD*")',
+      'and=(title.ilike."ACAD*")'
     );
   });
 
@@ -339,7 +342,7 @@ describe("buildFilterParam", () => {
     };
 
     expect(buildFilterParam(query)).toBe(
-      "and=(first_name.ilike.*PE*,or(last_name.eq.GUINESS,actor_id.gt.150))",
+      "and=(first_name.ilike.*PE*,or(last_name.eq.GUINESS,actor_id.gt.150))"
     );
   });
 
@@ -349,30 +352,30 @@ describe("buildFilterParam", () => {
         combinator: "or",
         not: true,
         rules: [{ field: "a", operator: "=", value: "1" }],
-      }),
+      })
     ).toBe("not.or=(a.eq.1)");
   });
 
   describe("array columns", () => {
     it("wraps the value in a PostgreSQL array literal", () => {
       expect(
-        buildFilterParam(of("special_features", "arrayContains", "Trailers")),
+        buildFilterParam(of("special_features", "arrayContains", "Trailers"))
       ).toBe("and=(special_features.cs.{Trailers})");
     });
 
     it("takes a comma-separated list, like in", () => {
       expect(
         buildFilterParam(
-          of("special_features", "arrayOverlaps", "Trailers,Commentaries"),
-        ),
+          of("special_features", "arrayOverlaps", "Trailers,Commentaries")
+        )
       ).toBe("and=(special_features.ov.{Trailers,Commentaries})");
     });
 
     it("does not double-wrap a value the user has already braced", () => {
       expect(
         buildFilterParam(
-          of("special_features", "arrayContainedBy", "{Trailers}"),
-        ),
+          of("special_features", "arrayContainedBy", "{Trailers}")
+        )
       ).toBe("and=(special_features.cd.{Trailers})");
     });
   });
@@ -388,7 +391,7 @@ describe("buildFilterParam", () => {
           { field: "a", operator: "=", value: "1" },
           { combinator: "or", rules: [] },
         ],
-      }),
+      })
     ).toBeNull();
   });
 });
@@ -399,7 +402,7 @@ describe("isCompleteQuery", () => {
       isCompleteQuery({
         combinator: "and",
         rules: [{ field: "a", operator: "null", value: "" }],
-      }),
+      })
     ).toBe(true);
   });
 
@@ -457,7 +460,7 @@ describe("toSavedQuery", () => {
     };
 
     expect(JSON.stringify(toSavedQuery(fromTheBuilder))).toBe(
-      '{"combinator":"and","not":false,"rules":[{"field":"a","operator":"=","value":"1"}]}',
+      '{"combinator":"and","not":false,"rules":[{"field":"a","operator":"=","value":"1"}]}'
     );
   });
 });

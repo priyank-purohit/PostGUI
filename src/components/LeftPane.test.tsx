@@ -16,7 +16,7 @@ function renderLeftPane(extra: { leftPaneVisibility?: boolean } = {}) {
   return render(
     <QueryClientProvider client={queryClient}>
       <LeftPane {...props} {...extra} />
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
 }
 

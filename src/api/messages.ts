@@ -54,7 +54,7 @@ function serverDetail(body: { message: string | null } | null): string {
  */
 export function describeFailure(
   failure: ApiFailure,
-  endpoint: Endpoint,
+  endpoint: Endpoint
 ): string {
   const subject = SUBJECT[endpoint];
   const fn = FUNCTION_NAME[endpoint];

@@ -30,7 +30,7 @@ describe("openApiDocumentSchema", () => {
     expect(parsed.swagger).toBe("2.0");
     expect(Object.keys(parsed.definitions)).toContain("actor");
     expect(parsed.definitions["actor"]?.properties["first_name"]?.type).toBe(
-      "string",
+      "string"
     );
   });
 
@@ -201,7 +201,7 @@ describe("tableRowsResponseSchema", () => {
 
   it("rejects a bare object where an array of rows was promised", () => {
     expect(tableRowsResponseSchema.safeParse({ actor_id: 1 }).success).toBe(
-      false,
+      false
     );
   });
 

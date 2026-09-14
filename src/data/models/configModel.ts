@@ -109,7 +109,7 @@ export function resolveConfig(bundled: unknown, injected: unknown): IConfig {
     console.error(
       `window.${INJECTED_CONFIG_GLOBAL} does not match the expected shape; ` +
         "falling back to the configuration built into this bundle.\n" +
-        z.prettifyError(parsed.error),
+        z.prettifyError(parsed.error)
     );
   }
 
@@ -121,7 +121,7 @@ export function resolveConfig(bundled: unknown, injected: unknown): IConfig {
   // should show up as "no databases configured" plus an explanation in the console.
   console.error(
     "src/data/config.json does not match the expected shape; falling back to an empty configuration.\n" +
-      z.prettifyError(parsed.error),
+      z.prettifyError(parsed.error)
   );
   return EMPTY_CONFIG;
 }

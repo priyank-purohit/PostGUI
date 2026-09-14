@@ -33,7 +33,7 @@ import type {
   PrimaryKeyEntry,
 } from "../api/schemas";
 import * as lib from "../utils/library";
-import { indigo } from '@mui/material/colors';
+import { indigo } from "@mui/material/colors";
 import ListItem from "@mui/material/ListItem";
 import ListItemButton from "@mui/material/ListItemButton";
 
@@ -64,7 +64,10 @@ interface IDbSchemaViewProps extends IDbSchemaProps {
 
 interface ISearchResult {
   columns?: Array<string>;
-  foreign_keys?: Record<string, { foreign_table: string; foreign_column: string }>;
+  foreign_keys?: Record<
+    string,
+    { foreign_table: string; foreign_column: string }
+  >;
 }
 
 type SearchResults = Record<string, ISearchResult>;
@@ -101,7 +104,10 @@ interface IDbSchemaState {
  * a successful, well-formed, zero-length answer, which is a different sentence and used
  * to be reported as a missing function.
  */
-type Outcome = Nullable<{ kind: ApiFailure["kind"] | "empty"; message: string }>;
+type Outcome = Nullable<{
+  kind: ApiFailure["kind"] | "empty";
+  message: string;
+}>;
 
 class DbSchemaView extends Component<IDbSchemaViewProps, IDbSchemaState> {
   // The `mounted` flag that used to live here -- set in componentDidMount, cleared in
@@ -206,7 +212,7 @@ class DbSchemaView extends Component<IDbSchemaViewProps, IDbSchemaState> {
           this.props.changeColumns([]);
           this.updateVisibleColumns();
           this.handleSearchClose();
-        },
+        }
       );
       /*
        * `prevProps.table !== this.props.table` is batch 9's addition, and without it
@@ -247,14 +253,14 @@ class DbSchemaView extends Component<IDbSchemaViewProps, IDbSchemaState> {
   // Returns the foreign key for a table + column, if there is one
   hasForeignKey(table: string, column: string): ForeignKey | undefined {
     return this.state.dbFkSchema?.find(
-      (fk) => fk.table_name === table && fk.column_name === column,
+      (fk) => fk.table_name === table && fk.column_name === column
     );
   }
 
   // Returns a printable list of the foreign keys referencing this table + column
   isForeignKey(table: string, column: string): string {
     const referencing = (this.state.dbFkSchema ?? []).filter(
-      (fk) => fk.foreign_table === table && fk.foreign_column === column,
+      (fk) => fk.foreign_table === table && fk.foreign_column === column
     );
     return referencing
       .map((fk) => `${fk.table_name}.${fk.column_name}`)
@@ -315,7 +321,7 @@ class DbSchemaView extends Component<IDbSchemaViewProps, IDbSchemaState> {
     // Search tables
     if (tablesColumnsSearchTerm !== "" || tablesSearchTerm !== "") {
       for (const table of this.searchTables(
-        tablesColumnsSearchTerm + tablesSearchTerm,
+        tablesColumnsSearchTerm + tablesSearchTerm
       )) {
         dict[table] = {};
       }
@@ -324,7 +330,7 @@ class DbSchemaView extends Component<IDbSchemaViewProps, IDbSchemaState> {
     // Search columns
     if (tablesColumnsSearchTerm !== "" || columnsSearchTerm !== "") {
       for (const [table, columns] of this.searchColumns(
-        tablesColumnsSearchTerm + columnsSearchTerm,
+        tablesColumnsSearchTerm + columnsSearchTerm
       )) {
         dict[table] = { ...dict[table], columns };
       }
@@ -362,7 +368,7 @@ class DbSchemaView extends Component<IDbSchemaViewProps, IDbSchemaState> {
         const tableRename = lib.getTableConfig(
           this.props.dbIndex,
           table,
-          "rename",
+          "rename"
         );
         const displayName = tableRename ?? table;
         if (displayName.toLowerCase().indexOf(splitTerm) > -1) {
@@ -388,7 +394,7 @@ class DbSchemaView extends Component<IDbSchemaViewProps, IDbSchemaState> {
               this.props.dbIndex,
               table,
               column,
-              "rename",
+              "rename"
             );
             const displayName = columnRename ?? column;
             matched = displayName.toLowerCase().indexOf(splitTerm) > -1;
@@ -475,10 +481,7 @@ class DbSchemaView extends Component<IDbSchemaViewProps, IDbSchemaState> {
   private consumeReads(prev: Nullable<IDbSchemaViewProps>): void {
     const { schema, foreignKeys, primaryKeys } = this.props;
 
-    if (
-      schema.status === "success" &&
-      dataOf(prev?.schema) !== schema.data
-    ) {
+    if (schema.status === "success" && dataOf(prev?.schema) !== schema.data) {
       const document = schema.data;
       this.setState({ dbSchema: document }, () => {
         this.parseDbSchema(document);
@@ -504,7 +507,7 @@ class DbSchemaView extends Component<IDbSchemaViewProps, IDbSchemaState> {
           if (available) {
             this.props.changeDbPkInfo(entries);
           }
-        },
+        }
       );
     }
 
@@ -608,17 +611,16 @@ class DbSchemaView extends Component<IDbSchemaViewProps, IDbSchemaState> {
     // One cause, one sentence: if the server could not be reached, the other two
     // requests failed for exactly the same reason and have nothing to add.
     const unreachable = reported.find(
-      (outcome) => outcome.kind === "unreachable",
+      (outcome) => outcome.kind === "unreachable"
     );
     this.showMessage(
       unreachable === undefined
         ? Array.from(new Set(reported.map((outcome) => outcome.message))).join(
-            " ",
+            " "
           )
-        : unreachable.message,
+        : unreachable.message
     );
   }
-
 
   ////////////////////////////////////////////////////////////////////////////////////////////////////
   // Parsing Methods
@@ -650,7 +652,7 @@ class DbSchemaView extends Component<IDbSchemaViewProps, IDbSchemaState> {
             this.props.dbIndex,
             tableName,
             columnName,
-            "visible",
+            "visible"
           ) === false
         ) {
           continue;
@@ -659,8 +661,11 @@ class DbSchemaView extends Component<IDbSchemaViewProps, IDbSchemaState> {
 
         // Each COLUMN's visibility stored in state
         if (
-          lib.isColumnInDefaultView(this.props.dbIndex, tableName, columnName) ===
-          false
+          lib.isColumnInDefaultView(
+            this.props.dbIndex,
+            tableName,
+            columnName
+          ) === false
         ) {
           hiddenColumns[tableName + columnName] = true;
         }
@@ -676,7 +681,7 @@ class DbSchemaView extends Component<IDbSchemaViewProps, IDbSchemaState> {
         this.props.changeTable("");
       } else if (this.state.table === "") {
         this.handleTableClick(
-          firstTable === "change_log" ? (secondTable ?? "") : firstTable,
+          firstTable === "change_log" ? (secondTable ?? "") : firstTable
         );
       } else {
         this.handleTableClick(this.state.table, true);
@@ -720,7 +725,7 @@ class DbSchemaView extends Component<IDbSchemaViewProps, IDbSchemaState> {
       }),
       () => {
         this.updateVisibleColumns();
-      },
+      }
     );
   }
 
@@ -739,7 +744,7 @@ class DbSchemaView extends Component<IDbSchemaViewProps, IDbSchemaState> {
     const tableRename = lib.getTableConfig(
       this.props.dbIndex,
       tableName,
-      "rename",
+      "rename"
     );
     const displayName = tableRename ?? tableName;
 
@@ -770,68 +775,66 @@ class DbSchemaView extends Component<IDbSchemaViewProps, IDbSchemaState> {
         `disablePadding` means nothing moves. The nested column list stays a `<ul>` inside
         its `<li>`, which is how a tree of lists is spelled.
       */
-      <ListItem
-        disablePadding
-        key={String(this.props.dbIndex) + tableName}
-      >
-      <ListItemButton
-        /**
-         * Namespaced, and that is a bug fix rather than tidying.
-         *
-         * This was `id={tableName}` and the column button below was `id={columnName}`,
-         * which puts every table name and every column name of every table into the
-         * document's id space -- **36 duplicate ids on pagila**, because a column name
-         * like `last_update` or `film_id` occurs in a dozen tables.
-         *
-         * One of those collisions was load-bearing. `LoginDialog` gives its email field
-         * `id="email"`, and pagila has `customer.email` and `staff.email`; the tree
-         * renders first, so `<label for="email">` resolved to a schema-tree item instead
-         * of the input. HTML only associates a `for` with a *labelable* element, and a
-         * list item is not one, so the association was dropped entirely: **the login
-         * form's Email Address and Password fields had no accessible name**, and clicking
-         * the label focused a row in the left pane. Found while writing
-         * `e2e/login.spec.ts`, which could not find the field by its label.
-         */
-        id={`schema-table-${tableName}`}
-        style={
-          classNames ??
-          (this.state.table === tableName
-            ? styleSheet.primaryBackgroundFill
-            : undefined)
-        }
-        title={displayName}
-        onClick={() => {
-          this.handleTableClick(tableName);
-        }}>
-        <ListItemIcon>
-          {this.state.table === tableName ? (
-            <FolderIconOpen style={styleSheet.primaryColoured} />
-          ) : (
-            <FolderIcon />
-          )}
-        </ListItemIcon>
-        <ListItemText primary={displayName} style={truncTextStyle} />
-        <ListItemIcon
-          onClick={(event) => {
-            event.stopPropagation();
-            this.handleTableOpenClick(tableName);
+      <ListItem disablePadding key={String(this.props.dbIndex) + tableName}>
+        <ListItemButton
+          /**
+           * Namespaced, and that is a bug fix rather than tidying.
+           *
+           * This was `id={tableName}` and the column button below was `id={columnName}`,
+           * which puts every table name and every column name of every table into the
+           * document's id space -- **36 duplicate ids on pagila**, because a column name
+           * like `last_update` or `film_id` occurs in a dozen tables.
+           *
+           * One of those collisions was load-bearing. `LoginDialog` gives its email field
+           * `id="email"`, and pagila has `customer.email` and `staff.email`; the tree
+           * renders first, so `<label for="email">` resolved to a schema-tree item instead
+           * of the input. HTML only associates a `for` with a *labelable* element, and a
+           * list item is not one, so the association was dropped entirely: **the login
+           * form's Email Address and Password fields had no accessible name**, and clicking
+           * the label focused a row in the left pane. Found while writing
+           * `e2e/login.spec.ts`, which could not find the field by its label.
+           */
+          id={`schema-table-${tableName}`}
+          style={
+            classNames ??
+            (this.state.table === tableName
+              ? styleSheet.primaryBackgroundFill
+              : undefined)
+          }
+          title={displayName}
+          onClick={() => {
+            this.handleTableClick(tableName);
           }}
-          title="Show columns without loading in Query Builder."
         >
-          {this.state.hoverTable === tableName ? (
-            this.state.table === tableName ? (
+          <ListItemIcon>
+            {this.state.table === tableName ? (
+              <FolderIconOpen style={styleSheet.primaryColoured} />
+            ) : (
+              <FolderIcon />
+            )}
+          </ListItemIcon>
+          <ListItemText primary={displayName} style={truncTextStyle} />
+          <ListItemIcon
+            onClick={(event) => {
+              event.stopPropagation();
+              this.handleTableOpenClick(tableName);
+            }}
+            title="Show columns without loading in Query Builder."
+          >
+            {this.state.hoverTable === tableName ? (
+              this.state.table === tableName ? (
+                <div />
+              ) : (
+                <ClearIcon style={styleSheet.primaryColoured} />
+              )
+            ) : this.state.table === tableName ? (
               <div />
             ) : (
-              <ClearIcon style={styleSheet.primaryColoured} />
-            )
-          ) : this.state.table === tableName ? (
-            <div />
-          ) : (
-            <KeyboardArrowDownIcon />
-          )}
-        </ListItemIcon>
-      </ListItemButton>
-      </ListItem>,
+              <KeyboardArrowDownIcon />
+            )}
+          </ListItemIcon>
+        </ListItemButton>
+      </ListItem>
     );
 
     // Now push each column as hidden until state.table equals table tableName...
@@ -852,7 +855,7 @@ class DbSchemaView extends Component<IDbSchemaViewProps, IDbSchemaState> {
           <List key={`${String(this.props.dbIndex)}${tableName}cols`}>
             {currentTableColumns}
           </List>
-        </Collapse>,
+        </Collapse>
       );
     } else {
       tableColumnElements.push(
@@ -860,20 +863,21 @@ class DbSchemaView extends Component<IDbSchemaViewProps, IDbSchemaState> {
           disablePadding
           key={`hiddenColsOf${tableName}${String(this.props.dbIndex)}`}
         >
-        <ListItemButton
-          title="Administrator has hidden the columns ... can work with them in query builder"
-          style={
-            this.state.table !== tableName &&
-            this.state.hoverTable !== tableName
-              ? { ...styleSheet.column, ...styleSheet.hide }
-              : styleSheet.column
-          }>
-          <ListItemIcon>
-            <VisibilityOffIcon />
-          </ListItemIcon>
-          <ListItemText secondary={"*Too many Columns...*"} />
-        </ListItemButton>
-        </ListItem>,
+          <ListItemButton
+            title="Administrator has hidden the columns ... can work with them in query builder"
+            style={
+              this.state.table !== tableName &&
+              this.state.hoverTable !== tableName
+                ? { ...styleSheet.column, ...styleSheet.hide }
+                : styleSheet.column
+            }
+          >
+            <ListItemIcon>
+              <VisibilityOffIcon />
+            </ListItemIcon>
+            <ListItemText secondary={"*Too many Columns...*"} />
+          </ListItemButton>
+        </ListItem>
       );
     }
 
@@ -885,7 +889,7 @@ class DbSchemaView extends Component<IDbSchemaViewProps, IDbSchemaState> {
       this.props.dbIndex,
       table,
       columnName,
-      "rename",
+      "rename"
     );
     const displayName = columnRename ?? columnName;
     const visible = this.state.hiddenColumns[table + columnName] !== true;
@@ -918,37 +922,38 @@ class DbSchemaView extends Component<IDbSchemaViewProps, IDbSchemaState> {
         disablePadding
         key={columnName + table + String(this.props.dbIndex)}
       >
-      <ListItemButton
-        // Namespaced, and qualified by its table: see the note on the table button above.
-        id={`schema-column-${table}-${columnName}`}
-        title={displayName}
-        style={styleSheet.column}
-        onClick={() => {
-          this.handleColumnClick(columnName, table);
-        }}>
-        <ListItemIcon>
-          {visible ? (
-            <VisibilityIcon style={styleSheet.primaryColoured} />
-          ) : (
-            <VisibilityOffIcon />
+        <ListItemButton
+          // Namespaced, and qualified by its table: see the note on the table button above.
+          id={`schema-column-${table}-${columnName}`}
+          title={displayName}
+          style={styleSheet.column}
+          onClick={() => {
+            this.handleColumnClick(columnName, table);
+          }}
+        >
+          <ListItemIcon>
+            {visible ? (
+              <VisibilityIcon style={styleSheet.primaryColoured} />
+            ) : (
+              <VisibilityOffIcon />
+            )}
+          </ListItemIcon>
+          <ListItemText secondary={displayName} />
+          {fkResults === undefined ? null : (
+            <Chip
+              style={{ maxWidth: 175 }}
+              label={fkText}
+              title={`Foreign Key to ${fkResults.foreign_table}.${fkResults.foreign_column}`}
+            />
           )}
-        </ListItemIcon>
-        <ListItemText secondary={displayName} />
-        {fkResults === undefined ? null : (
-          <Chip
-            style={{ maxWidth: 175 }}
-            label={fkText}
-            title={`Foreign Key to ${fkResults.foreign_table}.${fkResults.foreign_column}`}
-          />
-        )}
-        {referencedResults === "" ? null : (
-          <Chip
-            style={{ maxWidth: 175 }}
-            label={referencedResultsText}
-            title={`Referenced by ${referencedResults}`}
-          />
-        )}
-      </ListItemButton>
+          {referencedResults === "" ? null : (
+            <Chip
+              style={{ maxWidth: 175 }}
+              label={referencedResultsText}
+              title={`Referenced by ${referencedResults}`}
+            />
+          )}
+        </ListItemButton>
       </ListItem>
     );
   }
@@ -967,7 +972,7 @@ class DbSchemaView extends Component<IDbSchemaViewProps, IDbSchemaState> {
         this.timer = setTimeout(() => {
           this.setState({ snackBarVisibility: false });
         }, 12000);
-      },
+      }
     );
   }
 
@@ -984,8 +989,8 @@ class DbSchemaView extends Component<IDbSchemaViewProps, IDbSchemaState> {
     const columns = this.state.columnsByTable[this.state.table] ?? [];
     this.props.changeVisibleColumns(
       columns.filter(
-        (column) => this.state.hiddenColumns[this.state.table + column] !== true,
-      ),
+        (column) => this.state.hiddenColumns[this.state.table + column] !== true
+      )
     );
   }
 
@@ -1015,13 +1020,14 @@ class DbSchemaView extends Component<IDbSchemaViewProps, IDbSchemaState> {
               color="secondary"
               style={styleSheet.close}
               onClick={this.handleRequestClose}
-              size="large">
+              size="large"
+            >
               {" "}
               <CloseIcon />{" "}
             </IconButton>,
           ]}
           slotProps={{
-            content: { "aria-describedby": "message-id" }
+            content: { "aria-describedby": "message-id" },
           }}
         />
         {this.state.tables.length > 0 && (
@@ -1106,7 +1112,7 @@ export default function DbSchema(props: IDbSchemaProps): React.ReactElement {
   const foreignKeys = useForeignKeys(
     url,
     props.token,
-    lib.getDbConfig(props.dbIndex, "foreignKeySearch") === true,
+    lib.getDbConfig(props.dbIndex, "foreignKeySearch") === true
   );
   const primaryKeys = usePrimaryKeys(
     url,
@@ -1115,7 +1121,7 @@ export default function DbSchema(props: IDbSchemaProps): React.ReactElement {
     // the authenticated role, and asking anonymously produced the 404 that batch 3's
     // message taxonomy had to tell apart from a genuinely missing function.
     lib.getDbConfig(props.dbIndex, "primaryKeyFunction") === true &&
-      props.token !== null,
+      props.token !== null
   );
 
   return (

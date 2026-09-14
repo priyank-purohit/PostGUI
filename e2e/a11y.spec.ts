@@ -55,7 +55,7 @@ async function transitionsFinished(page: Page): Promise<void> {
     document
       .getAnimations()
       .filter((animation) => animation instanceof CSSTransition)
-      .every((animation) => animation.playState !== "running"),
+      .every((animation) => animation.playState !== "running")
   );
 }
 
@@ -66,7 +66,7 @@ async function violations(page: Page): Promise<string[]> {
     (violation) =>
       `[${violation.impact ?? "?"}] ${violation.id}: ${violation.help} -- ${violation.nodes
         .map((node) => node.target.join(" "))
-        .join(", ")}`,
+        .join(", ")}`
   );
 }
 
@@ -123,26 +123,32 @@ test("the login form's fields have accessible names", async ({ page }) => {
   await expect(page.getByLabel("Password")).toBeVisible();
 
   const duplicates = await page.evaluate(() => {
-    const ids = [...document.querySelectorAll("[id]")].map((element) => element.id);
+    const ids = [...document.querySelectorAll("[id]")].map(
+      (element) => element.id
+    );
     return [...new Set(ids.filter((id, index) => ids.indexOf(id) !== index))];
   });
   expect(duplicates).toEqual([]);
 });
 
-test("the document has one h1 and a heading outline under it", async ({ page }) => {
+test("the document has one h1 and a heading outline under it", async ({
+  page,
+}) => {
   await openTable(page, "actor");
   // The schema tree carries one of the headings and arrives after the card's title.
   await expect(
-    page.getByRole("heading", { name: "Tables and Columns" }),
+    page.getByRole("heading", { name: "Tables and Columns" })
   ).toBeVisible();
 
   const headings = await page.evaluate(() =>
     [...document.querySelectorAll("h1, h2, h3, h4, h5, h6")]
       .filter((element) => element.closest('[aria-hidden="true"]') === null)
-      .map((element) => `${element.tagName}:${element.textContent}`),
+      .map((element) => `${element.tagName}:${element.textContent}`)
   );
 
-  expect(headings.filter((heading) => heading.startsWith("H1:"))).toHaveLength(1);
+  expect(headings.filter((heading) => heading.startsWith("H1:"))).toHaveLength(
+    1
+  );
   expect(headings).toContain("H1:DVD Rentals");
   expect(headings).toContain("H2:Tables and Columns");
   expect(headings).toContain("H2:Query Builder");
@@ -175,7 +181,7 @@ test("the keyboard reaches the schema tree, the builder and Submit", async ({
           active.getAttribute("title") ??
           active.textContent.trim().slice(0, 30);
         return `${active.tagName}:${label}`;
-      }),
+      })
     );
   }
 
@@ -221,7 +227,7 @@ test("a feature-discovery overlay is announced, is dismissible with Escape, and 
 
   await page.keyboard.press("Escape");
   await expect(
-    page.getByRole("dialog", { name: "Rows in Data Table" }),
+    page.getByRole("dialog", { name: "Rows in Data Table" })
   ).toHaveCount(0);
 
   // Closed, it is out of the accessibility tree entirely rather than merely invisible:
@@ -229,13 +235,13 @@ test("a feature-discovery overlay is announced, is dismissible with Escape, and 
   // into the document, and three of the eight headings axe found on the landing route were
   // coach marks nobody could see.
   await expect(
-    page.getByRole("heading", { name: "Rows in Data Table" }),
+    page.getByRole("heading", { name: "Rows in Data Table" })
   ).toHaveCount(0);
   expect(
     await page.evaluate(() =>
       [...document.querySelectorAll('[aria-hidden="true"]')].some((node) =>
-        node.textContent.includes("Rows in Data Table"),
-      ),
-    ),
+        node.textContent.includes("Rows in Data Table")
+      )
+    )
   ).toBe(true);
 });

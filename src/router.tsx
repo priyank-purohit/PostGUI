@@ -257,7 +257,7 @@ function RouteScreen(): React.ReactElement {
         resetScroll: false,
       });
     },
-    [dbIndex, navigate, table],
+    [dbIndex, navigate, table]
   );
 
   const selectDatabase = useCallback(
@@ -269,7 +269,7 @@ function RouteScreen(): React.ReactElement {
         resetScroll: false,
       });
     },
-    [navigate],
+    [navigate]
   );
 
   const submitQuery = useCallback(
@@ -285,25 +285,25 @@ function RouteScreen(): React.ReactElement {
         resetScroll: false,
       });
     },
-    [dbIndex, navigate, table],
+    [dbIndex, navigate, table]
   );
 
   const openEntry = useCallback(
     (entry: HistoryEntry) => {
       void navigate({ ...locationFor(entry), resetScroll: false });
     },
-    [navigate],
+    [navigate]
   );
 
   const hrefFor = useCallback(
     (entry: HistoryEntry) =>
       `${window.location.origin}${router.buildLocation(locationFor(entry)).href}`,
-    [router],
+    [router]
   );
 
   const navigation = useMemo<AppNavigation>(
     () => ({ selectTable, selectDatabase, submitQuery, openEntry, hrefFor }),
-    [selectTable, selectDatabase, submitQuery, openEntry, hrefFor],
+    [selectTable, selectDatabase, submitQuery, openEntry, hrefFor]
   );
 
   return (

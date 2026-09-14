@@ -138,14 +138,34 @@ const OPERATORS = [
   { name: ">", label: ">", postgrest: "gt", value: "plain" },
   { name: "<=", label: "<=", postgrest: "lte", value: "plain" },
   { name: ">=", label: ">=", postgrest: "gte", value: "plain" },
-  { name: "contains", label: "contains", postgrest: "ilike", value: "wildcards" },
+  {
+    name: "contains",
+    label: "contains",
+    postgrest: "ilike",
+    value: "wildcards",
+  },
   { name: "in", label: "in", postgrest: "in", value: "list" },
   { name: "null", label: "is null", postgrest: "is", value: "none" },
   { name: "notNull", label: "is not null", postgrest: "not.is", value: "none" },
-  { name: "matchesRegex", label: "matches regex", postgrest: "match", value: "plain" },
+  {
+    name: "matchesRegex",
+    label: "matches regex",
+    postgrest: "match",
+    value: "plain",
+  },
   // PostgreSQL array columns. `@>`, `<@` and `&&` respectively.
-  { name: "arrayContains", label: "contains all of", postgrest: "cs", value: "set" },
-  { name: "arrayContainedBy", label: "is contained by", postgrest: "cd", value: "set" },
+  {
+    name: "arrayContains",
+    label: "contains all of",
+    postgrest: "cs",
+    value: "set",
+  },
+  {
+    name: "arrayContainedBy",
+    label: "is contained by",
+    postgrest: "cd",
+    value: "set",
+  },
   { name: "arrayOverlaps", label: "overlaps", postgrest: "ov", value: "set" },
 ] as const satisfies ReadonlyArray<OperatorSpec>;
 
@@ -153,7 +173,7 @@ const OPERATORS = [
 export type OperatorName = (typeof OPERATORS)[number]["name"];
 
 const OPERATORS_BY_NAME = new Map<string, OperatorSpec>(
-  OPERATORS.map((operator) => [operator.name, operator]),
+  OPERATORS.map((operator) => [operator.name, operator])
 );
 
 /** The `=` spec, which is what an unrecognised operator falls back to. */
@@ -183,7 +203,7 @@ function specOf(name: string): OperatorSpec {
  * `config.json` that lists an operator this build cannot compose.
  */
 export function operatorOptions(
-  names: ReadonlyArray<string>,
+  names: ReadonlyArray<string>
 ): Array<{ name: string; label: string }> {
   const options: Array<{ name: string; label: string }> = [];
   for (const name of names) {
@@ -253,7 +273,7 @@ export const querySchema: z.ZodType<Query> = z.lazy(() =>
     combinator: z.union([z.literal("and"), z.literal("or")]),
     not: z.boolean().optional(),
     rules: z.array(z.union([ruleSchema, querySchema])),
-  }),
+  })
 );
 
 /** jQuery-QueryBuilder operator name -> this application's name. */
@@ -310,7 +330,7 @@ export const legacyQuerySchema: z.ZodType<LegacyGroup> = z.lazy(() =>
     condition: z.union([z.literal("AND"), z.literal("OR")]),
     not: z.boolean().optional(),
     rules: z.array(z.union([legacyRuleSchema, legacyQuerySchema])),
-  }),
+  })
 );
 
 function fromLegacy(group: LegacyGroup): Query {
@@ -326,7 +346,7 @@ function fromLegacy(group: LegacyGroup): Query {
             // of LEGACY_OPERATOR_NAMES, and every value there is an OperatorName.
             operator: LEGACY_OPERATOR_NAMES[child.operator] ?? "=",
             value: child.value ?? "",
-          },
+          }
     ),
   };
 }
@@ -434,7 +454,7 @@ export function isCompleteQuery(query: Query): boolean {
     return false;
   }
   return query.rules.every((node) =>
-    isGroup(node) ? isCompleteQuery(node) : isCompleteRule(node),
+    isGroup(node) ? isCompleteQuery(node) : isCompleteRule(node)
   );
 }
 
@@ -487,7 +507,7 @@ function groupFilter(group: Query, top: boolean): string {
   // call inside the parameter's value (`or(...)`). One `=` is the whole difference.
   const head = `${not}${group.combinator}${top ? "=" : ""}`;
   const parts = group.rules.map((node) =>
-    isGroup(node) ? groupFilter(node, false) : ruleFilter(node),
+    isGroup(node) ? groupFilter(node, false) : ruleFilter(node)
   );
   return `${head}(${parts.join(",")})`;
 }

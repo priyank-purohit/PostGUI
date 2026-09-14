@@ -13,7 +13,12 @@ const unreachable: ApiFailure = {
   url: URL,
   detail: "fetch failed",
 };
-const missing: ApiFailure = { kind: "missing", url: URL, status: 404, body: null };
+const missing: ApiFailure = {
+  kind: "missing",
+  url: URL,
+  status: 404,
+  body: null,
+};
 const malformed: ApiFailure = {
   kind: "malformed",
   url: URL,
@@ -34,7 +39,7 @@ describe("primary_keys -- the four states the old code conflated", () => {
 
   it("only blames a missing function when the server actually said 404", () => {
     const claimsMissingFunction = sentences.filter((sentence) =>
-      sentence.includes("no primary_keys() function"),
+      sentence.includes("no primary_keys() function")
     );
     expect(claimsMissingFunction).toEqual([
       describeFailure(missing, "primary_keys"),
@@ -43,7 +48,7 @@ describe("primary_keys -- the four states the old code conflated", () => {
 
   it("says the server is unreachable when it is unreachable", () => {
     expect(describeFailure(unreachable, "primary_keys")).toContain(
-      "Cannot reach the database",
+      "Cannot reach the database"
     );
   });
 
@@ -54,7 +59,7 @@ describe("primary_keys -- the four states the old code conflated", () => {
 
   it("says the shape was wrong when the shape was wrong, and quotes the field", () => {
     expect(describeFailure(malformed, "primary_keys")).toContain(
-      "0.primary_keys",
+      "0.primary_keys"
     );
   });
 });
@@ -62,8 +67,13 @@ describe("primary_keys -- the four states the old code conflated", () => {
 describe("endpoint-specific wording", () => {
   it("never blames a missing function for the schema document, which has none", () => {
     const sentence = describeFailure(
-      { kind: "missing", url: "http://localhost:3001/", status: 404, body: null },
-      "schema",
+      {
+        kind: "missing",
+        url: "http://localhost:3001/",
+        status: 404,
+        body: null,
+      },
+      "schema"
     );
     expect(sentence).toContain("No PostgREST API");
     expect(sentence).not.toContain("() function");
@@ -82,7 +92,7 @@ describe("endpoint-specific wording", () => {
           hint: null,
         },
       },
-      "primary_keys",
+      "primary_keys"
     );
     expect(forbidden).toContain("exists");
     expect(forbidden).toContain("permission denied");

@@ -88,7 +88,7 @@ function delimitedCell(value: JsonValue | undefined): string {
 function delimitedRow(
   row: TableRow,
   columns: readonly string[],
-  delimiter: string,
+  delimiter: string
 ): string | null {
   let allEmpty = true;
   let line = "";
@@ -111,7 +111,7 @@ function delimitedRow(
  */
 export function* delimitedChunks(
   rows: readonly TableRow[],
-  options: DelimitedOptions,
+  options: DelimitedOptions
 ): Generator<string> {
   const { columns, delimiter, header } = options;
   let wroteSomething = false;
@@ -186,7 +186,7 @@ export class ExportError extends Error {
  * coincidence: the writer underneath did `"" + value`, and the two agree everywhere.
  */
 function xmlScalarText(
-  value: string | number | boolean | null | undefined,
+  value: string | number | boolean | null | undefined
 ): string {
   return escapeXmlText(String(value));
 }
@@ -200,7 +200,7 @@ function xmlScalarText(
 function* xmlElement(
   name: string,
   value: JsonValue | undefined,
-  depth: number,
+  depth: number
 ): Generator<string> {
   const pad = XML_INDENT.repeat(depth);
 
@@ -228,13 +228,15 @@ function* xmlElement(
 
   const text = xmlScalarText(value);
   // `useSelfClosingTagIfEmpty` was on, so an empty string is `<f/>`, not `<f></f>`.
-  yield text === "" ? `${pad}<${name}/>\n` : `${pad}<${name}>${text}</${name}>\n`;
+  yield text === ""
+    ? `${pad}<${name}/>\n`
+    : `${pad}<${name}>${text}</${name}>\n`;
 }
 
 function requireXmlName(name: string): void {
   if (!XML_NAME.test(name)) {
     throw new ExportError(
-      `"${name}" cannot be an XML element name, so this table cannot be exported as XML.`,
+      `"${name}" cannot be an XML element name, so this table cannot be exported as XML.`
     );
   }
 }
@@ -254,7 +256,7 @@ function requireXmlName(name: string): void {
  */
 export function* xmlChunks(
   rows: readonly TableRow[],
-  rootName: string,
+  rootName: string
 ): Generator<string> {
   requireXmlName(rootName);
   yield "<?xml version='1.0'?>\n";
@@ -291,7 +293,9 @@ export function* xmlChunks(
  */
 function concatText(value: JsonValue | undefined): string {
   if (Array.isArray(value)) {
-    return value.map((item) => (item === null ? "" : concatText(item))).join(",");
+    return value
+      .map((item) => (item === null ? "" : concatText(item)))
+      .join(",");
   }
   if (value !== null && typeof value === "object") {
     return "[object Object]";
@@ -315,7 +319,7 @@ export interface FastaOptions {
  */
 export function* fastaChunks(
   rows: readonly TableRow[],
-  options: FastaOptions,
+  options: FastaOptions
 ): Generator<string> {
   const { columns, sequenceColumn } = options;
   const headerColumns = columns.filter((name) => name !== sequenceColumn);
@@ -350,7 +354,7 @@ const NEEDS_QUOTING = /[\W|\s]/;
 export function columnValues(
   rows: readonly TableRow[],
   column: string,
-  uniqueOnly: boolean,
+  uniqueOnly: boolean
 ): string {
   const source: Iterable<JsonValue | undefined> = uniqueOnly
     ? new Set(rows.map((row) => row[column]))
@@ -420,7 +424,7 @@ export function exportFileName(options: FileNameOptions): string {
   if (batchRange !== null) {
     name = name.replace(
       /limit-\d*/g,
-      `limit-${String(batchRange.cap)}-range-${String(batchRange.lower)}-${String(batchRange.upper)}`,
+      `limit-${String(batchRange.cap)}-range-${String(batchRange.lower)}-${String(batchRange.upper)}`
     );
   }
 

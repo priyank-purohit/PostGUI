@@ -96,7 +96,8 @@ function sessionFrom(details: UserDetails): Session {
 }
 
 export function Screen(props: ScreenProps): React.ReactElement {
-  const { dbIndex, dbSegment, navigation, search, table, unknownAddress } = props;
+  const { dbIndex, dbSegment, navigation, search, table, unknownAddress } =
+    props;
 
   const databases = lib.getDatabases();
   /** The database actually in use. A link naming an unconfigured one is reported below. */
@@ -186,7 +187,7 @@ export function Screen(props: ScreenProps): React.ReactElement {
       auth.setCredentials(email, password);
       void auth.getUserDetails().then(applySession);
     },
-    [applySession, auth],
+    [applySession, auth]
   );
 
   const handleLogoutClick = useCallback(() => {
@@ -209,13 +210,13 @@ export function Screen(props: ScreenProps): React.ReactElement {
    */
   const queryJson = useMemo(
     () => (search.query === undefined ? null : JSON.stringify(search.query)),
-    [search.query],
+    [search.query]
   );
 
   /** The link's query, or `null` if it carried none or carried something that is not one. */
   const linkQuery = useMemo(
     () => (queryJson === null ? null : parseSavedQueryJson(queryJson)),
-    [queryJson],
+    [queryJson]
   );
 
   const publicDBStatus =
@@ -233,7 +234,7 @@ export function Screen(props: ScreenProps): React.ReactElement {
   const rawExactCount = search.exactCount;
   const read = useMemo(
     () => readAppSearch({ rowLimit: rawRowLimit, exactCount: rawExactCount }),
-    [rawRowLimit, rawExactCount],
+    [rawRowLimit, rawExactCount]
   );
   const rowLimit = read.rowLimit ?? INITIAL_ROW_LIMIT;
   const exactCount = read.exactCount ?? false;
@@ -254,7 +255,7 @@ export function Screen(props: ScreenProps): React.ReactElement {
       return NO_COLUMNS;
     }
     const missing = fieldNamesIn(linkQuery).filter(
-      (name) => !columns.includes(name),
+      (name) => !columns.includes(name)
     );
     return missing.length === 0 ? NO_COLUMNS : Array.from(new Set(missing));
   }, [linkQuery, columns]);
@@ -284,8 +285,8 @@ export function Screen(props: ScreenProps): React.ReactElement {
     if (dbIndex === null && dbSegment !== undefined) {
       problems.push(
         `This link names database ${dbSegment}, and this deployment has ${String(
-          databases.length,
-        )}.`,
+          databases.length
+        )}.`
       );
     }
     for (const name of read.unreadable) {
@@ -293,7 +294,7 @@ export function Screen(props: ScreenProps): React.ReactElement {
     }
     if (search.query !== undefined && linkQuery === null) {
       problems.push(
-        "This link's saved query could not be read, so the query builder is empty.",
+        "This link's saved query could not be read, so the query builder is empty."
       );
     }
     if (tableKnown === false && table !== "") {
@@ -303,7 +304,7 @@ export function Screen(props: ScreenProps): React.ReactElement {
       problems.push(
         `This link's query filters on ${missingColumns
           .map((name) => `\`${name}\``)
-          .join(", ")}, which \`${table}\` does not have.`,
+          .join(", ")}, which \`${table}\` does not have.`
       );
     }
     return problems.length === 0 ? null : problems.join(" ");
@@ -341,7 +342,6 @@ export function Screen(props: ScreenProps): React.ReactElement {
   const { selectTable, selectDatabase, submitQuery, openEntry, hrefFor } =
     navigation;
 
-
   /**
    * The ten-row look a table gets when the address asks for nothing else.
    *
@@ -357,7 +357,7 @@ export function Screen(props: ScreenProps): React.ReactElement {
     (query: Nullable<Query>, limit: number, exact: boolean) => {
       submitQuery({ query, rowLimit: limit, exactCount: exact });
     },
-    [submitQuery],
+    [submitQuery]
   );
 
   /**
@@ -374,7 +374,7 @@ export function Screen(props: ScreenProps): React.ReactElement {
       table === "" || tableKnown !== true
         ? null
         : { dbIndex: activeDb, table, query: urlQuery },
-    [activeDb, table, tableKnown, urlQuery],
+    [activeDb, table, tableKnown, urlQuery]
   );
 
   const toggleLeftPane = useCallback(() => {
@@ -471,9 +471,7 @@ export function Screen(props: ScreenProps): React.ReactElement {
         open={session.loginError !== null}
         onClose={dismissLoginError}
         autoHideDuration={12000}
-        message={
-          <span id="login-error-message">{session.loginError}</span>
-        }
+        message={<span id="login-error-message">{session.loginError}</span>}
         slotProps={{ content: { "aria-describedby": "login-error-message" } }}
       />
     </>

@@ -24,7 +24,7 @@ const SHARED_QUERY = encodeURIComponent(
       { field: "rating", operator: "=", value: "PG-13" },
       { field: "length", operator: ">", value: "150" },
     ],
-  }),
+  })
 );
 
 test("a rule built in the builder becomes a filter, an address and a row count", async ({
@@ -73,16 +73,18 @@ test("a shared link opened cold reproduces the query, the rows and the builder",
   // operator and value in them. Scoped to `#query-builder`, because "PG-13" is also in ten
   // of the rows the query returned.
   const builder = page.locator("#query-builder");
-  await expect(builder.getByRole("combobox", { name: "Column" })).toHaveCount(2);
-  await expect(builder.getByRole("combobox", { name: "Column" }).first()).toHaveText(
-    "rating",
+  await expect(builder.getByRole("combobox", { name: "Column" })).toHaveCount(
+    2
   );
-  await expect(builder.getByRole("textbox", { name: "Value" }).first()).toHaveValue(
-    "PG-13",
-  );
-  await expect(builder.getByRole("combobox", { name: "Operator" }).last()).toHaveText(
-    ">",
-  );
+  await expect(
+    builder.getByRole("combobox", { name: "Column" }).first()
+  ).toHaveText("rating");
+  await expect(
+    builder.getByRole("textbox", { name: "Value" }).first()
+  ).toHaveValue("PG-13");
+  await expect(
+    builder.getByRole("combobox", { name: "Operator" }).last()
+  ).toHaveText(">");
 
   // And the rows are the query's rows: 65 films are PG-13 and longer than 150 minutes.
   await expect(page.getByText(/Displaying 65 of/)).toBeVisible();
@@ -141,6 +143,6 @@ test("the query that is run reaches PostgREST as the filter the builder composed
   // `buildFilterParam` quotes string values and leaves numbers bare, which is what keeps a
   // value containing a comma or a parenthesis from ending the filter early.
   expect(requests.map((url) => decodeURIComponent(url))).toContain(
-    'http://localhost:3001/film?and=(rating.eq."PG-13",length.gt.150)&limit=25000',
+    'http://localhost:3001/film?and=(rating.eq."PG-13",length.gt.150)&limit=25000'
   );
 });

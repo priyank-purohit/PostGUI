@@ -30,7 +30,7 @@ export interface Debounced<A extends unknown[]> {
 
 export function debounce<A extends unknown[]>(
   fn: (...args: A) => void,
-  waitMs: number,
+  waitMs: number
 ): Debounced<A> {
   // `ReturnType<typeof setTimeout>` rather than `number`: this module is type-checked
   // with @types/node present, where the DOM's `number` and node's `Timeout` differ.

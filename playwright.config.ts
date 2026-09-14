@@ -46,7 +46,8 @@ export default defineConfig({
   workers: 1,
   forbidOnly: process.env["CI"] !== undefined,
   retries: process.env["CI"] !== undefined ? 1 : 0,
-  reporter: process.env["CI"] !== undefined ? [["github"], ["list"]] : [["list"]],
+  reporter:
+    process.env["CI"] !== undefined ? [["github"], ["list"]] : [["list"]],
   timeout: 60_000,
   expect: { timeout: 15_000 },
 

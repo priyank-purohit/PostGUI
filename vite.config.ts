@@ -1,5 +1,10 @@
 /// <reference types="vitest/config" />
-import { appendFileSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  readFileSync,
+  readdirSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 
@@ -26,12 +31,11 @@ const compilerLogger = compilerLogPath
       logEvent(filename: string | null, event: { kind: string }) {
         appendFileSync(
           compilerLogPath,
-          `${event.kind}\t${filename ?? "?"}\t${JSON.stringify(event)}\n`,
+          `${event.kind}\t${filename ?? "?"}\t${JSON.stringify(event)}\n`
         );
       },
     }
   : null;
-
 
 /**
  * The performance budget, enforced by `pnpm build` -- which means by CI, because CI runs
@@ -126,14 +130,20 @@ function bundleBudget(): Plugin {
 
       const measure = (file: string): AssetSize => {
         const bytes = readFileSync(join(dist, file));
-        return { file, raw: bytes.byteLength, gzip: gzipSync(bytes).byteLength };
+        return {
+          file,
+          raw: bytes.byteLength,
+          gzip: gzipSync(bytes).byteLength,
+        };
       };
 
-      const initial = initialAssets(html).map(measure).sort((a, b) => b.raw - a.raw);
+      const initial = initialAssets(html)
+        .map(measure)
+        .sort((a, b) => b.raw - a.raw);
       if (initial.length === 0) {
         throw new Error(
           "postgui:bundle-budget found no entry script in dist/index.html. The build " +
-            "output shape changed; fix this plugin rather than deleting it.",
+            "output shape changed; fix this plugin rather than deleting it."
         );
       }
 
@@ -159,29 +169,37 @@ function bundleBudget(): Plugin {
       const lines: string[] = ["", "bundle budget"];
       lines.push("  initial load (what dist/index.html references)");
       for (const row of initial) {
-        lines.push(`    ${row.file.padEnd(44)} ${kb(row.raw).padStart(11)}  gzip: ${kb(row.gzip).padStart(10)}`);
+        lines.push(
+          `    ${row.file.padEnd(44)} ${kb(row.raw).padStart(11)}  gzip: ${kb(row.gzip).padStart(10)}`
+        );
       }
       lines.push(
-        `    ${"= initial".padEnd(44)} ${kb(initialRaw).padStart(11)}  gzip: ${kb(initialGzip).padStart(10)}  budget ${String(BUNDLE_BUDGET.initialGzipKb)} kB`,
+        `    ${"= initial".padEnd(44)} ${kb(initialRaw).padStart(11)}  gzip: ${kb(initialGzip).padStart(10)}  budget ${String(BUNDLE_BUDGET.initialGzipKb)} kB`
       );
-      lines.push("  deferred (fetched on demand, not part of the initial load)");
+      lines.push(
+        "  deferred (fetched on demand, not part of the initial load)"
+      );
       for (const row of all.filter((a) => !emitted.has(a.file))) {
-        lines.push(`    ${row.file.padEnd(44)} ${kb(row.raw).padStart(11)}  gzip: ${kb(row.gzip).padStart(10)}`);
+        lines.push(
+          `    ${row.file.padEnd(44)} ${kb(row.raw).padStart(11)}  gzip: ${kb(row.gzip).padStart(10)}`
+        );
       }
       lines.push(
-        `    ${"= total shipped".padEnd(44)} ${kb(totalRaw).padStart(11)}  gzip: ${kb(totalGzip).padStart(10)}  budget ${String(BUNDLE_BUDGET.totalGzipKb)} kB`,
+        `    ${"= total shipped".padEnd(44)} ${kb(totalRaw).padStart(11)}  gzip: ${kb(totalGzip).padStart(10)}  budget ${String(BUNDLE_BUDGET.totalGzipKb)} kB`
       );
       console.log(`${lines.join("\n")}\n`);
 
       writeFileSync(
         join(dist, "bundle-report.json"),
-        `${JSON.stringify({ initial, all, initialRaw, initialGzip, totalRaw, totalGzip, budget: BUNDLE_BUDGET }, null, 2)}\n`,
+        `${JSON.stringify({ initial, all, initialRaw, initialGzip, totalRaw, totalGzip, budget: BUNDLE_BUDGET }, null, 2)}\n`
       );
 
       const over: string[] = [];
       const check = (label: string, actual: number, budgetKb: number): void => {
         if (actual > budgetKb * 1000) {
-          over.push(`  ${label}: ${kb(actual)} exceeds the ${String(budgetKb)} kB budget`);
+          over.push(
+            `  ${label}: ${kb(actual)} exceeds the ${String(budgetKb)} kB budget`
+          );
         }
       };
       check("initial load, raw", initialRaw, BUNDLE_BUDGET.initialRawKb);
@@ -194,7 +212,7 @@ function bundleBudget(): Plugin {
           `Bundle budget exceeded:\n${over.join("\n")}\n\n` +
             "Either find the weight (dist/bundle-report.json lists every chunk) or raise " +
             "the budget in vite.config.ts deliberately, with a note saying what bought " +
-            "the bytes.",
+            "the bytes."
         );
       }
     },
@@ -231,7 +249,10 @@ export default defineConfig({
         plugins: [
           [
             "babel-plugin-react-compiler",
-            { target: "19", ...(compilerLogger ? { logger: compilerLogger } : {}) },
+            {
+              target: "19",
+              ...(compilerLogger ? { logger: compilerLogger } : {}),
+            },
           ],
         ],
       },

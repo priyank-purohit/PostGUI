@@ -82,12 +82,12 @@ describe("delimitedChunks", () => {
           columns: actorColumns,
           delimiter: ",",
           header: true,
-        }),
-      ),
+        })
+      )
     ).toBe(
       '"actor_id","first_name","last_name","last_update"\n' +
         '1,"PENELOPE","GUINESS","2024-09-30T17:32:40.627694+00:00"\n' +
-        '3,"ED","CHASE","2026-07-01T14:47:47.440506+00:00"',
+        '3,"ED","CHASE","2026-07-01T14:47:47.440506+00:00"'
     );
   });
 
@@ -98,8 +98,8 @@ describe("delimitedChunks", () => {
           columns: actorColumns,
           delimiter: ",",
           header: false,
-        }),
-      ).startsWith('1,"PENELOPE"'),
+        })
+      ).startsWith('1,"PENELOPE"')
     ).toBe(true);
   });
 
@@ -109,7 +109,7 @@ describe("delimitedChunks", () => {
         columns: actorColumns,
         delimiter: ",",
         header: true,
-      }),
+      })
     );
     expect(csv.endsWith("\n")).toBe(false);
   });
@@ -126,7 +126,7 @@ describe("delimitedChunks", () => {
         columns: ["z", "e"],
         delimiter: ",",
         header: false,
-      }),
+      })
     );
     expect(csv).toBe(',""');
   });
@@ -138,8 +138,8 @@ describe("delimitedChunks", () => {
           columns: ["arr", "obj"],
           delimiter: ",",
           header: false,
-        }),
-      ),
+        })
+      )
     ).toBe('"[""Trailers"",""Deleted Scenes""]","{""a"":1,""b"":[2,3]}"');
   });
 
@@ -150,8 +150,8 @@ describe("delimitedChunks", () => {
           columns: ["s", "nl"],
           delimiter: ",",
           header: false,
-        }),
-      ),
+        })
+      )
     ).toBe('"he said ""hi""","line1\nline2"');
   });
 
@@ -162,11 +162,9 @@ describe("delimitedChunks", () => {
           columns: actorColumns,
           delimiter: "\t",
           header: false,
-        }),
-      ),
-    ).toBe(
-      '1\t"PENELOPE"\t"GUINESS"\t"2024-09-30T17:32:40.627694+00:00"',
-    );
+        })
+      )
+    ).toBe('1\t"PENELOPE"\t"GUINESS"\t"2024-09-30T17:32:40.627694+00:00"');
   });
 
   /** `processRow` returned `undefined` for a row with nothing in it, and it was filtered. */
@@ -181,8 +179,8 @@ describe("delimitedChunks", () => {
           columns: ["a", "b"],
           delimiter: ",",
           header: false,
-        }),
-      ),
+        })
+      )
     ).toBe("1,");
   });
 
@@ -193,8 +191,8 @@ describe("delimitedChunks", () => {
           columns: ["a", "b"],
           delimiter: ",",
           header: true,
-        }),
-      ),
+        })
+      )
     ).toBe('"a","b"');
   });
 
@@ -205,8 +203,8 @@ describe("delimitedChunks", () => {
           columns: ["last_name", "actor_id"],
           delimiter: ",",
           header: true,
-        }),
-      ),
+        })
+      )
     ).toBe('"last_name","actor_id"\n"GUINESS",1');
   });
 });
@@ -244,13 +242,13 @@ describe("xmlChunks", () => {
         "        <last_name>GUINESS</last_name>\n" +
         "        <last_update>2024-09-30T17:32:40.627694+00:00</last_update>\n" +
         "    </actor>\n" +
-        "</actor>",
+        "</actor>"
     );
   });
 
   it("declares the document with single quotes, as xmlcreate did", () => {
     expect(text(xmlChunks([], "t")).startsWith("<?xml version='1.0'?>")).toBe(
-      true,
+      true
     );
   });
 
@@ -260,7 +258,7 @@ describe("xmlChunks", () => {
 
   it("renders an array as repeated sibling elements", () => {
     expect(text(xmlChunks(edge, "e"))).toContain(
-      "        <arr>Trailers</arr>\n        <arr>Deleted Scenes</arr>\n",
+      "        <arr>Trailers</arr>\n        <arr>Deleted Scenes</arr>\n"
     );
   });
 
@@ -270,14 +268,14 @@ describe("xmlChunks", () => {
 
   it("nests an object and self-closes an empty one", () => {
     expect(text(xmlChunks(edge, "e"))).toContain(
-      "        <obj>\n            <a>1</a>\n            <b>2</b>\n            <b>3</b>\n        </obj>\n",
+      "        <obj>\n            <a>1</a>\n            <b>2</b>\n            <b>3</b>\n        </obj>\n"
     );
     expect(text(xmlChunks([{ o: {} }], "e"))).toContain("        <o/>\n");
   });
 
   it("writes null as the text `null`, and an empty string as a self-closing element", () => {
     expect(text(xmlChunks([{ z: null, e: "" }], "e"))).toContain(
-      "        <z>null</z>\n        <e/>\n",
+      "        <z>null</z>\n        <e/>\n"
     );
   });
 
@@ -289,7 +287,7 @@ describe("xmlChunks", () => {
    */
   it("escapes & and < in text, and deliberately leaves > and quotes alone", () => {
     expect(text(xmlChunks([{ amp: "R&D <tag> 'q' \"r\"" }], "e"))).toContain(
-      "<amp>R&amp;D &lt;tag> 'q' \"r\"</amp>",
+      "<amp>R&amp;D &lt;tag> 'q' \"r\"</amp>"
     );
   });
 
@@ -304,10 +302,10 @@ describe("xmlChunks", () => {
    */
   it("refuses a column name that cannot be an XML element name", () => {
     expect(() => text(xmlChunks([{ "my column": 1 }], "t"))).toThrow(
-      ExportError,
+      ExportError
     );
     expect(() => text(xmlChunks([{ a: 1 }], "my table"))).toThrow(
-      /cannot be an XML element name/,
+      /cannot be an XML element name/
     );
   });
 });
@@ -323,8 +321,8 @@ describe("fastaChunks", () => {
         fastaChunks(rows, {
           columns: ["id", "name", "nucleotide_seq"],
           sequenceColumn: "nucleotide_seq",
-        }),
-      ),
+        })
+      )
     ).toBe(">1|alpha\nACGT\n>2|beta\nTTTT\n");
   });
 
@@ -335,8 +333,8 @@ describe("fastaChunks", () => {
         fastaChunks(rows, {
           columns: ["tags", "z", "seq"],
           sequenceColumn: "seq",
-        }),
-      ),
+        })
+      )
     ).toBe(">x,y|null\nAC\n");
   });
 });
@@ -353,13 +351,13 @@ describe("columnValues", () => {
 
   it("quotes any value with a character outside [A-Za-z0-9_]", () => {
     expect(columnValues(rows, "v", false)).toBe(
-      'PENELOPE,"NICK WAHLBERG",PENELOPE,42,null,',
+      'PENELOPE,"NICK WAHLBERG",PENELOPE,42,null,'
     );
   });
 
   it("deduplicates while keeping first-seen order", () => {
     expect(columnValues(rows, "v", true)).toBe(
-      'PENELOPE,"NICK WAHLBERG",42,null,',
+      'PENELOPE,"NICK WAHLBERG",42,null,'
     );
   });
 
@@ -389,7 +387,7 @@ describe("exportFileName", () => {
         delimiter: ",",
         header: true,
         batchRange: null,
-      }),
+      })
     ).toBe("actor-limit-10-header.csv");
   });
 
@@ -402,13 +400,13 @@ describe("exportFileName", () => {
       batchRange: null,
     };
     expect(exportFileName({ ...base, delimiter: "," })).toBe(
-      "actor-limit-10.csv",
+      "actor-limit-10.csv"
     );
     expect(exportFileName({ ...base, delimiter: "\t" })).toBe(
-      "actor-limit-10.tsv",
+      "actor-limit-10.tsv"
     );
     expect(exportFileName({ ...base, delimiter: ";;" })).toBe(
-      "actor-limit-10.txt",
+      "actor-limit-10.txt"
     );
   });
 
@@ -421,7 +419,7 @@ describe("exportFileName", () => {
         delimiter: ",",
         header: true,
         batchRange: null,
-      }),
+      })
     ).toBe("film-and-(vals)-limit-25000.json");
 
     expect(
@@ -432,7 +430,7 @@ describe("exportFileName", () => {
         delimiter: ",",
         header: true,
         batchRange: null,
-      }),
+      })
     ).toBe("payment-and-(customer_id.in.(vals))-limit-100.xml");
   });
 
@@ -445,7 +443,7 @@ describe("exportFileName", () => {
         delimiter: ",",
         header: true,
         batchRange: { lower: 100000, upper: 200000, cap: 2500000 },
-      }),
+      })
     ).toBe("rental-limit-2500000-range-100000-200000-header.csv");
   });
 
@@ -458,7 +456,7 @@ describe("exportFileName", () => {
         delimiter: ",",
         header: true,
         batchRange: null,
-      }),
+      })
     ).toBe("actor-limit-10.txt");
   });
 });

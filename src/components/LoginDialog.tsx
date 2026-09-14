@@ -35,7 +35,7 @@ export interface LoginDialogProps {
 }
 
 export default function LoginDialog(
-  props: LoginDialogProps,
+  props: LoginDialogProps
 ): React.ReactElement {
   const { dbName, handleLoginDialogCloseClick, open, setUserEmailPassword } =
     props;
@@ -56,14 +56,14 @@ export default function LoginDialog(
     (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
       setEmail(event.target.value);
     },
-    [],
+    []
   );
 
   const handlePasswordChange = useCallback(
     (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
       setPassword(event.target.value);
     },
-    [],
+    []
   );
 
   return (

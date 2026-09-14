@@ -33,7 +33,9 @@ import {
 const TEST_ACTOR_ID = 9011;
 
 async function deleteTestActor(): Promise<void> {
-  await api(`/actor?actor_id=eq.${String(TEST_ACTOR_ID)}`, { method: "DELETE" });
+  await api(`/actor?actor_id=eq.${String(TEST_ACTOR_ID)}`, {
+    method: "DELETE",
+  });
 }
 
 async function changeLogCount(): Promise<number> {
@@ -68,7 +70,9 @@ test("a new row is inserted, appears in the grid, and is written to the change l
     // The inserted row is spliced into the grid's data in place, which is exactly the
     // case batch 6's `getDerivedStateFromProps` copy exists for: store the reference and
     // the `rows` prop's identity never changes and the row simply never appears.
-    await expect(page.getByRole("gridcell", { name: "PLAYWRIGHT" })).toBeVisible();
+    await expect(
+      page.getByRole("gridcell", { name: "PLAYWRIGHT" })
+    ).toBeVisible();
   });
 
   // **The point of the whole spec.** Batches 4a-10 all saw this message after a write that
@@ -83,7 +87,7 @@ test("a new row is inserted, appears in the grid, and is written to the change l
   // And the audit row landed, which is the thing that used to 404.
   expect(await changeLogCount()).toBe(auditBefore + 1);
   const audit = await apiRows(
-    "/change_log?order=p_id.desc&limit=1&select=table_changed,user_name,column_changed",
+    "/change_log?order=p_id.desc&limit=1&select=table_changed,user_name,column_changed"
   );
   expect(audit[0]?.["table_changed"]).toBe("actor");
   expect(audit[0]?.["user_name"]).toBe("admin@postgui.local");
@@ -110,7 +114,7 @@ test("a cell edit reaches PostgreSQL, and is audited with its old and new value"
       rules: [
         { field: "actor_id", operator: "=", value: String(TEST_ACTOR_ID) },
       ],
-    }),
+    })
   );
   await openTable(page, "actor", `/?query=${query}`);
   await login(page);
@@ -129,7 +133,9 @@ test("a cell edit reaches PostgreSQL, and is audited with its old and new value"
   // the new value and the primary key of the row it belongs to, until Submit.
   await expect(page.getByText("first_name column changed")).toBeVisible();
   await expect(
-    page.getByText(`From 'BEFORE' to 'AFTER' where actor_id = ${String(TEST_ACTOR_ID)}`),
+    page.getByText(
+      `From 'BEFORE' to 'AFTER' where actor_id = ${String(TEST_ACTOR_ID)}`
+    )
   ).toBeVisible();
 
   const messages = await snackbarsDuring(page, async () => {
@@ -146,7 +152,7 @@ test("a cell edit reaches PostgreSQL, and is audited with its old and new value"
 
   expect(await changeLogCount()).toBe(auditBefore + 1);
   const audit = await apiRows(
-    "/change_log?order=p_id.desc&limit=1&select=column_changed,old_value,new_value",
+    "/change_log?order=p_id.desc&limit=1&select=column_changed,old_value,new_value"
   );
   expect(audit[0]?.["column_changed"]).toBe("first_name");
   expect(audit[0]?.["old_value"]).toBe("BEFORE");
@@ -169,7 +175,7 @@ test("a row selected for deletion is deleted on Submit", async ({ page }) => {
       rules: [
         { field: "actor_id", operator: "=", value: String(TEST_ACTOR_ID) },
       ],
-    }),
+    })
   );
   await openTable(page, "actor", `/?query=${query}`);
   await login(page);
@@ -182,8 +188,13 @@ test("a row selected for deletion is deleted on Submit", async ({ page }) => {
   // `rowSelectionModel`, which `DataTable` derives from its own change set, so Playwright's
   // `check()` assertion about the input's own `checked` property races the round trip
   // through React. The class on the row is the state that matters and is asserted next.
-  await page.locator(".MuiDataGrid-row .MuiCheckbox-root input").first().click();
-  await expect(page.locator(".MuiDataGrid-row.postgui-row--deleting")).toHaveCount(1);
+  await page
+    .locator(".MuiDataGrid-row .MuiCheckbox-root input")
+    .first()
+    .click();
+  await expect(
+    page.locator(".MuiDataGrid-row.postgui-row--deleting")
+  ).toHaveCount(1);
 
   const messages = await snackbarsDuring(page, async () => {
     await page.getByRole("button", { name: "Submit", exact: true }).click();
@@ -192,5 +203,7 @@ test("a row selected for deletion is deleted on Submit", async ({ page }) => {
   });
 
   expect(messages).not.toContain("Error committing CHANGE LOG!");
-  expect(await apiRows(`/actor?actor_id=eq.${String(TEST_ACTOR_ID)}`)).toHaveLength(0);
+  expect(
+    await apiRows(`/actor?actor_id=eq.${String(TEST_ACTOR_ID)}`)
+  ).toHaveLength(0);
 });

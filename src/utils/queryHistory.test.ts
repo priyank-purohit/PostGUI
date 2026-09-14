@@ -52,7 +52,7 @@ describe("fromLegacyEntry", () => {
       fromLegacyEntry([
         `${API_URL}/actor?and=(first_name.eq.PENELOPE)&limit=25000`,
         legacyRules,
-      ]),
+      ])
     ).toEqual({
       dbIndex: 0,
       table: "actor",
@@ -74,13 +74,13 @@ describe("fromLegacyEntry", () => {
 
   it("drops rules it cannot read rather than the whole entry", () => {
     expect(
-      fromLegacyEntry([`${API_URL}/actor?limit=10`, { nonsense: true }]),
+      fromLegacyEntry([`${API_URL}/actor?limit=10`, { nonsense: true }])
     ).toEqual({ dbIndex: 0, table: "actor", query: null });
   });
 
   it("drops a pair whose URL belongs to no configured database", () => {
     expect(
-      fromLegacyEntry(["https://somewhere.else/actor?limit=10", null]),
+      fromLegacyEntry(["https://somewhere.else/actor?limit=10", null])
     ).toBeNull();
   });
 
@@ -104,11 +104,11 @@ describe("readHistory", () => {
   it("reads both stores, legacy entries first because they are older", () => {
     localStorage.setItem(
       "localHistory",
-      JSON.stringify([[`${API_URL}/actor?limit=10`, null]]),
+      JSON.stringify([[`${API_URL}/actor?limit=10`, null]])
     );
     localStorage.setItem(
       "queryHistory",
-      JSON.stringify([{ dbIndex: 0, table: "film", query: null }]),
+      JSON.stringify([{ dbIndex: 0, table: "film", query: null }])
     );
 
     expect(readHistory().map((entry) => entry.table)).toEqual([
@@ -125,7 +125,7 @@ describe("readHistory", () => {
         { dbIndex: "zero", table: "actor", query: null },
         { table: "", query: null },
         { dbIndex: 0, table: "actor", query: null },
-      ]),
+      ])
     );
     expect(readHistory().map((entry) => entry.table)).toEqual([
       "film",
@@ -140,7 +140,7 @@ describe("readHistory", () => {
         { dbIndex: 0, table: "film", query: null },
         { dbIndex: 0, table: "actor", query: null },
         { dbIndex: 0, table: "film", query: null },
-      ]),
+      ])
     );
     expect(readHistory().map((entry) => entry.table)).toEqual([
       "actor",
@@ -160,11 +160,11 @@ describe("readHistory", () => {
   it("is emptied by clearHistory, both stores", () => {
     localStorage.setItem(
       "localHistory",
-      JSON.stringify([[`${API_URL}/actor?limit=10`, null]]),
+      JSON.stringify([[`${API_URL}/actor?limit=10`, null]])
     );
     localStorage.setItem(
       "queryHistory",
-      JSON.stringify([{ dbIndex: 0, table: "film", query: null }]),
+      JSON.stringify([{ dbIndex: 0, table: "film", query: null }])
     );
     clearHistory();
     expect(readHistory()).toEqual([]);
@@ -217,7 +217,7 @@ describe("queryLines", () => {
       queryLines({
         combinator: "and",
         rules: [{ field: "first_name", operator: "contains", value: "PE" }],
-      }),
+      })
     ).toEqual([{ depth: 0, text: "first_name contains PE" }]);
   });
 
@@ -229,7 +229,7 @@ describe("queryLines", () => {
           { field: "actor_id", operator: ">", value: "150" },
           { field: "last_name", operator: "=", value: "GUINESS" },
         ],
-      }),
+      })
     ).toEqual([
       { depth: 0, text: "OR" },
       { depth: 0, text: "actor_id > 150" },
@@ -251,7 +251,7 @@ describe("queryLines", () => {
             ],
           },
         ],
-      }),
+      })
     ).toEqual([
       { depth: 0, text: "AND" },
       { depth: 0, text: "first_name contains PE" },
@@ -266,7 +266,7 @@ describe("queryLines", () => {
       queryLines({
         combinator: "and",
         rules: [{ field: "last_update", operator: "notNull", value: "" }],
-      })[0]?.text,
+      })[0]?.text
     ).toBe("last_update is not null");
   });
 
@@ -284,8 +284,8 @@ describe("queryLines", () => {
             { field: "first_name", operator: "contains", value: "first_name" },
           ],
         },
-        (column) => (column === "first_name" ? "Given name" : column),
-      )[0]?.text,
+        (column) => (column === "first_name" ? "Given name" : column)
+      )[0]?.text
     ).toBe("Given name contains first_name");
   });
 });

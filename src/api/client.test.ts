@@ -37,20 +37,23 @@ function stubFetch(impl: FetchFn): void {
 /** Answer every request with one canned response. */
 function respondWith(
   body: string,
-  init: { status?: number; headers?: Record<string, string> } = {},
+  init: { status?: number; headers?: Record<string, string> } = {}
 ): Array<Request | string> {
   const seen: Array<Request | string> = [];
   stubFetch((input, requestInit) => {
     seen.push(
       typeof input === "string"
         ? input
-        : new Request(input instanceof Request ? input : String(input), requestInit),
+        : new Request(
+            input instanceof Request ? input : String(input),
+            requestInit
+          )
     );
     return Promise.resolve(
       new Response(body, {
         status: init.status ?? 200,
         headers: init.headers,
-      }),
+      })
     );
   });
   return seen;
@@ -90,7 +93,7 @@ describe("transport failures", () => {
         code: "42883",
         message: "Could not find the function public.primary_keys",
       }),
-      { status: 404 },
+      { status: 404 }
     );
     const failure = await failureFrom(() => fetchPrimaryKeys(BASE));
     expect(failure.kind).toBe("missing");
@@ -101,8 +104,11 @@ describe("transport failures", () => {
 
   it("classifies 401/403 as `unauthorized`, keeping the server's own message", async () => {
     respondWith(
-      JSON.stringify({ code: "42501", message: "permission denied for function" }),
-      { status: 403 },
+      JSON.stringify({
+        code: "42501",
+        message: "permission denied for function",
+      }),
+      { status: 403 }
     );
     const failure = await failureFrom(() => fetchPrimaryKeys(BASE));
     expect(failure.kind).toBe("unauthorized");
@@ -127,11 +133,11 @@ describe("transport failures", () => {
     stubFetch(() => {
       controller.abort();
       return Promise.reject(
-        new DOMException("The operation was aborted.", "AbortError"),
+        new DOMException("The operation was aborted.", "AbortError")
       );
     });
     const failure = await failureFrom(() =>
-      fetchOpenApiDocument(BASE, { signal: controller.signal }),
+      fetchOpenApiDocument(BASE, { signal: controller.signal })
     );
     expect(failure.kind).toBe("aborted");
   });
@@ -165,7 +171,7 @@ describe("shape failures", () => {
 describe("successful requests", () => {
   it("parses and returns primary keys", async () => {
     respondWith(
-      JSON.stringify([{ table: "actor", primary_keys: ["actor_id"] }]),
+      JSON.stringify([{ table: "actor", primary_keys: ["actor_id"] }])
     );
     await expect(fetchPrimaryKeys(BASE)).resolves.toEqual([
       { table: "actor", primary_keys: ["actor_id"] },
@@ -184,26 +190,27 @@ describe("successful requests", () => {
   it("accepts both PostgREST login shapes", async () => {
     respondWith(JSON.stringify({ token: "a.b.c", tokenExpiry: 111 }));
     await expect(
-      login(BASE, { email: "a@b.c", password: "x" }),
+      login(BASE, { email: "a@b.c", password: "x" })
     ).resolves.toEqual({ token: "a.b.c", tokenExpiry: 111 });
 
     restore?.();
     respondWith(JSON.stringify([{ token: "d.e.f", tokenExpiry: 222 }]));
     await expect(
-      login(BASE, { email: "a@b.c", password: "x" }),
+      login(BASE, { email: "a@b.c", password: "x" })
     ).resolves.toEqual({ token: "d.e.f", tokenExpiry: 222 });
   });
 
   it("validates the rows returned by insert, patch and delete too", async () => {
     respondWith(JSON.stringify([{ actor_id: 9, first_name: "NEW" }]));
-    await expect(insertRows(`${BASE}/actor`, { first_name: "NEW" })).resolves
-      .toHaveLength(1);
     await expect(
-      patchRows(`${BASE}/actor?actor_id=eq.9`, { first_name: "NEW" }),
+      insertRows(`${BASE}/actor`, { first_name: "NEW" })
     ).resolves.toHaveLength(1);
-    await expect(deleteRows(`${BASE}/actor?actor_id=eq.9`)).resolves.toHaveLength(
-      1,
-    );
+    await expect(
+      patchRows(`${BASE}/actor?actor_id=eq.9`, { first_name: "NEW" })
+    ).resolves.toHaveLength(1);
+    await expect(
+      deleteRows(`${BASE}/actor?actor_id=eq.9`)
+    ).resolves.toHaveLength(1);
   });
 });
 

@@ -29,7 +29,7 @@ async function loginToken(): Promise<string> {
     throw new Error(
       `The backend is up but login() failed (HTTP ${String(response.status)}).\n` +
         `The JWT secret is written at init, so a changed JWT_SECRET desynchronises\n` +
-        `Postgres and PostgREST. Re-initialise it:\n${HINT_RESET}`,
+        `Postgres and PostgREST. Re-initialise it:\n${HINT_RESET}`
     );
   }
   // PostgREST returns either `{token}` or `[{token}]` depending on the version and the
@@ -52,7 +52,7 @@ export default async function globalSetup(): Promise<void> {
   if (!ok) {
     throw new Error(
       `PostGUI's end-to-end suite needs the local PostgreSQL + PostgREST stack at\n` +
-        `${POSTGREST_URL}, and nothing answered. Start it with:\n${HINT_UP}\n`,
+        `${POSTGREST_URL}, and nothing answered. Start it with:\n${HINT_UP}\n`
     );
   }
 
@@ -65,7 +65,7 @@ export default async function globalSetup(): Promise<void> {
       `The backend is up but has no \`change_log\` table, so every successful row write\n` +
         `will report "Error committing CHANGE LOG!" and e2e/edit.spec.ts will fail.\n` +
         `It is created by .claude/backend/sql/70-change-log.sql, which only runs on an\n` +
-        `empty volume. Re-initialise:\n${HINT_RESET}\n`,
+        `empty volume. Re-initialise:\n${HINT_RESET}\n`
     );
   }
 }

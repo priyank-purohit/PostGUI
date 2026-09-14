@@ -158,8 +158,8 @@ export default class Auth {
       if (session.tokenExpiry <= Date.now()) {
         this.fail(
           `The database returned a session that had already expired (${new Date(
-            session.tokenExpiry,
-          ).toISOString()}). Check the server's clock and its login() function.`,
+            session.tokenExpiry
+          ).toISOString()}). Check the server's clock and its login() function.`
         );
         return;
       }
@@ -173,7 +173,7 @@ export default class Auth {
       this.fail(
         failure === null
           ? `Login failed: ${error instanceof Error ? error.message : String(error)}`
-          : describeFailure(failure, "login"),
+          : describeFailure(failure, "login")
       );
     }
   }

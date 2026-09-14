@@ -23,7 +23,7 @@ import App from "./components/App";
 const container = document.getElementById("root");
 if (container === null) {
   throw new Error(
-    'PostGUI cannot start: index.html has no <div id="root"> to render into.',
+    'PostGUI cannot start: index.html has no <div id="root"> to render into.'
   );
 }
 
@@ -43,5 +43,5 @@ if (container === null) {
 createRoot(container).render(
   <StrictMode>
     <App />
-  </StrictMode>,
+  </StrictMode>
 );

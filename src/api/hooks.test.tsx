@@ -30,10 +30,12 @@ const BASE_URL = "http://localhost:3001";
 let client: QueryClient;
 
 /** A fresh client per test, so one test's cache cannot answer the next one's question. */
-function wrapper({ children }: { children: React.ReactNode }): React.ReactElement {
-  return (
-    <QueryClientProvider client={client}>{children}</QueryClientProvider>
-  );
+function wrapper({
+  children,
+}: {
+  children: React.ReactNode;
+}): React.ReactElement {
+  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }
 
 const originalFetch = globalThis.fetch;
@@ -51,10 +53,9 @@ afterEach(() => {
 
 describe("Read<T>", () => {
   it("is skipped, not pending, when config switches the endpoint off", () => {
-    const { result } = renderHook(
-      () => useForeignKeys(BASE_URL, null, false),
-      { wrapper },
-    );
+    const { result } = renderHook(() => useForeignKeys(BASE_URL, null, false), {
+      wrapper,
+    });
 
     expect(result.current.status).toBe("skipped");
     // Skipped is settled: nothing is coming, so a caller waiting for all three reads
@@ -73,7 +74,7 @@ describe("Read<T>", () => {
   it("reaches success with the parsed rows", async () => {
     const { result } = renderHook(
       () => usePrimaryKeys(BASE_URL, "test.jwt.token", true),
-      { wrapper },
+      { wrapper }
     );
 
     expect(result.current.status).toBe("pending");
@@ -93,7 +94,7 @@ describe("Read<T>", () => {
 
     const { result } = renderHook(
       () => usePrimaryKeys(BASE_URL, "test.jwt.token", true),
-      { wrapper },
+      { wrapper }
     );
 
     await waitFor(() => {
@@ -110,7 +111,7 @@ describe("Read<T>", () => {
 
     const { result } = renderHook(
       () => usePrimaryKeys(BASE_URL, "test.jwt.token", true),
-      { wrapper },
+      { wrapper }
     );
 
     await waitFor(() => {
@@ -147,7 +148,7 @@ describe("what the cache does for the components", () => {
     globalThis.fetch = () => {
       calls += 1;
       return Promise.resolve(
-        new Response(JSON.stringify({ swagger: "2.0", definitions: {} })),
+        new Response(JSON.stringify({ swagger: "2.0", definitions: {} }))
       );
     };
 
@@ -157,7 +158,7 @@ describe("what the cache does for the components", () => {
         useOpenApiDocument(BASE_URL, null),
         useOpenApiDocument(BASE_URL, null),
       ],
-      { wrapper },
+      { wrapper }
     );
 
     await waitFor(() => {
@@ -175,13 +176,13 @@ describe("what the cache does for the components", () => {
     globalThis.fetch = () => {
       calls += 1;
       return Promise.resolve(
-        new Response(JSON.stringify({ swagger: "2.0", definitions: {} })),
+        new Response(JSON.stringify({ swagger: "2.0", definitions: {} }))
       );
     };
 
     const { result, rerender } = renderHook(
       ({ jwt }: { jwt: Nullable<string> }) => useOpenApiDocument(BASE_URL, jwt),
-      { wrapper, initialProps: initialJwt },
+      { wrapper, initialProps: initialJwt }
     );
     await waitFor(() => {
       expect(result.current.status).toBe("success");
@@ -201,10 +202,9 @@ describe("what the cache does for the components", () => {
   it("aborts the in-flight request when the last observer unmounts", async () => {
     const signals = hangingFetch();
 
-    const { unmount } = renderHook(
-      () => useOpenApiDocument(BASE_URL, null),
-      { wrapper },
-    );
+    const { unmount } = renderHook(() => useOpenApiDocument(BASE_URL, null), {
+      wrapper,
+    });
 
     await waitFor(() => {
       expect(signals).toHaveLength(1);
