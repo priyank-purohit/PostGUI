@@ -14,7 +14,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "lint": "eslint . --max-warnings 2072",
+    "lint": "eslint . --max-warnings 1491",
     "format": "biome format --write .",
     "format:check": "biome format ."
   },
@@ -22,8 +22,6 @@
     "@material-ui/core": "^4.10.0",
     "@material-ui/icons": "^4.9.1",
     "@tanstack/react-query": "^5.102.8",
-    "axios": "^0.21.1",
-    "axios-cancel": "^0.2.2",
     "dot": "^1.1.3",
     "downloadjs": "^1.4.7",
     "jQuery-QueryBuilder": "2.5.2",

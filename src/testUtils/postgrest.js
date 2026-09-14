@@ -2,8 +2,10 @@
  * A tiny stand-in for a PostgREST server.
  *
  * Deliberately framework-agnostic: no `jest.mock()`, no `msw`, nothing that had to be
- * re-learned when this suite moved from jest to Vitest in batch 2. Network faking is done
- * through axios's own `adapter` hook, which both runners leave alone.
+ * re-learned when this suite moved from jest to Vitest in batch 2. Batch 2 faked the
+ * network through axios's own `adapter` hook; batch 3 replaced axios with `fetch` +
+ * `AbortController`, so this now swaps `globalThis.fetch` for a function. Still a plain
+ * assignment, still no runner-specific API.
  *
  * Fixture shapes are copied from a real pagila-backed PostgREST instance
  * (see .claude/skills/backend-dev), trimmed to two tables.
@@ -101,64 +103,69 @@ export const ACTOR_ROWS = [
   },
 ];
 
-/** POST /rpc/login -- Auth.js reads `token` and `tokenExpiry`. */
+/**
+ * POST /rpc/login.
+ *
+ * `tokenExpiry` is a *millisecond epoch*, not a duration: `Auth.isAuthenticated()`
+ * compares it against `Date.now()`. Batch 2's fixture said `3600`, which is neither --
+ * it parsed, but it was already 1970, so this fixture described a login that could never
+ * succeed. api/schemas.ts now requires the field and Auth rejects an expired one, which
+ * is what turned the wrong value into something visible.
+ */
 export const LOGIN_RESPONSE = {
   token: "test.jwt.token",
-  tokenExpiry: 3600,
+  tokenExpiry: Date.now() + 60 * 60 * 1000,
 };
 
-function respond(config, data, headers) {
-  return {
-    data: data,
+function respond(data, headers) {
+  return new Response(JSON.stringify(data), {
     status: 200,
     statusText: "OK",
-    headers: headers || {},
-    config: config,
-    request: {},
-  };
+    headers: { "Content-Type": "application/json", ...(headers || {}) },
+  });
 }
 
 /**
- * Routes one axios request to a canned PostgREST response.
+ * Routes one request to a canned PostgREST response.
  * Anything unrecognised resolves to `[]` rather than rejecting, so a component that
  * grew a new call does not fail the smoke test with a misleading network error.
  */
-export function routeRequest(config) {
-  var url = String(config.url || "");
-  var path = url.replace(/^https?:\/\/[^/]+/, "");
+export function routeRequest(url) {
+  var path = String(url).replace(/^https?:\/\/[^/]+/, "");
 
   if (/\/rpc\/foreign_keys/.test(path)) {
-    return respond(config, FOREIGN_KEYS);
+    return respond(FOREIGN_KEYS);
   }
   if (/\/rpc\/primary_keys/.test(path)) {
-    return respond(config, PRIMARY_KEYS);
+    return respond(PRIMARY_KEYS);
   }
   if (/\/rpc\/login/.test(path)) {
-    return respond(config, LOGIN_RESPONSE);
+    return respond(LOGIN_RESPONSE);
   }
   if (path === "" || path === "/") {
-    return respond(config, OPENAPI);
+    return respond(OPENAPI);
   }
   if (/^\/actor/.test(path)) {
-    return respond(config, ACTOR_ROWS, {
+    return respond(ACTOR_ROWS, {
       "content-range": "0-1/" + ACTOR_ROWS.length,
     });
   }
-  return respond(config, [], { "content-range": "*/0" });
+  return respond([], { "content-range": "*/0" });
 }
 
 /**
- * Swaps axios's adapter for the fake one. Returns a restore function.
- * Every component reaches the network through the default axios instance
- * (`import axios from "axios"`), so one swap covers all of them.
+ * Swaps `globalThis.fetch` for the fake one. Returns a restore function.
+ * Every component reaches the network through `src/api/client.ts`, which uses the
+ * global `fetch`, so one swap covers all of them.
  */
-export function installPostgrestMock(axios) {
-  var previous = axios.defaults.adapter;
-  axios.defaults.adapter = function (config) {
-    return Promise.resolve(routeRequest(config));
+export function installPostgrestMock() {
+  var previous = globalThis.fetch;
+  globalThis.fetch = function (input) {
+    var url = typeof input === "string" ? input : input.url;
+    return Promise.resolve(routeRequest(url));
   };
   return function restore() {
-    axios.defaults.adapter = previous;
+    globalThis.fetch = previous;
   };
 }
 

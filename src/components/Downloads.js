@@ -1,5 +1,4 @@
 import React, { Component } from "react";
-import axios from "axios";
 
 import Button from "@material-ui/core/Button";
 import Paper from "@material-ui/core/Paper";
@@ -32,6 +31,9 @@ import progressGif from "../resources/progress.gif";
 const timeout = 2000;
 const maxRowsInDownload = 2500000;
 
+import { failureOf } from "../api/errors";
+import { describeFailure } from "../api/messages";
+import { isCancellation, queryRows } from "../api/queries";
 import * as lib from "../utils/library";
 import json2csv from "json2csv";
 import * as js2xmlparser from "js2xmlparser";
@@ -746,28 +748,25 @@ export default class Downloads extends Component {
   };
 
   fetchOutput(url) {
-    let preparedHeaders = {};
-    if (this.state.batchDownloadCheckBox === true) {
-      preparedHeaders = {
-        Range:
-          String(this.state.batchDownloadLowerNum) +
+    const batched = this.state.batchDownloadCheckBox === true;
+    const token =
+      this.props.isLoggedIn && this.props.token ? this.props.token : null;
+
+    queryRows(url, {
+      token,
+      // A batched download asks for a byte range and an exact count; an unbatched one
+      // takes PostgREST's default estimate.
+      exactCount: batched,
+      range: batched
+        ? String(this.state.batchDownloadLowerNum) +
           "-" +
-          String(this.state.batchDownloadUpperNum - 1),
-        Accept: "application/json",
-        Prefer: "count=exact",
-      };
-    }
-
-    if (this.props.isLoggedIn && this.props.token) {
-      preparedHeaders["Authorization"] = "Bearer " + this.props.token;
-    }
-
-    axios
-      .get(url, { headers: preparedHeaders, requestId: "qbAxiosReq" })
-      .then((response) => {
+          String(this.state.batchDownloadUpperNum - 1)
+        : null,
+    })
+      .then((result) => {
         this.setState(
           {
-            dataFull: response.data,
+            dataFull: result.rows,
             submitLoading: false,
             submitError: false,
             submitSuccess: true,
@@ -793,13 +792,21 @@ export default class Downloads extends Component {
         );
       })
       .catch((error) => {
-        console.error("HTTP Req:", error);
+        if (isCancellation(error)) {
+          return;
+        }
+        const failure = failureOf(error);
         this.setState(
           {
             dataFull: [],
             submitLoading: false,
             submitSuccess: true,
             submitError: true, // both true implies request successfully reported an error
+            snackBarVisibility: failure !== null,
+            snackBarMessage:
+              failure === null
+                ? String(error)
+                : describeFailure(failure, "rows"),
           },
           () => {
             this.timer = setTimeout(() => {
@@ -807,8 +814,9 @@ export default class Downloads extends Component {
                 submitLoading: false,
                 submitSuccess: false,
                 submitError: false,
+                snackBarVisibility: false,
               });
-            }, timeout);
+            }, timeout * 4);
           }
         );
       });

@@ -24,7 +24,9 @@
  * and `QueryClientProvider` (`createContext` + `useEffect`) do not, which is why this is
  * safe today and why no `useQuery` may be added before batch 4 lands React 18.
  */
-import { QueryClient } from "@tanstack/react-query";
+import { CancelledError, QueryClient } from "@tanstack/react-query";
+
+import { isAborted } from "./errors";
 
 import {
   fetchForeignKeys,
@@ -121,6 +123,18 @@ export function queryRows(
     queryFn: ({ signal }) => fetchRows(url, { ...options, signal }),
     staleTime: 0,
   });
+}
+
+/**
+ * True for both ways a request can end because someone asked it to.
+ *
+ * There are two, and missing either one produces an unhandled rejection: the client
+ * throws `ApiError { kind: "aborted" }` when `fetch` sees an aborted signal, and
+ * TanStack Query rejects the *outer* promise with its own `CancelledError` when
+ * `cancelQueries` gets there first. Neither is a fault worth reporting.
+ */
+export function isCancellation(error: unknown): boolean {
+  return error instanceof CancelledError || isAborted(error);
 }
 
 /** Aborts any in-flight row request. Replaces `axios.cancel("qbAxiosReq")`. */

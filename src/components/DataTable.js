@@ -10,12 +10,14 @@ import EditCard from "./EditCard.js";
 
 import Grid from "@material-ui/core/Grid";
 
-import axios from "axios";
 import "react-table/react-table.css";
 
 import checkboxHOC from "react-table/lib/hoc/selectTable";
 let CheckboxTable = checkboxHOC(ReactTable);
 
+import { deleteRows, insertRows, patchRows } from "../api/client";
+import { failureOf } from "../api/errors";
+import { describeFailure } from "../api/messages";
 import * as lib from "../utils/library";
 
 export default class DataTable extends Component {
@@ -182,6 +184,11 @@ export default class DataTable extends Component {
     });
   }
 
+  /** The JWT to send with a write, or null for the anonymous role. */
+  token() {
+    return this.props.isLoggedIn && this.props.token ? this.props.token : null;
+  }
+
   // Given a COLUMN and KEY, toggles the error code for a change (when server responds with error)
   setChangeError(column, key, error, errorResp) {
     let tempChanges = this.state.editFeatureChangesMade;
@@ -235,15 +242,9 @@ export default class DataTable extends Component {
     changeLogPostReqBody["notes"] = notes;
     changeLogPostReqBody["user_name"] = userName; // TODO: This will change after LOGIN SYSTEM is developed.
 
-    let preparedHeaders = { Prefer: "return=representation" };
-    if (this.props.isLoggedIn && this.props.token) {
-      preparedHeaders["Authorization"] = "Bearer " + this.props.token;
-    }
-
-    axios
-      .post(changeLogURL, changeLogPostReqBody, { headers: preparedHeaders })
-      .then((response) => {
-        //console.info("Change Log POST Successful:" + JSON.stringify(response));
+    insertRows(changeLogURL, changeLogPostReqBody, { token: this.token() })
+      .then(() => {
+        //console.info("Change Log POST Successful");
       })
       .catch((error) => {
         // Show error in Snack-Bar
@@ -304,24 +305,10 @@ export default class DataTable extends Component {
             this.primaryKeyAsUrlParam(primaryKey) +
             ")";
 
-          // Patch HTTP request
-          let patchReqBody = {};
-          patchReqBody[columnChanged] = newValue;
-
-          let preparedHeaders = { Prefer: "return=representation" };
-          if (this.props.isLoggedIn && this.props.token) {
-            preparedHeaders["Authorization"] = "Bearer " + this.props.token;
-          }
-
           // Send the Request and check its response:
           // PATCH the request
-          axios
-            .patch(
-              url,
-              { [columnChanged]: newValue },
-              { headers: preparedHeaders }
-            )
-            .then((response) => {
+          patchRows(url, { [columnChanged]: newValue }, { token: this.token() })
+            .then(() => {
               this.deleteChange(columnChanged, keyChanged, true); // true => do not restore original value when deleting change
 
               // Add an entry to the database's change log
@@ -338,18 +325,23 @@ export default class DataTable extends Component {
               );
             })
             .catch((error) => {
+              const failure = failureOf(error);
               console.error("PATCH ERROR RESP:" + String(error));
               this.setChangeError(
                 columnChanged,
                 keyChanged,
                 true,
-                error.response.data
+                failure && failure.kind !== "unreachable" && failure.kind !== "malformed"
+                  ? failure.body
+                  : null
               );
               // Show error in Snack-Bar
               this.setState(
                 {
                   snackBarVisibility: true,
-                  snackBarMessage: "Database update failed.",
+                  snackBarMessage: failure
+                    ? describeFailure(failure, "rows")
+                    : "Database update failed.",
                 },
                 () => {
                   this.timer = setTimeout(() => {
@@ -372,15 +364,9 @@ export default class DataTable extends Component {
             this.primaryKeyAsUrlParam(primaryKey) +
             ")";
 
-          let preparedHeaders = { Prefer: "return=representation" };
-          if (this.props.isLoggedIn && this.props.token) {
-            preparedHeaders["Authorization"] = "Bearer " + this.props.token;
-          }
-
           // Send the DELETE request and check response
-          axios
-            .delete(url, { headers: preparedHeaders })
-            .then((response) => {
+          deleteRows(url, { token: this.token() })
+            .then(() => {
               // Add an entry to the database's change log
               let oldRow = null;
               let needle = [];
@@ -410,13 +396,23 @@ export default class DataTable extends Component {
               this.deleteChange("id", keyChanged, "delete");
             })
             .catch((error) => {
+              const failure = failureOf(error);
               console.error("ERROR RESP: " + String(error));
-              this.setChangeError("id", keyChanged, true, error.response.data);
+              this.setChangeError(
+                "id",
+                keyChanged,
+                true,
+                failure && failure.kind !== "unreachable" && failure.kind !== "malformed"
+                  ? failure.body
+                  : null
+              );
               // Show error in Snack-Bar
               this.setState(
                 {
                   snackBarVisibility: true,
-                  snackBarMessage: "Row delete request failed.",
+                  snackBarMessage: failure
+                    ? describeFailure(failure, "rows")
+                    : "Row delete request failed.",
                 },
                 () => {
                   this.timer = setTimeout(() => {
@@ -453,8 +449,22 @@ export default class DataTable extends Component {
     }
   }
 
-  // Renders an editable cell + manages changes made to it using helpers
+  /**
+   * Renders an editable cell + manages changes made to it using helpers.
+   *
+   * Bug 3. This used to paint the cell with
+   * `dangerouslySetInnerHTML={{ __html: this.state.data[i][col] }}` -- raw column values
+   * from someone else's database, injected into the DOM as markup. Any row containing
+   * `<img src=x onerror=...>` executed it, in a tool whose entire purpose is to point at
+   * databases you do not control. The value is a React text child now, so the DOM sees
+   * text and the browser escapes it.
+   *
+   * The read side changed with it: `e.target.innerHTML` became `e.target.textContent`.
+   * That is what removes the round trip -- the old code wrote markup in and read markup
+   * back out, so a value containing `&` or `<` was silently rewritten on every edit.
+   */
   renderEditableCell(cellInfo) {
+    const rawValue = this.state.data[cellInfo.index][cellInfo.column.id];
     return (
       <div
         style={{
@@ -472,7 +482,7 @@ export default class DataTable extends Component {
           let changedColumnName = cellInfo.column.id;
           //let oldRow = JSON.stringify(this.state.data[changedRowIndex]);
           let oldCellValue = data[changedRowIndex][changedColumnName];
-          let newCellValue = e.target.innerHTML;
+          let newCellValue = e.target.textContent;
 
           // Data type assignment for newValue based on the data type of oldValue
           // TODO: this should be done when a change is detected?
@@ -492,8 +502,11 @@ export default class DataTable extends Component {
           if (
             String(oldCellValue) !== String(newCellValue) &&
             !(String(oldCellValue) === "null" && String(newCellValue) === "") &&
-            String(newCellValue).indexOf("<br>") < 0 &&
-            String(newCellValue).indexOf("<div>") < 0
+            // Was a test for "<br>" and "<div>": contenteditable inserts those when the
+            // user presses Enter, and reading innerHTML picked them up. textContent
+            // reports the same thing as a newline, so test for that instead -- which
+            // also stops a value that legitimately contains "<br>" being rejected.
+            !/[\r\n]/.test(String(newCellValue))
           ) {
             let changedRowPk = {};
             let changedRowPkStr = "";
@@ -560,10 +573,9 @@ export default class DataTable extends Component {
             });
           }
         }}
-        dangerouslySetInnerHTML={{
-          __html: this.state.data[cellInfo.index][cellInfo.column.id],
-        }}
-      />
+      >
+        {rawValue === null || rawValue === undefined ? "" : String(rawValue)}
+      </div>
     );
   }
 

@@ -8,6 +8,7 @@ import ReactDOM from 'react-dom';
 import Snackbar from '@material-ui/core/Snackbar';
 
 import { queryClient } from '../api/queries';
+import { OpenApiDefinitions, PrimaryKeyEntry } from '../api/schemas';
 import { INITIAL_ROW_LIMIT } from '../data/constants';
 import { IConfigDatabase } from '../data/models/configModel';
 import Auth from './Auth';
@@ -34,8 +35,8 @@ interface IAppState {
   leftPaneVisibility: boolean;
   historyPaneVisibility: boolean;
   searchTerm: string;
-  dbSchemaDefinitions: Nullable<string>;
-  dbPkInfo: Nullable<string>;
+  dbSchemaDefinitions: Nullable<OpenApiDefinitions>;
+  dbPkInfo: Nullable<Array<PrimaryKeyEntry>>;
   userName: string;
   token: Nullable<string>;
   isLoggedIn: boolean;
@@ -243,13 +244,13 @@ export default class Layout extends React.Component<IAppProps, IAppState> {
     });
   }
 
-  changeDbSchemaDefinitions(newDefinitions: string) {
+  changeDbSchemaDefinitions(newDefinitions: OpenApiDefinitions) {
     this.setState({
       dbSchemaDefinitions: newDefinitions
     });
   }
 
-  changeDbPkInfo(pkInfo: string) {
+  changeDbPkInfo(pkInfo: Array<PrimaryKeyEntry>) {
     this.setState({
       dbPkInfo: pkInfo
     });

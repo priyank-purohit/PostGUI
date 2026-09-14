@@ -71,27 +71,30 @@ const houseRules = {
 };
 
 /**
- * The seven TypeScript files that predate this programme.
+ * The TypeScript files that predate this programme.
  *
  * The batch-2 plan assumed the untyped/typed split matched the .js/.ts split, and that
- * only the .js files would need a warning-level grace period. It does not: five of these
- * seven are 2019 code that happens to carry a .tsx extension, and under strictTypeChecked
- * they produce 350 findings between them -- the majority in the `no-unsafe-*` /
+ * only the .js files would need a warning-level grace period. It does not: most of these
+ * are 2019 code that happens to carry a .tsx extension, and under strictTypeChecked they
+ * produced 350 findings between them -- the majority in the `no-unsafe-*` /
  * `no-explicit-any` family, i.e. exactly the work batches 3 and 10 exist to do.
  *
  * So they get the same treatment as the .js files: reported, counted, not a gate. The
  * list is explicit rather than a glob, so any *new* .ts/.tsx file is held to the full
  * standard from its first line, and the rule list below is exactly what these files trip
  * today, so a *new* kind of violation in one of them still errors.
+ *
+ * Batch 3 removed two entries. `src/utils/library.ts` came off because typing the
+ * config accessors against a Zod schema took it from 114 findings to zero, and
+ * `src/components/LeftPane.tsx` came off because DbSchema became TypeScript and its
+ * props could stop being `Function`. Both are now held to the full standard.
  */
 const legacyTypeScriptFiles = [
   "src/components/App.tsx",
   "src/components/DbPicker.tsx",
   "src/components/HistoryPane.tsx",
-  "src/components/LeftPane.tsx",
   "src/components/LoginDialog.tsx",
   "src/components/SubmitButton.tsx",
-  "src/utils/library.ts",
 ];
 
 /** Rules the files above violate today. Batch 10 deletes these entries one by one. */
@@ -110,7 +113,6 @@ const legacyTypeScriptRules = [
   "@typescript-eslint/no-unsafe-function-type",
   "@typescript-eslint/no-unsafe-member-access",
   "@typescript-eslint/no-unsafe-return",
-  "@typescript-eslint/no-unused-vars",
   "@typescript-eslint/restrict-plus-operands",
   "@typescript-eslint/unbound-method",
   "no-var",

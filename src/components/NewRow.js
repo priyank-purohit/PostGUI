@@ -11,8 +11,10 @@ import withMobileDialog from "@material-ui/core/withMobileDialog";
 import TextField from "@material-ui/core/TextField";
 import { Divider, Paper } from "@material-ui/core";
 
-import axios from "axios";
 
+import { insertRows } from "../api/client";
+import { failureOf } from "../api/errors";
+import { describeFailure } from "../api/messages";
 import * as lib from "../utils/library";
 
 class ResponsiveDialog extends React.Component {
@@ -147,23 +149,36 @@ class ResponsiveDialog extends React.Component {
         postReqBody[column] = value;
       }
 
-      let preparedHeaders = { Prefer: "return=representation" };
-      if (this.props.isLoggedIn && this.props.token) {
-        preparedHeaders["Authorization"] = "Bearer " + this.props.token;
-      }
+      const token =
+        this.props.isLoggedIn && this.props.token ? this.props.token : null;
 
-      axios
-        .post(newRowURL, postReqBody, { headers: preparedHeaders })
-        .then((response) => {
-          this.commitToChangeLog(response.data);
-          this.props.insertNewRow(response.data);
+      insertRows(newRowURL, postReqBody, { token })
+        .then((rows) => {
+          this.commitToChangeLog(rows);
+          this.props.insertNewRow(rows);
           this.handleReset();
           this.props.handleNewRowClick(false);
         })
         .catch((error) => {
+          // The error pane below renders state.error.data.{code,message,details},
+          // which is PostgREST's own error body. api/errors.ts parses it into
+          // `failure.body`; a transport or shape failure has no such body, so it
+          // gets the one-line explanation instead.
+          const failure = failureOf(error);
           this.setState(
             {
-              error: error.response,
+              error: {
+                data:
+                  failure && failure.kind !== "unreachable" && failure.kind !== "malformed"
+                    ? failure.body
+                    : {
+                        code: failure ? failure.kind : "unknown",
+                        message: failure
+                          ? describeFailure(failure, "rows")
+                          : String(error),
+                        details: null,
+                      },
+              },
             },
             () => {
               let element = document.getElementById("errorPaper");

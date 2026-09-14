@@ -8,6 +8,9 @@ const noop = () => undefined;
 const props = {
   leftPaneVisibility: true,
   dbIndex: 0,
+  table: "",
+  searchTerm: "",
+  token: null,
   changeSearchTerm: noop,
   changeDbIndex: noop,
   changeTable: noop,

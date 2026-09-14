@@ -1,6 +1,4 @@
 import React, { Component } from "react";
-import axios from "axios";
-import axiosCancel from "axios-cancel";
 import Paper from "@material-ui/core/Paper";
 import CardHeader from "@material-ui/core/CardHeader";
 import Snackbar from "@material-ui/core/Snackbar";
@@ -21,15 +19,14 @@ import RightPaneChips from "./RightPaneChips.js";
 import "../styles/QueryBuilder.css";
 
 import $ from "../vendor/queryBuilder";
+import { failureOf } from "../api/errors";
+import { describeFailure } from "../api/messages";
+import { cancelRowQueries, isCancellation, queryRows } from "../api/queries";
 import * as lib from "../utils/library";
 const defaultRules = lib.getQBRules();
 
 const timeout = 2000;
 const maxRowsInOutput = 250000;
-
-axiosCancel(axios, {
-  debug: false, // default
-});
 
 export default class RightPane extends Component {
   constructor(props) {
@@ -195,8 +192,10 @@ export default class RightPane extends Component {
 
   componentWillUnmount() {
     $(this.refs.queryBuilder).queryBuilder("destroy");
-    axios.cancel("qbAxiosReq");
-    axios.cancelAll();
+    // Was axios.cancel("qbAxiosReq") + axios.cancelAll(), which needed the axios-cancel
+    // plugin installed onto the global axios instance at this module's scope. See
+    // src/api/queries.ts.
+    cancelRowQueries();
   }
 
   // Creates the QB on first render with default table (error msg for now)
@@ -455,43 +454,26 @@ export default class RightPane extends Component {
     // Get rid of the timer
     clearTimeout(this.timer);
     this.timer = null;
-    let preparedHeaders = {};
-    if (this.state.exactRowCount === true && skipFullCount === false) {
-      preparedHeaders["Prefer"] = "count=exact";
-    } else {
-      preparedHeaders["Prefer"] = "count=estimated";
-    }
 
-    if (this.props.isLoggedIn && this.props.token) {
-      preparedHeaders["Authorization"] = "Bearer " + this.props.token;
-    }
+    const exactCount =
+      this.state.exactRowCount === true && skipFullCount === false;
+    const token =
+      this.props.isLoggedIn && this.props.token ? this.props.token : null;
 
-    axios
-      .get(url, { headers: preparedHeaders, requestId: "qbAxiosReq" })
-      .then((response) => {
+    queryRows(url, { exactCount, token })
+      .then((result) => {
         let responseRows = null;
         let totalRows = null;
-        if (
-          response.headers["content-range"] !== undefined &&
-          response.headers["content-range"] !== null
-        ) {
+        if (result.contentRange !== null) {
           responseRows =
             1 +
-            parseInt(
-              response.headers["content-range"]
-                .replace("/*", "")
-                .replace("0-", ""),
-              10
-            );
-          totalRows = parseInt(
-            response.headers["content-range"].replace(/0-\d*\//, ""),
-            10
-          );
+            parseInt(result.contentRange.replace("/*", "").replace("0-", ""), 10);
+          totalRows = parseInt(result.contentRange.replace(/0-\d*\//, ""), 10);
         }
 
         this.setState(
           {
-            rawData: response.data,
+            rawData: result.rows,
             rows: responseRows,
             totalRows: totalRows,
             submitLoading: false,
@@ -510,7 +492,11 @@ export default class RightPane extends Component {
         );
       })
       .catch((error) => {
-        console.error("HTTP Req:", error);
+        // Cancelling is what the Cancel button does; it is not an error.
+        if (isCancellation(error)) {
+          return;
+        }
+        const failure = failureOf(error);
         this.setState(
           {
             rawData: [],
@@ -518,6 +504,11 @@ export default class RightPane extends Component {
             submitLoading: false,
             submitSuccess: true,
             submitError: true, // both true implies request successfully reported an error
+            snackBarVisibility: failure !== null,
+            snackBarMessage:
+              failure === null
+                ? String(error)
+                : describeFailure(failure, "rows"),
           },
           () => {
             this.timer = setTimeout(() => {
@@ -525,16 +516,16 @@ export default class RightPane extends Component {
                 submitLoading: false,
                 submitSuccess: false,
                 submitError: false,
+                snackBarVisibility: false,
               });
-            }, timeout);
+            }, timeout * 4);
           }
         );
       });
   }
 
   handleSubmitButtonClickCancelQuery() {
-    axios.cancel("qbAxiosReq");
-    axios.cancelAll();
+    cancelRowQueries();
   }
 
   // Allows NewRow.js to insert a new row to state.rawData

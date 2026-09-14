@@ -2,29 +2,36 @@ import React from 'react';
 
 import Divider from '@material-ui/core/Divider';
 
+import { OpenApiDefinitions, PrimaryKeyEntry } from '../api/schemas';
 import DbPicker from './DbPicker';
-import DbSchema from './DbSchema.js';
+import DbSchema from './DbSchema';
 
 
+// These used to be `Function`, which is the same as `any` for anything that has to pass
+// them on. DbSchema is TypeScript now and declares what it actually needs, so they are
+// spelled out here too -- and `table`, `searchTerm` and `token` are declared rather than
+// arriving unannounced through `{...this.state}`.
 interface ILeftPaneProps {
   leftPaneVisibility: boolean;
   dbIndex: number;
+  table: string;
+  searchTerm: string;
+  token: Nullable<string>;
 
-  changeSearchTerm: Function;
-  changeDbIndex: Function;
-  changeTable: Function;
-  changeColumns: Function;
-  changeDbSchemaDefinitions: Function;
-  changeDbPkInfo: Function;
-  changeVisibleColumns: Function;
+  changeSearchTerm: (term: string) => void;
+  changeDbIndex: (index: number) => void;
+  changeTable: (table: string) => void;
+  changeColumns: (columns: Array<string>) => void;
+  changeDbSchemaDefinitions: (definitions: OpenApiDefinitions) => void;
+  changeDbPkInfo: (pkInfo: Array<PrimaryKeyEntry>) => void;
+  changeVisibleColumns: (columns: Array<string>) => void;
   publicDBStatus: string;
 }
 
-interface ILeftPaneState {}
-
 export const LeftPane: React.FunctionComponent<ILeftPaneProps> = props => {
-  let rootClasses =
-    props.leftPaneVisibility === true ? styleSheet.root : styleSheet.rootHide;
+  const rootClasses = props.leftPaneVisibility
+    ? styleSheet.root
+    : styleSheet.rootHide;
 
   return (
     <div style={{ ...rootClasses }}>
@@ -35,7 +42,7 @@ export const LeftPane: React.FunctionComponent<ILeftPaneProps> = props => {
   );
 };
 
-const styleSheet: any = {
+const styleSheet: Record<string, React.CSSProperties> = {
   root: {
     width: "29%",
     height: "100%",
