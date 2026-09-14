@@ -17,6 +17,9 @@ importers:
       '@material-ui/icons':
         specifier: ^4.9.1
         version: 4.11.3(@material-ui/core@4.12.4(@types/react@16.14.70)(react-dom@16.14.0(react@16.14.0))(react@16.14.0))(@types/react@16.14.70)(react-dom@16.14.0(react@16.14.0))(react@16.14.0)
+      '@tanstack/react-query':
+        specifier: ^5.102.8
+        version: 5.102.8(react@16.14.0)
       axios:
         specifier: ^0.21.1
         version: 0.21.4
@@ -62,6 +65,9 @@ importers:
       typeface-roboto:
         specifier: 0.0.75
         version: 0.0.75
+      zod:
+        specifier: ^4.6.4
+        version: 4.6.4
     devDependencies:
       '@biomejs/biome':
         specifier: ^2.5.13
@@ -740,6 +746,14 @@ packages:
 
   '@standard-schema/spec@1.1.0':
     resolution: {integrity: sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==}
+
+  '@tanstack/query-core@5.102.8':
+    resolution: {integrity: sha512-ZNjkJ33CqvPNec/6lZBnHqLc3EVGPZ9ySLhYahU9TcuRFdmwXewuj0c4hwSWcGHqEUwcSrKeZ+oGcvPBqXcQcg==}
+
+  '@tanstack/react-query@5.102.8':
+    resolution: {integrity: sha512-TYBea4OuXWD7MhaSHq069TWbFe7rcwWN6kzT7JF0OKi1K6c1gTv2IzD6A6ExJsCMozdkqBWeuIUZmu4KQg0O5A==}
+    peerDependencies:
+      react: ^18 || ^19
 
   '@testing-library/dom@8.20.1':
     resolution: {integrity: sha512-/DiOQ5xBxgdYRC8LNk7U+RWat0S3qRLeIw3ZIkMQ9kkVlRmwD/Eg8k8CqIpD6GW7u20JIUOfMKbxtiLutpjQ4g==}
@@ -2026,6 +2040,9 @@ packages:
     resolution: {integrity: sha512-rVksvsnNCdJ/ohGc6xgPwyN8eheCxsiLM8mxuE/t/mOVqJewPuO1miLpTHQiRgTKCLexL4MeAFVagts7HmNZ2Q==}
     engines: {node: '>=10'}
 
+  zod@4.6.4:
+    resolution: {integrity: sha512-AXSD6hvGdvRjajG/l1cC+d6IrhH+sjmPKtYeQdJIK8MFJl3LyClzS+o/YsVC+zQZPupAaeH5skwwm8YqYH7BqA==}
+
 snapshots:
 
   '@asamuzakjp/css-color@3.2.0':
@@ -2527,6 +2544,13 @@ snapshots:
     optional: true
 
   '@standard-schema/spec@1.1.0': {}
+
+  '@tanstack/query-core@5.102.8': {}
+
+  '@tanstack/react-query@5.102.8(react@16.14.0)':
+    dependencies:
+      '@tanstack/query-core': 5.102.8
+      react: 16.14.0
 
   '@testing-library/dom@8.20.1':
     dependencies:
@@ -3901,3 +3925,5 @@ snapshots:
   yallist@3.1.1: {}
 
   yocto-queue@0.1.0: {}
+
+  zod@4.6.4: {}
