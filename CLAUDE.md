@@ -1,6 +1,6 @@
 # PostGUI
 
-React 18 single-page app (Vite 7, pnpm, MUI 7, mixed TS/JS) that front-ends any PostgreSQL
+React 19 single-page app (Vite 7, pnpm, MUI 7, TypeScript throughout) that front-ends any PostgreSQL
 database via a PostgREST API. Dormant since ~2019; now being revived.
 
 ## Branch policy
@@ -94,8 +94,12 @@ It runs in CI ahead of lint, test and build. Run it yourself whenever you touch 
 that died on modern Node, so the build parked at `Files successfully emitted, waiting for
 typecheck results...` forever and type errors were silently never reported at all.)
 
-`tsconfig.json` is `strict` with `noUncheckedIndexedAccess`, `allowJs` and `checkJs: false`
-— the 11 remaining `.js` files compile but are not checked, until batch 10. One setting
+`tsconfig.json` is `strict` with `noUncheckedIndexedAccess`. `allowJs` and `checkJs` are
+gone — batch 10 converted the last eleven `.js` files, so there is no unchecked JavaScript
+left to allow. The one file that is still `.js` is `eslint.config.js`, which is no longer
+in `include`; typescript-eslint reaches it through
+`parserOptions.projectService.allowDefaultProject` so that it is still linted with type
+information rather than being the one unlinted file in the repository. One setting
 there is load-bearing at runtime: **`useDefineForClassFields: false`**. esbuild reads it
 from `tsconfig.json`, and it decides whether class property initializers compile to
 assignment (what babel-preset-react-app did) or `Object.defineProperty`. Every class
@@ -104,7 +108,7 @@ component in `src/components` predates that distinction.
 ## Linting and formatting
 
 ```bash
-pnpm lint             # eslint . --max-warnings 434
+pnpm lint             # eslint . --max-warnings 0
 pnpm format           # biome format --write .
 ```
 
@@ -115,30 +119,33 @@ real type information. Biome is configured for **formatting only** -- `linter.en
 `false` in `biome.json` -- because it cannot yet answer "what is the inferred type of this
 expression". ADR 0001, decisions 4 and 5.
 
-Three things about it are deliberate and easy to mistake for sloppiness:
+Four things about it are worth knowing:
 
-- **The warning count is pinned.** `--max-warnings 434` is a ratchet, not a target. Every
-  2019 file is linted at `warn` rather than `error`, so the whole inventory stays visible
-  without blocking the batch that has to fix it -- but the number can only go down. If your
-  change adds warnings, `pnpm lint` fails; fix them, or say why the baseline moved. It was
-  2072 after batch 2, 1491 after batch 3, 1474 after batch 4, 1473 after batch 5, 1108
-  after batch 6, which converted `DataTable.js` (365 of them) to TypeScript, 874 after
-  batch 7, which converted `RightPane.js` (229) and deleted `src/vendor/jquery.js` (2),
-  586 after batch 8, which converted `Downloads.js` (235) and deleted
-  `src/components/WebWorker.js` (53), and 434 after batch 9, which rewrote
-  `HistoryPane.tsx` (117) and dissolved `App.tsx`'s class (35).
-- **`eslint-plugin-react-hooks` is on, but only `rules-of-hooks` and `exhaustive-deps`.**
-  Version 7 folded the React Compiler's lint rules into the same `recommended` preset;
-  those describe a target this codebase has not reached and belong with batch 10, which
-  is where ADR 0001 puts the compiler. See the comment on `reactHooksRules` in
-  `eslint.config.js`.
-- **Which files get the grace period is an explicit list**, not a glob: `.js`/`.jsx`
-  everywhere, plus the three pre-2026 TypeScript files named in `legacyTypeScriptFiles`, and
-  only for the rules they already trip. Any **new** `.ts`/`.tsx` file is held to the full
-  standard from its first line. Batch 10 deletes both lists. (`src/utils/library.ts` and
-  `src/components/LeftPane.tsx` came off the list in batch 3, `src/components/App.tsx` and
-  `src/components/HistoryPane.tsx` in batch 9, and all four are now held to the full
-  standard.)
+- **`--max-warnings 0`, and there is no grace list.** Batch 2 introduced two: a
+  `**/*.{js,jsx,cjs,mjs}` block that re-declared every rule at `warn`, and an explicit
+  `legacyTypeScriptFiles` naming the pre-2026 `.tsx` files and the rules they tripped.
+  They kept the inventory visible and counted without blocking the batch that had to fix
+  it, and `--max-warnings` ratcheted the number down: 2072 after batch 2, 1491 after
+  batch 3, 1474 after batch 4, 1473 after batch 5, 1108 after batch 6 (`DataTable.js`,
+  365), 874 after batch 7 (`RightPane.js`, 229, plus `src/vendor/jquery.js`), 586 after
+  batch 8 (`Downloads.js`, 235, plus `src/components/WebWorker.js`, 53), 434 after
+  batch 9 (`HistoryPane.tsx`, 117, and `App.tsx`'s class, 35), and **0** after batch 10.
+  Both lists and the two helper functions that built them are deleted. There is one rule
+  set, it applies to `**/*.{ts,tsx,js}`, and every finding is an error. A change that
+  adds a warning fails `pnpm lint`.
+- **`eslint-plugin-react-hooks` runs the full v7 `recommended` preset**, which folds in
+  the React Compiler's own rules -- `immutability`, `purity`, `refs`, `globals`,
+  `static-components`, `preserve-manual-memoization`, `set-state-in-render` and nine
+  more. Batch 10 turned them on with the compiler, as ADR 0001 said it would.
+- **One rule in this repository is switched off rather than obeyed**, and it is
+  `react-hooks/set-state-in-effect`. It flags eight sites -- three in `RightPane.tsx`,
+  two in `Screen.tsx`, one each in `NewRow.tsx`, `HistoryPane.tsx` and `Downloads.tsx` --
+  every one of them "a prop changed, so reset the state derived from it". The rule is
+  right that an effect is not the best expression of that, but the first two are the
+  load-bearing architecture of batches 7 and 9, pinned by `RightPane.test.tsx` and
+  `router.test.tsx`. The sites are listed in `eslint.config.js`; batch 11 owns them. It
+  is named once there rather than disabled eight times at the call sites, so that it
+  reads as one piece of outstanding work rather than eight local decisions.
 - **`as` is banned** (`consistent-type-assertions`, `assertionStyle: "never"`). `as const`
   is exempt -- the rule skips const assertions -- and `satisfies` is the preferred
   alternative. The escape hatch is an `eslint-disable` comment, and
@@ -175,8 +182,8 @@ and batch 9's `src/router.test.tsx` (10, which render the whole application and 
 Six of them are regression pins worth knowing about before you touch a lifecycle,
 the grid, the query builder or the address bar:
 
-- **`src/App.test.js` asserts that React's legacy-lifecycle warning names *no*
-  component.** `src/setupTests.js` captures those warnings through
+- **`src/App.test.tsx` asserts that React's legacy-lifecycle warning names *no*
+  component.** `src/setupTests.ts` captures those warnings through
   `src/testUtils/lifecycleWarnings.ts` instead of printing them, and the test reads the
   captured component list. It named ten components before batch 4 and two
   (`ReactTable`, `ReactTablePagination`, both inside `react-table@6`) until batch 6
@@ -208,8 +215,8 @@ the grid, the query builder or the address bar:
   `type` at all -- has to read as text. Pass one through unmapped and `/` stops
   rendering.
 
-They need no backend: `src/setupTests.js` installs the fake PostgREST in
-`src/testUtils/postgrest.js` by swapping `globalThis.fetch`. That is deliberately
+They need no backend: `src/setupTests.ts` installs the fake PostgREST in
+`src/testUtils/postgrest.ts` by swapping `globalThis.fetch`. That is deliberately
 framework-agnostic -- no `vi.mock`, no msw -- which is why the suite moved from jest to
 Vitest without a rewrite. Keep it that way. (Batch 2 swapped axios's `adapter` instead;
 batch 3 replaced axios with `fetch`, so the hook moved but the principle did not.)
@@ -240,13 +247,13 @@ rewritten. Copy that shape rather than converting a whole component to hooks in 
 `axios` and `axios-cancel` are gone. If you need a new endpoint, add it to `client.ts` with
 a schema; do not call `fetch` from a component.
 
-## React 18, StrictMode, and lifecycles
+## React 19, the Compiler, StrictMode, and lifecycles
 
 `src/index.tsx` is the entry point: one `createRoot`, wrapped in `<StrictMode>`, around
 `components/App.tsx` -- which is 130 lines of theme, `QueryClientProvider` and
 `RouterProvider`, and nothing else. (Batch 9 moved the three-pane shell out of it into
 `components/Screen.tsx`, a function component, and the routing into `src/router.tsx`.
-The router is built per mount rather than at module scope, because `src/App.test.js`
+The router is built per mount rather than at module scope, because `src/App.test.tsx`
 renders `<App/>` three times in one file.) Before
 batch 4 there were two `ReactDOM.render` calls into `#root` -- one at module scope in
 `components/App.tsx` and one here -- which the legacy renderer merged into a wasted
@@ -258,6 +265,44 @@ That is not a bug and it is not the double mount above; it is React checking tha
 mounting is idempotent. It found two real leaks in this codebase (a portal `<div>` that
 was never removed, and a `<style>` element injected per construction), so treat anything
 it surfaces as a genuine finding rather than noise. Production mounts once.
+
+Batch 10 moved this to **React 19**, and no source change was needed. That is the point:
+ADR 0001 scheduled React 19 for the first batch at which nothing in the tree used an API
+React 19 removes. `componentWillReceiveProps` went in batch 4 and (with `react-table@6`)
+batch 6; `ReactDOM.render`, `unmountComponentAtNode` and `findDOMNode` in batch 4; string
+refs in batch 7; `propTypes` earlier in batch 10, when the last files carrying them became
+TypeScript. `prop-types` is no longer a dependency. Two smaller React 19 rules that did
+bite, both now fixed and commented where they were:
+
+- **A ref callback's return value is its cleanup function.** `ref={(node) => (this.node =
+  node)}` returns the node. Ref callbacks get block bodies here.
+- **`theme.components`' `defaultProps` in `App.tsx` is MUI's mechanism**, not React's
+  `Component.defaultProps`, and is unaffected by React 19 removing the latter.
+
+**The React Compiler is on**, through `@vitejs/plugin-react`'s `babel` option with
+`target: "19"` -- which is also what turns Babel back on for `src/` at all. It is silent
+by default, so `vite.config.ts` carries an env-gated logger to make it checkable:
+
+```bash
+REACT_COMPILER_LOG=/tmp/compiler.log pnpm build   # one record per function
+curl -s http://127.0.0.1:8771/src/components/RightPaneChips.tsx | head -20
+```
+
+The second command is the end-to-end proof: a compiled module opens with an import of
+`react/compiler-runtime` and `const $ = _c(30)`. Twenty functions compile. Two things do
+not, and both are worth knowing before you wonder why:
+
+- **`Downloads.tsx` is not compiled at all**, because two handlers use `try/catch/finally`
+  and the compiler cannot lower a `finally` clause yet (it reports `category: "Todo"` --
+  its own limitation, not a rule violation). Batch 8 hand-memoised that component, so the
+  loss is small; contorting `finally` into a flag-and-rethrow to win it back would not be.
+- **Class components are skipped entirely** and log nothing: `DataTable`, `DbSchema`'s
+  class half, `FeatureDiscoveryPrompt` and `Circles`.
+
+It also found one real rules-of-React violation, in `Screen.tsx`: the lazily-initialised
+ref batch 9 wrote (`authRef.current ??= new Auth(activeDb)`) reads a ref during render.
+It is `useState<Auth>(() => new Auth(activeDb))` now. Expect the compiler to be right
+about this class of thing; report what it finds rather than working around it.
 
 No application component uses `componentWillReceiveProps` any more. The two rules that
 made the conversions behaviour-preserving, both documented at each call site:
@@ -431,7 +476,7 @@ be linked to.
   oscillated between `/` and `/db/0` forever.
 - **Every navigation passes `resetScroll: false`.** A Submit that yanks the page to the
   top takes the results the user just asked for off screen. jsdom implements no scrolling
-  at all, so `src/setupTests.js` stubs `window.scrollTo` for the one call the router
+  at all, so `src/setupTests.ts` stubs `window.scrollTo` for the one call the router
   makes on its initial render.
 
 ## The history pane reads route history, and `src/utils/queryHistory.ts` owns the storage
@@ -464,7 +509,7 @@ result are easy to misread:
   shim.** MUI v5 changed four defaults that no source file mentions: `palette.primary`
   (indigo → blue), `palette.secondary` (pink → purple), `Checkbox`/`Radio`/`Switch` colour
   (`secondary` → `primary`) and `Button` colour (`default` → `primary`). Inheriting them
-  repaints the app -- and breaks it against itself, because `Navigation.js` hardcodes
+  repaints the app -- and breaks it against itself, because `Navigation.tsx` hardcodes
   `indigo[500]`/`pink[500]` for the feature-discovery overlays and `DbSchema.tsx`
   hardcodes `indigo[100]`/`indigo[400]` for the selected table. The theme restores v4's
   values at v4's own shades. **Do not delete it to "use the modern defaults" without also
