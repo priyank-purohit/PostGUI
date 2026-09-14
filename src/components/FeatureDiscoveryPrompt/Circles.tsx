@@ -50,9 +50,16 @@ interface CirclesState {
   minimalDistanceToViewport: number;
 }
 
+/** Distinguishes the `aria-labelledby` targets of the several prompts mounted at once. */
+let nextPromptId = 0;
+
 export default class Circles extends Component<CirclesProps, CirclesState> {
   /** The prompt's own root node, so a click inside it is not a click outside it. */
   private node: Nullable<HTMLDivElement> = null;
+  /** Unique per instance; `aria-labelledby` and `aria-describedby` point at it. */
+  private readonly promptId = `fdp-${String(nextPromptId++)}`;
+  /** What had focus when this prompt opened, so closing can give it back. */
+  private returnFocusTo: Nullable<HTMLElement> = null;
   /** The node being featured, read once from `props.anchorRef` on mount. */
   private content: Nullable<HTMLElement> = null;
   private updateInterval: Nullable<ReturnType<typeof setInterval>> = null;
@@ -90,6 +97,22 @@ export default class Circles extends Component<CirclesProps, CirclesState> {
 
   private handleResize = (): void => {
     this.onResize();
+  };
+
+  /**
+   * Escape dismisses the prompt.
+   *
+   * Until batch 11 the only way past one of these overlays was a mouse click somewhere
+   * outside it (`handleClick` below). A keyboard user had no dismissal at all: the prompt
+   * paints a 900 px circle at 95% opacity over the control it is describing, and nothing
+   * on the keyboard made it go away. Escape is the expected key for a dismissible overlay
+   * and it is what `Dialog` uses everywhere else in this application.
+   */
+  private handleKeyDown = (event: KeyboardEvent): void => {
+    if (event.key === "Escape" && this.state.open) {
+      event.stopPropagation();
+      this.props.onClose();
+    }
   };
 
   private handleClick = (event: MouseEvent): void => {
@@ -142,6 +165,11 @@ export default class Circles extends Component<CirclesProps, CirclesState> {
     return {
       root: {
         zIndex: 1000,
+        // `open()` focuses this node so that Escape reaches it and so that a keyboard
+        // user's next action applies to what is on screen. It is a container, not a
+        // control, so the focus ring would draw a rectangle round a region nobody can
+        // interact with -- the visible indicator is the 900 px circle itself.
+        outline: "none",
       },
       circles: {
         position: "absolute",
@@ -207,9 +235,43 @@ export default class Circles extends Component<CirclesProps, CirclesState> {
     };
   }
 
+  /**
+   * ## Focus, and why this is a `role="dialog"` that does not trap
+   *
+   * Batch 10 handed this component to batch 11 as an accessibility problem: a large
+   * overlay with no `role`, no name, and no focus management. Three things are wrong with
+   * that and they have different answers.
+   *
+   * 1. **When closed, it is still read.** The caption is only `opacity: 0` and
+   *    `pointerEvents: none`, both of which a screen reader ignores, so the three prompts
+   *    `Navigation` mounts put "Welcome to PostGUI", "Search Tables and Columns" and
+   *    "Private Database" permanently into the document -- they are three of the eight
+   *    headings axe found on the landing route. `aria-hidden` when closed removes them.
+   * 2. **When open, it is anonymous.** `role="dialog"` with `aria-labelledby` and
+   *    `aria-describedby` pointing at the title and the description makes the overlay
+   *    announce as what it is.
+   * 3. **When open, focus stays behind it.** The prompt opens by itself, over the control
+   *    it describes, and it covers that control. Focus moves to the overlay so that the
+   *    next thing a keyboard user does applies to the thing on screen, and `close()` puts
+   *    it back where it came from.
+   *
+   * **It is deliberately not `aria-modal` and there is no focus trap.** `Navigation`
+   * mounts three of these and `RightPaneChips` two more; several can be open at once, and
+   * `aria-modal="true"` on one of several concurrent overlays tells a screen reader the
+   * rest of the page does not exist, which would be a lie. A trap would be worse: the
+   * overlay has no focusable content and no close button, so trapping focus inside it
+   * would leave a keyboard user with nowhere to go but Escape -- which works, but being
+   * unable to Tab away from a hint is not an improvement on being unable to dismiss it.
+   * Escape, a named region, and a returned focus are the honest set.
+   */
   close(): void {
     if (this.content !== null) {
       this.setState({ pos: this.content.getBoundingClientRect(), open: false });
+    }
+    const returnTo = this.returnFocusTo;
+    this.returnFocusTo = null;
+    if (returnTo !== null && document.body.contains(returnTo)) {
+      returnTo.focus();
     }
   }
 
@@ -218,6 +280,9 @@ export default class Circles extends Component<CirclesProps, CirclesState> {
       this.handleResize();
       this.setState({ pos: this.content.getBoundingClientRect(), open: true });
     }
+    this.returnFocusTo =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    this.node?.focus();
   }
 
   componentDidMount(): void {
@@ -225,6 +290,7 @@ export default class Circles extends Component<CirclesProps, CirclesState> {
     window.addEventListener("resize", this.handleResize);
     window.addEventListener("scroll", this.handleResize);
     window.addEventListener("mousedown", this.handleClick, false);
+    window.addEventListener("keydown", this.handleKeyDown, false);
     // Was `findDOMNode(this.props.element)`, where `element` was the whole
     // FeatureDiscoveryPrompt instance. React 18 deprecates findDOMNode and reports it
     // twice over inside StrictMode; React 19 removed it outright. The parent hands down
@@ -252,6 +318,7 @@ export default class Circles extends Component<CirclesProps, CirclesState> {
     window.removeEventListener("resize", this.handleResize);
     window.removeEventListener("scroll", this.handleResize);
     window.removeEventListener("mousedown", this.handleClick, false);
+    window.removeEventListener("keydown", this.handleKeyDown, false);
     if (this.updateInterval !== null) {
       clearInterval(this.updateInterval);
       this.updateInterval = null;
@@ -262,6 +329,10 @@ export default class Circles extends Component<CirclesProps, CirclesState> {
   render(): React.ReactElement {
     const styles = this.getStyles();
 
+    const { open } = this.state;
+    const titleId = `${this.promptId}-title`;
+    const descriptionId = `${this.promptId}-description`;
+
     return (
       <div
         ref={(node) => {
@@ -271,15 +342,30 @@ export default class Circles extends Component<CirclesProps, CirclesState> {
           this.node = node;
         }}
         style={styles.root}
+        // See the note on open()/close() for all four of these.
+        role={open ? "dialog" : undefined}
+        aria-labelledby={open ? titleId : undefined}
+        aria-describedby={open ? descriptionId : undefined}
+        aria-hidden={open ? undefined : true}
+        tabIndex={open ? -1 : undefined}
       >
         <div style={styles.circles}>
           <div style={styles.outerCircle}>
             <div style={styles.textBox}>
-              <Typography variant="h6" style={{ color: "white" }}>
+              <Typography
+                id={titleId}
+                variant="h6"
+                component="h2"
+                style={{ color: "white" }}
+              >
                 {this.props.title}
               </Typography>
               <br />
-              <Typography variant="body1" style={{ color: "white" }}>
+              <Typography
+                id={descriptionId}
+                variant="body1"
+                style={{ color: "white" }}
+              >
                 {this.props.description}
               </Typography>
             </div>

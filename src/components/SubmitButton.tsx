@@ -36,12 +36,41 @@ export function SubmitButton(props: SubmitButtonProps): React.ReactElement {
       ? styleSheet.errorButton
       : styleSheet.successButton;
 
+  /**
+   * The only accessible name this button has ever had is the one below.
+   *
+   * It is an icon-only FAB, and axe rated its namelessness `critical`: the control that
+   * runs the query announced as "button". The label follows the state the icon already
+   * shows, so a screen reader gets the same four-way distinction a sighted user does --
+   * and `aria-live` on the wrapper is deliberately *not* used, because `RightPane` already
+   * announces the outcome through its snackbar and two announcements of one event is
+   * worse than one.
+   */
+  const label = loading
+    ? "Running query"
+    : success
+      ? error
+        ? "Query failed. Run query again"
+        : "Query succeeded. Run query again"
+      : "Run query";
+
   return (
     <div style={styleSheet.wrapper}>
-      <Fab color="secondary" style={buttonStyle} onClick={getRules}>
+      <Fab
+        color="secondary"
+        style={buttonStyle}
+        onClick={getRules}
+        aria-label={label}
+      >
         {success ? error ? <CloseIcon /> : <CheckIcon /> : <ArrowForwardIcon />}
       </Fab>
-      {loading && <CircularProgress size={68} style={styleSheet.progress} />}
+      {loading && (
+        <CircularProgress
+          size={68}
+          style={styleSheet.progress}
+          aria-hidden="true"
+        />
+      )}
     </div>
   );
 }

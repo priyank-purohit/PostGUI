@@ -425,8 +425,10 @@ export default function Downloads(props: DownloadsProps): React.JSX.Element {
   return (
     <>
       <Paper elevation={2} style={styleSheet.topMargin}>
+        {/* `component="h2"`: see the note in RightPane.tsx on the document outline. */}
         <Typography
           variant="subtitle1"
+          component="h2"
           style={styleSheet.cardcardMarginLeftTop}
         >
           Download Query Results

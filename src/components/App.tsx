@@ -99,7 +99,33 @@ const theme = createTheme({
      * This is a compatibility default, not a design choice: whichever batch restyles the
      * UI deliberately should delete it and let the seven sites pick colours on purpose.
      */
-    MuiButton: { defaultProps: { color: "inherit" } },
+    /**
+     * Contrast, and the one place the v4 palette does not survive WCAG.
+     *
+     * `secondary.main` is `pink.A400` (#f50057), which is 4.18:1 against white -- fine as
+     * a *surface* (the Submit FAB, where the pink is the background and the icon only has
+     * to clear 3:1 as a graphic) and a fail as *text*. Batch 11's axe run flagged exactly
+     * two places where it is text on white: the outlined row-count Chip in
+     * `RightPaneChips` and the secondary text Buttons, of which the login dialog's is the
+     * one a user meets first.
+     *
+     * The fix is `secondary.dark` -- `pink.A700`, #c51162, 5.79:1 -- which is a shade the
+     * theme already declares rather than a new colour, so the two stay recognisably the
+     * same pink. Changing `secondary.main` itself was the alternative and is rejected:
+     * it would repaint the FAB and stop matching `Navigation.tsx`'s hardcoded `pink[500]`
+     * overlays, which is the exact trap the comment above this block is about.
+     */
+    MuiChip: {
+      styleOverrides: {
+        outlinedSecondary: ({ theme: t }) => ({ color: t.palette.secondary.dark }),
+      },
+    },
+    MuiButton: {
+      defaultProps: { color: "inherit" },
+      styleOverrides: {
+        textSecondary: ({ theme: t }) => ({ color: t.palette.secondary.dark }),
+      },
+    },
   },
 });
 

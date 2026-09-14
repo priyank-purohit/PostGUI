@@ -34,6 +34,7 @@ import type {
 } from "../api/schemas";
 import * as lib from "../utils/library";
 import { indigo } from '@mui/material/colors';
+import ListItem from "@mui/material/ListItem";
 import ListItemButton from "@mui/material/ListItemButton";
 
 export interface IDbSchemaProps {
@@ -755,9 +756,43 @@ class DbSchemaView extends Component<IDbSchemaViewProps, IDbSchemaState> {
 
     // First push the table itself
     tableColumnElements.push(
-      <ListItemButton
+      /*
+        Every direct child of a `<List>` in this file is a real `<li>` as of batch 11: this
+        `ListItem` wrapper, the `Collapse` below (`component="li"`), and the `ListSubheader`
+        at the bottom of `render`.
+
+        `List` renders a `<ul>` and `ListItemButton` renders a `<div role="button">`, so the
+        schema tree used to be a `<ul>` full of `<div>`s -- axe's `list` rule at serious
+        impact, the same content-model mistake batch 10 fixed in `EditCard`. Making the
+        button itself the `<li>` was the first attempt and it is worse: an
+        `<li role="button">` is not a list item any more, so `list` still fails and
+        `aria-allowed-role` joins it. A real `<li>` around a real button is the fix, and
+        `disablePadding` means nothing moves. The nested column list stays a `<ul>` inside
+        its `<li>`, which is how a tree of lists is spelled.
+      */
+      <ListItem
+        disablePadding
         key={String(this.props.dbIndex) + tableName}
-        id={tableName}
+      >
+      <ListItemButton
+        /**
+         * Namespaced, and that is a bug fix rather than tidying.
+         *
+         * This was `id={tableName}` and the column button below was `id={columnName}`,
+         * which puts every table name and every column name of every table into the
+         * document's id space -- **36 duplicate ids on pagila**, because a column name
+         * like `last_update` or `film_id` occurs in a dozen tables.
+         *
+         * One of those collisions was load-bearing. `LoginDialog` gives its email field
+         * `id="email"`, and pagila has `customer.email` and `staff.email`; the tree
+         * renders first, so `<label for="email">` resolved to a schema-tree item instead
+         * of the input. HTML only associates a `for` with a *labelable* element, and a
+         * list item is not one, so the association was dropped entirely: **the login
+         * form's Email Address and Password fields had no accessible name**, and clicking
+         * the label focused a row in the left pane. Found while writing
+         * `e2e/login.spec.ts`, which could not find the field by its label.
+         */
+        id={`schema-table-${tableName}`}
         style={
           classNames ??
           (this.state.table === tableName
@@ -795,7 +830,8 @@ class DbSchemaView extends Component<IDbSchemaViewProps, IDbSchemaState> {
             <KeyboardArrowDownIcon />
           )}
         </ListItemIcon>
-      </ListItemButton>,
+      </ListItemButton>
+      </ListItem>,
     );
 
     // Now push each column as hidden until state.table equals table tableName...
@@ -805,6 +841,7 @@ class DbSchemaView extends Component<IDbSchemaViewProps, IDbSchemaState> {
       ).map((columnName) => this.createColumnElement(columnName, tableName));
       tableColumnElements.push(
         <Collapse
+          component="li"
           in={
             this.state.table === tableName ||
             this.state.hoverTable === tableName
@@ -812,19 +849,19 @@ class DbSchemaView extends Component<IDbSchemaViewProps, IDbSchemaState> {
           timeout="auto"
           key={`${String(this.props.dbIndex)}${tableName}collspsibleCols`}
         >
-          <List
-            component="div"
-            key={`${String(this.props.dbIndex)}${tableName}cols`}
-          >
+          <List key={`${String(this.props.dbIndex)}${tableName}cols`}>
             {currentTableColumns}
           </List>
         </Collapse>,
       );
     } else {
       tableColumnElements.push(
+        <ListItem
+          disablePadding
+          key={`hiddenColsOf${tableName}${String(this.props.dbIndex)}`}
+        >
         <ListItemButton
           title="Administrator has hidden the columns ... can work with them in query builder"
-          key={`hiddenColsOf${tableName}${String(this.props.dbIndex)}`}
           style={
             this.state.table !== tableName &&
             this.state.hoverTable !== tableName
@@ -835,7 +872,8 @@ class DbSchemaView extends Component<IDbSchemaViewProps, IDbSchemaState> {
             <VisibilityOffIcon />
           </ListItemIcon>
           <ListItemText secondary={"*Too many Columns...*"} />
-        </ListItemButton>,
+        </ListItemButton>
+        </ListItem>,
       );
     }
 
@@ -876,9 +914,13 @@ class DbSchemaView extends Component<IDbSchemaViewProps, IDbSchemaState> {
     }
 
     return (
-      <ListItemButton
+      <ListItem
+        disablePadding
         key={columnName + table + String(this.props.dbIndex)}
-        id={columnName}
+      >
+      <ListItemButton
+        // Namespaced, and qualified by its table: see the note on the table button above.
+        id={`schema-column-${table}-${columnName}`}
         title={displayName}
         style={styleSheet.column}
         onClick={() => {
@@ -907,6 +949,7 @@ class DbSchemaView extends Component<IDbSchemaViewProps, IDbSchemaState> {
           />
         )}
       </ListItemButton>
+      </ListItem>
     );
   }
 
@@ -985,10 +1028,10 @@ class DbSchemaView extends Component<IDbSchemaViewProps, IDbSchemaState> {
           <List
             subheader={
               <ListSubheader
-                component="div"
+                component="li"
                 style={styleSheet.subheaderBackground}
               >
-                Tables and Columns
+                <h2 style={styleSheet.subheaderHeading}>Tables and Columns</h2>
               </ListSubheader>
             }
           >
@@ -1026,6 +1069,19 @@ const styleSheet: Record<string, React.CSSProperties> = {
   },
   subheaderBackground: {
     background: "white",
+  },
+  /**
+   * The schema tree's heading, which is an `<h2>` since batch 11 so that the document has
+   * an outline rather than a flat run of `<h6>`s. `ListSubheader` already supplies the
+   * typography, so the heading element itself must contribute no margin, weight or size
+   * of its own -- `all: "unset"` would also drop the inherited font, so the four
+   * properties a browser's `h2` stylesheet sets are reset by name.
+   */
+  subheaderHeading: {
+    margin: 0,
+    font: "inherit",
+    color: "inherit",
+    letterSpacing: "inherit",
   },
 };
 

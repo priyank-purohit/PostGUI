@@ -199,7 +199,19 @@ export default function Navigation(props: NavigationProps): React.ReactElement {
           </IconButton>
         </FeatureDiscoveryPrompt>
 
-        <Typography variant="h6" color="inherit" style={styleSheet.dbTitleFlex}>
+        {/*
+          `component="h1"`, `variant="h6"`. The application had no level-one heading at
+          all -- axe's `page-has-heading-one` -- and every heading in the tree came out as
+          an `<h6>`, because MUI's default variant mapping sends both `h6` and `subtitle1`
+          there. The document outline was eight sibling h6s and nothing above them.
+          Nothing moves visually: `variant` still decides the type scale.
+        */}
+        <Typography
+          variant="h6"
+          component="h1"
+          color="inherit"
+          style={styleSheet.dbTitleFlex}
+        >
           {dbTitle}
         </Typography>
 
@@ -223,6 +235,27 @@ export default function Navigation(props: NavigationProps): React.ReactElement {
               onFocus={handleSearchChange}
               type="search"
               style={{ ...styleSheet.searchBar, ...searchBarFdpOpenStyles }}
+              /*
+                The app bar is indigo and this input was rendering MUI's default
+                `text.primary` -- near-black on #5262bc, which axe measured at 3.53:1.
+                `color: inherit` takes the AppBar's own contrast text (white, 8.6:1), and
+                the placeholder's opacity goes up from MUI's 0.42, which would put the
+                word "Search" at 2.9:1 even in white.
+              */
+              sx={{
+                // On `.MuiInputBase-root`, which is where the colour actually comes
+                // from: MUI sets `color: text.primary` there and the `<input>` inside is
+                // `color: currentColor`, so `sx={{ color }}` on the `TextField` (the
+                // `FormControl` root, one level further out) is overridden, and so is a
+                // colour put directly on the input -- it just inherits the same wrong
+                // value one step later. Measured, not guessed: axe kept reporting
+                // rgba(0, 0, 0, 0.87) through both of those attempts.
+                "& .MuiInputBase-root": { color: "inherit" },
+                "& .MuiInputBase-input::placeholder": {
+                  color: "inherit",
+                  opacity: 0.85,
+                },
+              }}
               autoComplete="off"
               autoCorrect="off"
               autoCapitalize="off"
@@ -288,6 +321,16 @@ export default function Navigation(props: NavigationProps): React.ReactElement {
             color="inherit"
             variant="contained"
             style={styleSheet.rightIconsFlex}
+            /*
+              ...and the comment above is only three quarters true on MUI 7. v4's
+              `default` was grey[300] with *dark* contrast text; MUI 7's `colorInherit`
+              resolves the foreground to `inherit`, which inside an AppBar is white. So
+              this button has been rendering white-on-#e0e0e0 -- 1.32:1, the worst
+              contrast in the application, and the control a first-time visitor needs
+              most. `text.primary` is what `getContrastText(grey[300])` answers and what
+              v4 drew.
+            */
+            sx={{ color: "text.primary" }}
           >
             {isLoggedIn ? "Logout" : "Login"}
           </Button>

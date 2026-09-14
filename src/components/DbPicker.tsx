@@ -14,6 +14,7 @@
  * empty name under "Database" before the second one filled it in.
  */
 import List from "@mui/material/List";
+import ListItem from "@mui/material/ListItem";
 import ListItemButton from "@mui/material/ListItemButton";
 import ListItemText from "@mui/material/ListItemText";
 import Menu from "@mui/material/Menu";
@@ -64,14 +65,26 @@ export default function DbPicker(props: DbPickerProps): React.ReactElement {
   return (
     <>
       <List>
-        <ListItemButton
-          aria-haspopup="true"
-          aria-controls="lock-menu"
-          aria-label="Database"
-          onClick={handleClickListItem}
-        >
-          <ListItemText primary="Database" secondary={databases[dbIndex]} />
-        </ListItemButton>
+        {/*
+          Wrapped in a `ListItem`, not spelled `component="li"`.
+          MUI's `ListItemButton` renders a `<div role="button">` and `List` renders a
+          `<ul>`, so this used to be `<ul><div role=button>` -- axe's `list` rule, serious,
+          the same content-model mistake batch 10 fixed in `EditCard` (`<ul><span><li>`).
+          Making the button itself the `<li>` trades one violation for two: an
+          `<li role="button">` is no longer a list item, so `list` still fails *and*
+          `aria-allowed-role` starts failing. The wrapper is the fix -- a real `<li>`
+          containing a real button -- and `disablePadding` keeps the geometry identical.
+        */}
+        <ListItem disablePadding>
+          <ListItemButton
+            aria-haspopup="true"
+            aria-controls="lock-menu"
+            aria-label="Database"
+            onClick={handleClickListItem}
+          >
+            <ListItemText primary="Database" secondary={databases[dbIndex]} />
+          </ListItemButton>
+        </ListItem>
       </List>
       <Menu
         id="lock-menu"

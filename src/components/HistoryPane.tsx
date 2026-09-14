@@ -207,13 +207,34 @@ export function HistoryPane(props: HistoryPaneProps): React.ReactElement {
   );
 
   return (
-    <Drawer anchor="right" open={open} onClose={onClose}>
+    /*
+      `aria-labelledby`, because a `Drawer` is a `role="dialog"` and axe's
+      `aria-dialog-name` rates an unnamed one serious: it announced as "dialog" with no
+      indication of what had just slid in from the right. The subheader below already says
+      "Query History"; pointing at it is better than repeating the string.
+    */
+    <Drawer
+      anchor="right"
+      open={open}
+      onClose={onClose}
+      // On the paper, not on the `Drawer`: MUI puts `role="dialog"` on the paper and
+      // forwards unknown props to the modal root, so `aria-labelledby` on the Drawer
+      // itself lands one element too far out and axe still sees an unnamed dialog.
+      slotProps={{ paper: { "aria-labelledby": "history-pane-title" } }}
+    >
       <div style={styleSheet.list}>
         <List
           dense
           subheader={
-            <ListSubheader style={styleSheet.subheader}>
-              Query History
+            <ListSubheader component="li" style={styleSheet.subheader}>
+              {/*
+                An `<h2>` inside the subheader rather than the subheader itself: the
+                subheader also holds the two icon buttons, and a heading whose accessible
+                name is "Query History Close Delete" is not a heading anyone wants read out.
+              */}
+              <h2 id="history-pane-title" style={styleSheet.subheaderHeading}>
+                Query History
+              </h2>
               <IconButton
                 onClick={onClose}
                 style={styleSheet.floatRight}
@@ -236,8 +257,10 @@ export function HistoryPane(props: HistoryPaneProps): React.ReactElement {
           }
         >
           {confirmingDelete && (
-            <div style={styleSheet.confirmDelete}>
-              <ListSubheader>Delete history?</ListSubheader>
+            // `<li>`, because the parent is a `<ul>`: axe's `list` rule, the same
+            // content-model fix batch 11 applied to `DbSchema` and `DbPicker`.
+            <li style={styleSheet.confirmDelete}>
+              <ListSubheader component="div">Delete history?</ListSubheader>
               <Button
                 onClick={handleDeleteAll}
                 variant="contained"
@@ -254,10 +277,24 @@ export function HistoryPane(props: HistoryPaneProps): React.ReactElement {
               >
                 No
               </Button>
-            </div>
+            </li>
           )}
 
-          <Divider />
+          {/*
+            Wrapped in a bare `<li>`, which took three attempts and is worth writing down.
+
+            A `<ul>`'s only legal children are `<li>`, `<script>` and `<template>`, and
+            axe's `list` rule enforces it. `<Divider/>` renders `<hr role="separator">`, so
+            it failed; `component="li"` makes it an `<li role="separator">`, which is not a
+            list item any more and fails the same rule; `role="presentation"` on top of that
+            also fails, because axe only accepts a child with *no* role or
+            `role="listitem"`. A plain `<li>` containing the `<hr>` satisfies both the
+            content model and the rule, and the `<hr>` keeps the separator semantics it
+            should have.
+          */}
+          <li style={styleSheet.dividerItem}>
+            <Divider />
+          </li>
 
           {shown.map((entry) => {
             const key = entryKey(entry);
@@ -365,9 +402,20 @@ export default HistoryPane;
 const styleSheet = {
   list: { width: 400 },
   subheader: { background: amber[500] },
+  /**
+   * The pane's `<h2>`, which must contribute no typography of its own -- `ListSubheader`
+   * supplies that. Same four resets as `DbSchema`'s.
+   */
+  subheaderHeading: {
+    margin: 0,
+    display: "inline",
+    font: "inherit",
+    color: "inherit",
+  },
   floatRight: { float: "right" },
   linkIcon: { color: amber[700] },
-  confirmDelete: { height: "100px", float: "right" },
+  confirmDelete: { height: "100px", float: "right", listStyle: "none" },
+  dividerItem: { listStyle: "none" },
   confirmButton: { margin: "5px" },
   declineButton: { margin: "5px", background: amber[500] },
   // `pre-line` is what makes the newlines in `summaryText` newlines.

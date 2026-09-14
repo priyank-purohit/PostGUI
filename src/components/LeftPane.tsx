@@ -33,12 +33,19 @@ export const LeftPane: React.FunctionComponent<ILeftPaneProps> = props => {
     ? styleSheet.root
     : styleSheet.rootHide;
 
+  /*
+    `<nav>`, not `<div>`. Batch 11's axe run reported `region: 38 nodes` -- almost the
+    whole page sat outside any landmark, so a screen reader offered no way to jump between
+    the schema tree and the results. `nav` and `main` (in `RightPane`) are both block-level
+    by default, so the float-based layout is unchanged; what changes is that the two halves
+    of the application now have names.
+  */
   return (
-    <div style={{ ...rootClasses }}>
+    <nav aria-label="Database schema" style={{ ...rootClasses }}>
       <DbPicker {...props} />
       <Divider />
       <DbSchema {...props} />
-    </div>
+    </nav>
   );
 };
 

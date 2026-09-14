@@ -20,12 +20,18 @@
  */
 import type React from "react";
 
-import { QueryBuilderMaterial } from "@react-querybuilder/material";
+import {
+  MaterialValueEditor,
+  MaterialValueSelector,
+  QueryBuilderMaterial,
+} from "@react-querybuilder/material";
 import {
   QueryBuilder,
   type FullCombinator,
   type FullField,
   type FullOperator,
+  type ValueEditorProps,
+  type ValueSelectorProps,
 } from "react-querybuilder";
 
 import type { QueryField } from "../utils/library";
@@ -54,6 +60,58 @@ import "react-querybuilder/dist/query-builder.css";
 
 import type { Query } from "../utils/queryRules";
 
+/**
+ * The Material adapter's value selector, with an accessible name on the control itself.
+ *
+ * Every selector the builder draws -- combinator, column, operator -- is a MUI `Select`,
+ * which renders `<div role="combobox">`. axe rated all three `aria-input-field-name`
+ * (serious): the combinator between two rules announced as "AND, combobox" and nothing
+ * said what it combined.
+ *
+ * `translations.<control>.title` alone does not fix it. The adapter puts `title` on the
+ * wrapping `FormControl`, not on the `role="combobox"` node, and an accessible name has
+ * to be on the element that carries the role. What the adapter *does* do is spread its
+ * remaining props onto the MUI `Select`, and `inputProps` is how `Select` reaches the
+ * node it renders -- so passing the title through as an `aria-label` there lands it in the
+ * one place a screen reader will read it.
+ *
+ * The alternative was the adapter's own `showInputLabels`, which renders a visible
+ * `InputLabel` per selector. That is a good answer to a different question: it would put
+ * three new labels into every rule row and change a layout this batch has no mandate to
+ * redesign.
+ */
+function NamedValueSelector(props: ValueSelectorProps): React.ReactElement {
+  return (
+    <MaterialValueSelector
+      {...props}
+      inputProps={{ "aria-label": props.title ?? "" }}
+    />
+  );
+}
+
+/**
+ * The Material adapter's value editor, with an accessible name on the input.
+ *
+ * Same defect as the selectors above and a different seam: the adapter puts `title` on the
+ * MUI `TextField`, which lands it on the wrapping `<div>` rather than the `<input>`, so
+ * the field a user types a filter value into announced as "edit text" with no name. The
+ * adapter's own `extraProps` are spread onto whichever control it renders, and
+ * `slotProps.htmlInput` is `TextField`'s route to the `<input>` element itself.
+ *
+ * `slotProps` rather than the deprecated `inputProps`, and only that one key, because
+ * `extraProps` also reaches the checkbox, radio and switch editors a differently
+ * configured database could ask for. Nothing else sets `extraProps` here -- it is not part
+ * of `ValueEditorProps`, only of what the adapter accepts -- so there is nothing to merge.
+ */
+function NamedValueEditor(props: ValueEditorProps): React.ReactElement {
+  return (
+    <MaterialValueEditor
+      {...props}
+      extraProps={{ slotProps: { htmlInput: { "aria-label": props.title ?? "" } } }}
+    />
+  );
+}
+
 export interface QueryBuilderPaneProps {
   /**
    * `getQueryFields`'s own return type, not `FullField[]`. The two differ in one place
@@ -81,6 +139,10 @@ export default function QueryBuilderPane({
         `useState<Query>` setter. Naming `Query` makes both ends the same type.
       */}
       <QueryBuilder<Query, FullField, FullOperator, FullCombinator>
+        controlElements={{
+          valueSelector: NamedValueSelector,
+          valueEditor: NamedValueEditor,
+        }}
         fields={fields}
         query={query}
         onQueryChange={onQueryChange}
@@ -97,10 +159,22 @@ export default function QueryBuilderPane({
         // "Add group" made a group with one empty rule in it. Without this the new
         // group is empty, which `isCompleteQuery` reads as an incomplete query.
         addRuleToNewGroups
+        /*
+          The three `title`s are accessibility, not decoration. Every selector the builder
+          draws is a MUI `Select`, which renders `<div role="combobox">` with no label of
+          its own -- axe's `aria-input-field-name`, serious. react-querybuilder passes
+          `translations.<control>.title` through to each control as its `title`, which is
+          an accessible name a browser will expose. Without them the combinator between
+          two rules announces as "AND, combobox" with nothing saying what it combines.
+        */
         translations={{
           addRule: { label: "Add rule" },
           addGroup: { label: "Add group" },
           notToggle: { label: "NOT" },
+          combinators: { title: "Combinator" },
+          fields: { title: "Column" },
+          operators: { title: "Operator" },
+          value: { title: "Value" },
         }}
       />
     </QueryBuilderMaterial>
