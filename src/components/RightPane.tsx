@@ -128,7 +128,7 @@ import {
   type Query,
 } from "../utils/queryRules";
 import DataTable from "./DataTable";
-import RightPaneChips from "./RightPaneChips.js";
+import RightPaneChips from "./RightPaneChips";
 import { SubmitButton } from "./SubmitButton";
 
 /** How long a finished Submit keeps showing its tick or cross. */

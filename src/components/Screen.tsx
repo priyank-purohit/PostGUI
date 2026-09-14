@@ -44,7 +44,7 @@ import {
 import Auth, { type UserDetails } from "./Auth";
 import HistoryPane from "./HistoryPane";
 import { LeftPane } from "./LeftPane";
-import Navigation from "./Navigation.js";
+import Navigation from "./Navigation";
 import { RightPane } from "./RightPane";
 
 export interface ScreenProps {
