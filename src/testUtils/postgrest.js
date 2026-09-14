@@ -175,11 +175,3 @@ export function installPostgrestMock() {
  * time side effect is itself a bug -- index.js renders App a second time -- but fixing it
  * belongs to the component rewrite in batch 4, not here.)
  */
-export function ensureRootElement(doc) {
-  var d = doc || document;
-  if (!d.getElementById("root")) {
-    var root = d.createElement("div");
-    root.id = "root";
-    d.body.appendChild(root);
-  }
-}

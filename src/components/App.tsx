@@ -3,7 +3,6 @@ import '../styles/index.css';
 
 import { QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
-import ReactDOM from 'react-dom';
 
 import Snackbar from '@material-ui/core/Snackbar';
 
@@ -411,9 +410,6 @@ export default class Layout extends React.Component<IAppProps, IAppState> {
     );
   }
 }
-
-const app = document.getElementById("root");
-ReactDOM.render(<Layout />, app);
 
 // Takes the query part of the URL used to make PostgREST API call and converts to an array object that can be traversed
 /*parseURLRules(urlQuery) {
