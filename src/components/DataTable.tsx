@@ -238,9 +238,9 @@ function asText(value: JsonValue | undefined): string {
  * `dangerouslySetInnerHTML`, so any row containing `<img src=x onerror=...>` executed
  * it. `@mui/x-data-grid` renders `formattedValue` as a React text child and edits
  * through an `<input>`, so a value is text on the way in and on the way out; there is no
- * markup path left to take. `String()` is here because a `JsonValue` can be an object or
- * an array (pagila's `film.special_features` is `text[]`), and React throws rather than
- * renders one.
+ * markup path left to take. It goes through `asText` rather than being handed to React
+ * directly because a `JsonValue` can be an object or an array (pagila's
+ * `film.special_features` is `text[]`), and React throws rather than renders one.
  */
 function displayValue(value: JsonValue | undefined): string {
   return value === null || value === undefined ? "" : asText(value);
