@@ -15,7 +15,7 @@ const props = {
   changeDbSchemaDefinitions: noop,
   changeDbPkInfo: noop,
   changeVisibleColumns: noop,
-  publicDBStatus: noop,
+  publicDBStatus: "read",
 };
 
 it("renders the database picker", () => {

@@ -1,176 +1,179 @@
-import configFile from "../data/config.json";
+import {
+  columnRuleSchema,
+  config,
+  configDatabaseSchema,
+  configSchema,
+  tableRuleSchema,
+  type IColumnRule,
+  type IConfig,
+  type IConfigDatabase,
+  type ITableRule,
+} from "../data/models/configModel";
+
+import type { OpenApiDefinitions } from "../api/schemas";
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 // Config Methods
 ////////////////////////////////////////////////////////////////////////////////////////////////////
+//
+// These five functions used to be the single largest source of `any` in the repository.
+// `getValueFromConfig` returned `JSON.parse(JSON.stringify(configFile))` -- `any` by
+// construction -- and the four accessors below inherited it, so every `lib.getDbConfig(
+// ..., "url")` in the tree was an `any` that happened to be a string.
+//
+// They are now generic over the *declared* keys of the config schema in
+// `data/models/configModel.ts`, so `getDbConfig(0, "url")` is `string | null` and
+// `getDbConfig(0, "foreignKeySearch")` is `boolean | null`, decided by the compiler
+// rather than by hope. Reading a key that is not in the schema is a compile error in
+// TypeScript, and behaves exactly as before in the `.js` files that are not yet checked.
+
+/** `undefined` and `null` mean the same thing to every caller here: "not configured". */
+type Defined<T> = NonNullable<T>;
+
+// `.shape` is the schema's *declared* keys. The schemas are `looseObject`s, so unknown
+// keys survive validation at runtime, but `keyof IConfig` on a loose object widens to
+// `string` -- reading `.shape` instead keeps the accessors' key unions precise.
+export type ConfigKey = keyof typeof configSchema.shape;
+export type DatabaseConfigKey = keyof typeof configDatabaseSchema.shape;
+export type TableConfigKey = keyof typeof tableRuleSchema.shape;
+export type ColumnConfigKey = keyof typeof columnRuleSchema.shape;
 
 // Returns value of KEY from config file
-export function getValueFromConfig(key: string) {
-  try {
-    let file, config;
-    file = configFile;
-    config = JSON.parse(JSON.stringify(file));
-    if (config[key] !== undefined) {
-      return config[key];
-    } else {
-      return null;
-    }
-  } catch (error) {
+export function getValueFromConfig<K extends ConfigKey>(
+  key: K,
+): Defined<IConfig[K]> | null {
+  return config[key] ?? null;
+}
+
+/** The configured databases. Always an array -- an unreadable config yields `[]`. */
+export function getDatabases(): Array<IConfigDatabase> {
+  return config.databases;
+}
+
+// Returns value of OPTION for specific DBINDEX
+// NOTE: check for null value when this function is used
+export function getDbConfig<K extends DatabaseConfigKey>(
+  dbIndex: number,
+  option: K,
+): Defined<IConfigDatabase[K]> | null {
+  const database = config.databases[dbIndex];
+  if (database === undefined) {
     return null;
   }
+  return database[option] ?? null;
 }
 
 // Returns value of OPTION for specific TABLE and DBINDEX
 // NOTE: check for null value when this function is used
-export function getDbConfig(dbIndex: number, option: string) {
-  if (dbIndex !== null && option !== null) {
-    try {
-      let dbConfig = getValueFromConfig("databases");
-
-      if (dbConfig[dbIndex][option] !== undefined) {
-        return dbConfig[dbIndex][option];
-      } else {
-        return null;
-      }
-    } catch (error) {
-      return null;
-    }
-  } else {
+export function getTableConfig<K extends TableConfigKey>(
+  dbIndex: number,
+  table: string,
+  option: K,
+): Defined<ITableRule[K]> | null {
+  const rule = getDbConfig(dbIndex, "tableRules")?.[table];
+  if (rule === undefined) {
     return null;
   }
-}
-
-// Returns value of OPTION for specific TABLE and DBINDEX
-// NOTE: check for null value when this function is used
-export function getTableConfig(dbIndex: number, table: string, option: string) {
-  if (dbIndex !== null && table !== null && option !== null) {
-    try {
-      let tableConfig = getDbConfig(dbIndex, "tableRules");
-
-      if (tableConfig[table][option] !== undefined) {
-        return tableConfig[table][option];
-      } else {
-        return null;
-      }
-    } catch (error) {
-      return null;
-    }
-  } else {
-    return null;
-  }
+  return rule[option] ?? null;
 }
 
 // Returns value of OPTION for specific COLUMN and DBINDEX .. from the defined global configs
 // NOTE: do not use this function, it is called automatically from the getColumnConfig() function
-export function getColumnConfigGlobal(
+export function getColumnConfigGlobal<K extends ColumnConfigKey>(
   dbIndex: number,
   column: string,
-  option: string
-) {
-  try {
-    if (getDbConfig(dbIndex, "columnRulesGlobal")) {
-      let allGlobalColumnConfigs = getDbConfig(dbIndex, "columnRulesGlobal")[
-        column
-      ];
-      if (
-        allGlobalColumnConfigs &&
-        allGlobalColumnConfigs[option] !== undefined
-      ) {
-        return allGlobalColumnConfigs[option];
-      } else {
-        return null;
-      }
-    }
-  } catch (error) {
+  option: K,
+): Defined<IColumnRule[K]> | null {
+  const rule = getDbConfig(dbIndex, "columnRulesGlobal")?.[column];
+  if (rule === undefined) {
     return null;
   }
-  return null;
+  return rule[option] ?? null;
 }
 
 // Returns value of OPTION for specific TABLE and COLUMN and DBINDEX
 // NOTE: check for null value when this function is used
-export function getColumnConfig(
+export function getColumnConfig<K extends ColumnConfigKey>(
   dbIndex: number,
   table: string,
   column: string,
-  option: string
-) {
-  if (
-    dbIndex !== null &&
-    table !== null &&
-    column !== null &&
-    option !== null
-  ) {
-    try {
-      let columnRules = getTableConfig(dbIndex, table, "columnRules");
-
-      if (
-        columnRules[column][option] !== null &&
-        columnRules[column][option] !== undefined
-      ) {
-        return columnRules[column][option];
-      } else {
-        return getColumnConfigGlobal(dbIndex, column, option);
-      }
-    } catch (error) {
-      return getColumnConfigGlobal(dbIndex, column, option);
-    }
-  } else {
-    return getColumnConfigGlobal(dbIndex, column, option);
-  }
+  option: K,
+): Defined<IColumnRule[K]> | null {
+  const rule = getTableConfig(dbIndex, table, "columnRules")?.[column];
+  const value = rule?.[option];
+  // A table-level rule that does not mention this option falls through to the
+  // database-wide `columnRulesGlobal`, exactly as the original did via its `catch`.
+  return value ?? getColumnConfigGlobal(dbIndex, column, option);
 }
 
 // Returns true iff COLUMN is part of the default columns defined for TABLE and DBINDEX
 export function isColumnInDefaultView(
   dbIndex: number,
   table: string,
-  column: string
+  column: string,
 ): Nullable<boolean> {
-  if (dbIndex !== null && table !== null && column !== null) {
-    try {
-      let defaultColumns = getTableConfig(dbIndex, table, "defaultViewColumns");
-
-      if (defaultColumns === null || defaultColumns === undefined) {
-        return null;
-      } else {
-        return inArray(column, defaultColumns);
-      }
-    } catch (error) {
-      return null;
-    }
+  const defaultColumns = getTableConfig(dbIndex, table, "defaultViewColumns");
+  if (defaultColumns === null) {
+    return null;
   }
-  return null;
+  return inArray(column, defaultColumns);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 // Query Builder Methods
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 
+export interface QBRules {
+  condition: string;
+  rules: Array<{ empty: boolean }>;
+}
+
+/** One entry of jQuery-QueryBuilder's `operators` array. */
+export interface QBOperator {
+  type: string;
+  nb_inputs?: number;
+  multiple?: boolean;
+  apply_to?: Array<string>;
+}
+
+/** One entry of jQuery-QueryBuilder's `filters` array. */
+export interface QBFilter {
+  id: string;
+  label?: Nullable<string>;
+  type?: Nullable<string>;
+  input?: Nullable<string>;
+  value_separator?: string;
+  values?: Nullable<Array<string>>;
+  validation?: Nullable<Record<string, unknown>>;
+  default_value?: Nullable<string | number | boolean>;
+  operators?: Nullable<Array<string>>;
+}
+
 // Returns the initial query (i.e. pre-formatted default query for a table)
 // Convert this into a function that loads a default entry for ALL tables
 // If no rules are defined, it will return a blank default entry.
-export function getQBRules() {
+export function getQBRules(): QBRules {
   return {
     condition: "AND",
     rules: [
       {
-        empty: true
-      }
-    ]
+        empty: true,
+      },
+    ],
   };
 }
 
 // Returns operator translations
-export function getQBLang() {
+export function getQBLang(): { operators: Record<string, string> } {
   return {
     operators: {
-      regex: "matches regex"
-    }
+      regex: "matches regex",
+    },
   };
 }
 
 // Returns the default operators
-export function getQBOperators(): Array<any> {
+export function getQBOperators(): Array<QBOperator> {
   return [
     { type: "equal" },
     { type: "not_equal" },
@@ -192,7 +195,7 @@ export function getQBOperators(): Array<any> {
     { type: "is_not_empty" },
     { type: "is_null" },
     { type: "is_not_null" },
-    { type: "regex", nb_inputs: 1, multiple: false, apply_to: ["string"] }
+    { type: "regex", nb_inputs: 1, multiple: false, apply_to: ["string"] },
   ];
 }
 
@@ -201,10 +204,10 @@ export function getQBFilters(
   dbIndex: number,
   table: string,
   columns: Array<string>,
-  definitions: Nullable<any> = null
-) {
+  definitions: Nullable<OpenApiDefinitions> = null,
+): Array<QBFilter> {
   // allSupportedQBFilters are the ones present in the translateOperatorToPostgrest() method below...
-  let allSupportedQBFilters = [
+  const allSupportedQBFilters = [
     "equal",
     "not_equal",
     "greater",
@@ -214,9 +217,9 @@ export function getQBFilters(
     "is_not_null",
     "is_null",
     "in",
-    "contains"
+    "contains",
   ];
-  let numericQBFilters = [
+  const numericQBFilters = [
     "equal",
     "not_equal",
     "greater",
@@ -225,45 +228,56 @@ export function getQBFilters(
     "less_or_equal",
     "is_not_null",
     "is_null",
-    "in"
+    "in",
   ];
-  let stringQBFilters = [
+  const stringQBFilters = [
     "equal",
     "not_equal",
     "is_not_null",
     "is_null",
     "in",
-    "contains"
+    "contains",
   ];
-  let booleanQBFilters = ["equal", "not_equal", "is_not_null", "is_null", "in"];
+  const booleanQBFilters = [
+    "equal",
+    "not_equal",
+    "is_not_null",
+    "is_null",
+    "in",
+  ];
 
   if (getDbConfig(dbIndex, "regexSupport") === true) {
     allSupportedQBFilters.push("regex");
     stringQBFilters.push("regex");
   }
 
-  if (!columns || columns.length <= 0) {
+  if (columns.length <= 0) {
     return [{ id: "error", label: "ERROR: select a view...", type: "string" }];
   }
 
-  let plain_strings_query_builder = [];
+  const plain_strings_query_builder: Array<QBFilter> = [];
   for (const column of columns) {
-    // PostgREST DEFINITIONS can be used to supplement TYPE and OPERATORS if they're not defined by the user
-    let type = getColumnConfig(dbIndex, table, column, "type");
-    if (
-      type === null &&
-      definitions !== null &&
-      definitions[table]["properties"][column] !== null &&
-      definitions[table]["properties"][column] !== undefined
-    ) {
-      let pgRestType = definitions[table]["properties"][column]["type"];
-      if (pgRestType === "number" || pgRestType === "numeric") {
-        pgRestType = "double";
+    // PostgREST DEFINITIONS can be used to supplement TYPE and OPERATORS if they're not
+    // defined by the user. `definitions` is now the validated OpenAPI document's
+    // `definitions` map (api/schemas.ts), so a table or column that is not in it reads
+    // as `undefined` instead of throwing.
+    let type: Nullable<string> = getColumnConfig(dbIndex, table, column, "type");
+    if (type === null && definitions !== null) {
+      const pgRestType = definitions[table]?.properties[column]?.type;
+      if (pgRestType !== undefined) {
+        type =
+          pgRestType === "number" || pgRestType === "numeric"
+            ? "double"
+            : pgRestType;
       }
-      type = pgRestType;
     }
 
-    let operators = getColumnConfig(dbIndex, table, column, "operators");
+    let operators: Nullable<Array<string>> = getColumnConfig(
+      dbIndex,
+      table,
+      column,
+      "operators",
+    );
     if (operators === null && type !== null) {
       if (type === "integer" || type === "double") {
         operators = numericQBFilters;
@@ -288,7 +302,7 @@ export function getQBFilters(
       values: getColumnConfig(dbIndex, table, column, "values"),
       validation: getColumnConfig(dbIndex, table, column, "validation"),
       default_value: getColumnConfig(dbIndex, table, column, "defaultValue"),
-      operators: operators
+      operators: operators,
     });
   }
 
@@ -297,7 +311,7 @@ export function getQBFilters(
 
 // Accepts jQB operator, and returns PostgREST equivalent of it
 export function translateOperatorToPostgrest(operator: string): string {
-  let dict = [
+  const dict = [
     ["equal", "eq"],
     ["not_equal", "neq"],
     ["greater", "gt"],
@@ -308,7 +322,7 @@ export function translateOperatorToPostgrest(operator: string): string {
     ["in", "in"],
     ["contains", "ilike"],
     ["regex", "rx"],
-    ["is_null", "is"]
+    ["is_null", "is"],
   ] as const;
 
   for (const [jqbOperator, postgrestOperator] of dict) {
@@ -321,7 +335,7 @@ export function translateOperatorToPostgrest(operator: string): string {
 
 // Accepts PostgREST operator, and returns jQB equivalent of it
 export function translateOperatorTojQB(operator: string): string {
-  let dict = [
+  const dict = [
     ["eq", "equal"],
     ["neq", "not_equal"],
     ["gt", "greater"],
@@ -332,7 +346,7 @@ export function translateOperatorTojQB(operator: string): string {
     ["in", "in"],
     ["ilike", "contains"],
     ["rx", "regex"],
-    ["is", "is_null"]
+    ["is", "is_null"],
   ] as const;
 
   for (const [postgrestOperator, jqbOperator] of dict) {
@@ -345,7 +359,7 @@ export function translateOperatorTojQB(operator: string): string {
 
 // Accepts jQB operator, and returns HUMAN equivalent of it
 export function translateOperatorToHuman(operator: string): string {
-  let dict = [
+  const dict = [
     ["equal", "="],
     ["not_equal", "!="],
     ["greater", ">"],
@@ -356,7 +370,7 @@ export function translateOperatorToHuman(operator: string): string {
     ["in", "in"],
     ["contains", "CONTAINS"],
     ["regex", "matches"],
-    ["is_null", "is NULL"]
+    ["is_null", "is NULL"],
   ] as const;
 
   for (const [jqbOperator, humanOperator] of dict) {
@@ -374,7 +388,7 @@ export function translateOperatorToHuman(operator: string): string {
 export function isJsonString(str: string): boolean {
   try {
     JSON.parse(str);
-  } catch (e) {
+  } catch {
     return false;
   }
   return true;
@@ -382,14 +396,18 @@ export function isJsonString(str: string): boolean {
 
 // searches for an array element in an array of arrays (2D only)
 export function searchForArrayInArray(
-  element: Array<any>,
-  array: Array<any>
+  element: ReadonlyArray<unknown>,
+  array: ReadonlyArray<unknown>,
 ): number {
   for (let i = 0; i < array.length; i++) {
+    const candidate = array[i];
+    if (!Array.isArray(candidate)) {
+      continue;
+    }
     // Only search if lengths match
-    if (element.length === array[i].length) {
+    if (element.length === candidate.length) {
       for (let j = 0; j < element.length; j++) {
-        if (JSON.stringify(element[j]) !== JSON.stringify(array[i][j])) {
+        if (JSON.stringify(element[j]) !== JSON.stringify(candidate[j])) {
           break;
         }
         // Match FOUND, return the position of element in array .. which is index i
@@ -403,40 +421,49 @@ export function searchForArrayInArray(
 }
 
 // returns true if ELEMENT is in ARRAY
-export function inArray(element: any, array: Array<any>): boolean {
-  if (array && element)
-    if (element.constructor === Array) {
+export function inArray(
+  element: unknown,
+  array: Maybe<ReadonlyArray<unknown>>,
+): boolean {
+  if (array && element) {
+    if (Array.isArray(element)) {
       return searchForArrayInArray(element, array) > -1;
-    } else {
-      return array.indexOf(element) > -1;
     }
-  else return false;
+    return array.indexOf(element) > -1;
+  }
+  return false;
 }
 
 // returns index of ELEMENT is in ARRAY
 export function elementPositionInArray(
-  element: any,
-  array: Array<any>
+  element: unknown,
+  array: Maybe<ReadonlyArray<unknown>>,
 ): number {
-  if (array && element)
-    if (element.constructor === Array) {
+  if (array && element) {
+    if (Array.isArray(element)) {
       return searchForArrayInArray(element, array);
-    } else {
-      return array.indexOf(element);
     }
-  else return -1;
+    return array.indexOf(element);
+  }
+  return -1;
 }
 
-export function moveArrayElementFromTo(
-  targetArray: Array<any>,
+export function moveArrayElementFromTo<T>(
+  targetArray: Array<T>,
   indexFrom: number,
-  indexTo: number
-): Array<any> {
-  let targetElement = targetArray[indexFrom];
-  let magicIncrement = (indexTo - indexFrom) / Math.abs(indexTo - indexFrom);
+  indexTo: number,
+): Array<T> {
+  const targetElement = targetArray[indexFrom];
+  if (targetElement === undefined || indexFrom === indexTo) {
+    return targetArray;
+  }
+  const magicIncrement = (indexTo - indexFrom) / Math.abs(indexTo - indexFrom);
 
   for (let e = indexFrom; e !== indexTo; e += magicIncrement) {
-    targetArray[e] = targetArray[e + magicIncrement];
+    const next = targetArray[e + magicIncrement];
+    if (next !== undefined) {
+      targetArray[e] = next;
+    }
   }
 
   targetArray[indexTo] = targetElement;
@@ -444,32 +471,22 @@ export function moveArrayElementFromTo(
 }
 
 // Opens the specified URL in a different tab
-export function visitPage(url = "https://www.google.ca") {
+export function visitPage(url = "https://www.google.ca"): void {
   window.open(url, "_blank");
 }
 
 // Extracts the keys from a JSON string DATA
-export function getKeysFromJSON(data: any): Array<string> {
-  let keys = [];
-  for (let i in data) {
-    let val = data[i];
-    for (let j in val) {
-      let sub_key = j;
-      keys.push(sub_key);
-    }
+export function getKeysFromJSON(
+  data: Record<string, Record<string, unknown>>,
+): Array<string> {
+  const keys: Array<string> = [];
+  for (const value of Object.values(data)) {
+    keys.push(...Object.keys(value));
   }
   return keys;
 }
 
 // Extracts unique values from an array ARR
-export function arrNoDup(arr: Array<any>): Array<any> {
-  var temp: any = {};
-  for (var i = 0; i < arr.length; i++) {
-    temp[arr[i]] = true;
-  }
-  var ret = [];
-  for (var k in temp) {
-    ret.push(k);
-  }
-  return ret;
+export function arrNoDup(arr: ReadonlyArray<string>): Array<string> {
+  return Array.from(new Set(arr));
 }

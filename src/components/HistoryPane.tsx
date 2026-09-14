@@ -29,7 +29,7 @@ interface HistoryPaneProps {
   closeHistoryPane: Function;
   changeTable: Function;
   changeRules: Function;
-  publicDBStatus: Function;
+  publicDBStatus: string;
 }
 
 interface HistoryPaneState {
@@ -160,7 +160,7 @@ export default class HistoryPane extends Component<
     let tableRx = /\/\w+/g;
     let tableName;
     let tableNameRegExp = tableRx.exec(
-      url.replace(lib.getDbConfig(this.props.dbIndex, "url"), "")
+      url.replace(lib.getDbConfig(this.props.dbIndex, "url") ?? "", "")
     );
     if (tableNameRegExp) {
       tableName = tableNameRegExp[0].replace(/\//g, "");
@@ -224,7 +224,7 @@ export default class HistoryPane extends Component<
 
   extractTableNameFromURL(url: string, getRaw = false) {
     let rawTableName = url
-      .replace(lib.getDbConfig(this.props.dbIndex, "url"), "")
+      .replace(lib.getDbConfig(this.props.dbIndex, "url") ?? "", "")
       .replace(/\?.*/, "")
       .replace(/\s/g, "")
       .replace("/", "");
@@ -245,7 +245,7 @@ export default class HistoryPane extends Component<
 
   cleanUpRules(url: string) {
     return url
-      .replace(lib.getDbConfig(this.props.dbIndex, "url"), "")
+      .replace(lib.getDbConfig(this.props.dbIndex, "url") ?? "", "")
       .replace(/.*\?/, "")
       .replace(/&/g, "\n")
       .replace(/,/g, ",\n")

@@ -48,13 +48,9 @@ export default class DbPicker extends Component<
 
   // get a list of databases in the config.json
   componentDidMount() {
-    let databasesMapped: Array<string> = [];
-    lib
-      .getValueFromConfig("databases")
-      .map(
-        (obj: any, index: number) =>
-          (databasesMapped[index] = obj.title || "Untitled database")
-      );
+    let databasesMapped: Array<string> = lib
+      .getDatabases()
+      .map(database => database.title || "Untitled database");
     this.setState({
       databases: databasesMapped
     });

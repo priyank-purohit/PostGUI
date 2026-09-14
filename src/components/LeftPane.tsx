@@ -17,7 +17,7 @@ interface ILeftPaneProps {
   changeDbSchemaDefinitions: Function;
   changeDbPkInfo: Function;
   changeVisibleColumns: Function;
-  publicDBStatus: Function;
+  publicDBStatus: string;
 }
 
 interface ILeftPaneState {}

@@ -104,13 +104,9 @@ export default class Layout extends React.Component<IAppProps, IAppState> {
     }
 
     // Confirm DB exists
-    let databasesMapped: Array<string> = [];
-    lib
-      .getValueFromConfig("databases")
-      .map(
-        (obj: IConfigDatabase, index: number) =>
-          (databasesMapped[index] = obj.title || "Untitled database")
-      );
+    let databasesMapped: Array<string> = lib
+      .getDatabases()
+      .map((database: IConfigDatabase) => database.title || "Untitled database");
     if (!databasesMapped[db]) {
       db = 0;
     }
