@@ -31,43 +31,41 @@ WHERE o.contype = 'f'
   $$ ;
 
 
--- Reference: http://technosophos.com/2015/10/26/querying-postgresql-to-find-the-primary-key-of-a-table.html
-CREATE OR REPLACE FUNCTION primary_keys() RETURNS json IMMUTABLE LANGUAGE SQL AS $$
-  SELECT COALESCE(Array_to_json(Array_agg(Row_to_json(row))), '[]')
+-- primary_keys() tells the web app which tables can be edited (a row needs a primary key
+-- before PostGUI can build an UPDATE/DELETE for it).
+--
+-- It MUST read pg_catalog, not information_schema. information_schema.table_constraints is
+-- permission-filtered: Postgres only shows a row there if the current user owns the table or
+-- holds some privilege on it OTHER THAN SELECT. PostgREST executes this function as the
+-- anon/readuser role, which holds only SELECT -- so the information_schema version returned
+-- [] for every real deployment, the app concluded no table had a primary key, and row
+-- editing was silently disabled. (Worse, when it *did* return rows -- to a superuser -- it
+-- grouped by table_name across every schema, so pg_catalog tables leaked into the result.)
+-- pg_catalog is not permission-filtered, so this version answers the same for every role.
+--
+-- Response shape is unchanged: [{"table": "...", "primary_keys": ["col", ...]}, ...]
+-- consumed by src/components/DataTable.js and src/components/EditCard.js.
+--
+-- STABLE, not IMMUTABLE: the answer changes when the schema changes.
+CREATE OR REPLACE FUNCTION primary_keys() RETURNS json STABLE LANGUAGE SQL AS $$
+  SELECT COALESCE(json_agg(row_to_json(r) ORDER BY r."table"), '[]'::json)
   FROM (
-    SELECT t.table_name AS TABLE, array_agg(c.column_name::text) AS PRIMARY_KEYS
-    FROM information_schema.key_column_usage AS c LEFT JOIN information_schema.table_constraints AS t ON t.constraint_name = c.constraint_name
-    WHERE t.constraint_type = 'PRIMARY KEY'
-    GROUP BY t.table_name
-    ORDER BY t.table_name) row;
+    SELECT c.relname::text AS "table",
+           array_agg(a.attname::text ORDER BY k.ord) AS primary_keys
+      FROM pg_constraint con
+      JOIN pg_class      c ON c.oid = con.conrelid
+      JOIN pg_namespace  n ON n.oid = c.relnamespace
+      CROSS JOIN LATERAL unnest(con.conkey) WITH ORDINALITY AS k(attnum, ord)
+      JOIN pg_attribute  a ON a.attrelid = c.oid AND a.attnum = k.attnum
+     WHERE con.contype = 'p'
+       AND n.nspname   = 'public'
+       AND c.relkind   IN ('r', 'p')
+     GROUP BY c.relname
+  ) r;
 $$;
 
-
-
--- Role independent way to get primary keys out of the db...
--- select
---     t.relname as table_name,
---     i.relname as index_name,
---     a.attname as column_name,
---     d.adsrc   as default_value,
---     c.contype
--- from
---     pg_class t
---     join pg_attribute a on a.attrelid = t.oid
---     join pg_index ix    on t.oid = ix.indrelid AND a.attnum = ANY(ix.indkey)
---     join pg_constraint c on c.conrelid = t.oid
---     join pg_class i     on i.oid = ix.indexrelid
---     left join pg_attrdef d on d.adrelid = t.oid and d.adnum = a.attnum  
--- where
---     t.relkind = 'r' and
---     t.relhaspkey and 
---     c.contype = 'p' and 
---     t.relname in (select 
--- 		  tablename as table 
--- 		from 
--- 		  pg_tables  
--- 		where schemaname = 'public')
--- order by
---     t.relname,
---     i.relname,
---     a.attnum;
+-- Historical note: this file used to carry a commented-out "role independent way" to read
+-- primary keys, added because the information_schema version above was already known to be
+-- role-dependent. It was never wired up, and it could not be: it relied on pg_class.relhaspkey
+-- and pg_attrdef.adsrc, both removed in PostgreSQL 12. The definition above is that idea
+-- rewritten against a modern pg_catalog, so the dead block has been deleted.
