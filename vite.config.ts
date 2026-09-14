@@ -1,51 +1,28 @@
 /// <reference types="vitest/config" />
 import react from "@vitejs/plugin-react";
-import { defineConfig, transformWithEsbuild, type Plugin } from "vite";
-
-/**
- * Seven `.js` files in the application's import graph contain JSX, plus `App.test.js`
- * -- a Create React App habit that esbuild does not share. esbuild picks its
- * loader from the file extension, and the `.js` loader rejects JSX outright ("Expression
- * expected"). `@vitejs/plugin-react` does
- * not paper over it either: for a production build with no Babel plugins to run it skips
- * Babel entirely and leaves JSX to esbuild.
- *
- * So transform those files ahead of Vite's own esbuild pass, with the JSX loader forced.
- * Running `enforce: "pre"` leaves plain JavaScript for everything downstream, and Fast
- * Refresh still engages because the output carries the `react/jsx-runtime` import that
- * `@vitejs/plugin-react` looks for.
- *
- * Batch 10 converts these files to TypeScript, at which point this plugin can go.
- */
-function jsxInJsFiles(): Plugin {
-  return {
-    name: "postgui:jsx-in-js",
-    enforce: "pre",
-    async transform(code, id) {
-      if (!/\/src\/.*\.js$/.test(id.split("?")[0] ?? "")) return null;
-      const result = await transformWithEsbuild(code, id, {
-        loader: "jsx",
-        jsx: "automatic",
-      });
-      // esbuild types `sourcesContent` as `(string | null)[]`, Rollup as `string[]`, so
-      // the map object does not typecheck as-is. Rollup also accepts a serialised map,
-      // which sidesteps the mismatch without an `as` (ADR 0001, decision 6).
-      return { code: result.code, map: JSON.stringify(result.map) };
-    },
-  };
-}
+import { defineConfig } from "vite";
 
 export default defineConfig({
-  plugins: [jsxInJsFiles(), react()],
+  plugins: [react()],
 
+  /*
+   * There was a `postgui:jsx-in-js` plugin here, and an `esbuildOptions.loader`
+   * override beside it, from batch 2 until batch 10.
+   *
+   * Seven `.js` files in the application's import graph contained JSX -- a Create React
+   * App habit that esbuild does not share, because esbuild picks its loader from the
+   * file extension and the `.js` loader rejects JSX outright ("Expression expected").
+   * `@vitejs/plugin-react` does not paper over it either: for a production build with no
+   * Babel plugins to run it skipped Babel entirely and left JSX to esbuild. So the
+   * plugin ran those files through `transformWithEsbuild` with the JSX loader forced,
+   * ahead of Vite's own pass, and the dependency scanner -- which runs before plugins
+   * and never saw it -- needed the same override or it skipped pre-bundling altogether.
+   *
+   * Batch 10 converted the last of those files to TypeScript, so both are gone.
+   */
   optimizeDeps: {
-    // Vite scans the entry HTML for bare imports before it starts, with its own esbuild
-    // pass that the plugin above does not reach -- so the scanner needs the same JSX
-    // loader override, or it fails on every `.js` file that contains JSX and skips
-    // pre-bundling entirely.
-    esbuildOptions: { loader: { ".js": "jsx" } },
-    // Without this the scanner also picks up report/report.html, a generated artefact
-    // that is not part of the application.
+    // Without this the dependency scanner also picks up report/report.html, a generated
+    // artefact that is not part of the application.
     entries: ["index.html"],
   },
 

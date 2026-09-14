@@ -13,34 +13,17 @@ import tseslint from "typescript-eslint";
  * type checker. That is why this is typescript-eslint in `strictTypeChecked` mode with
  * `projectService`, and why Biome -- which cannot yet answer "what is the inferred type
  * of this expression" -- is configured for formatting only, in biome.json.
- */
-
-/** "error" | "warn" | "off" | 0 | 1 | 2 | [severity, ...options] -> "error" | "warn" | "off" */
-const severityOf = (value) => {
-  const severity = Array.isArray(value) ? value[0] : value;
-  return ["off", "warn", "error"][severity] ?? severity;
-};
-
-/**
- * Flatten a list of flat configs into one rules object, then set every rule to "warn".
  *
- * Rules switched *off* are dropped rather than merged, which is the whole subtlety here.
- * typescript-eslint ships `eslint-recommended`, a block scoped to `**\/*.ts` whose job is
- * to turn 18 core rules off (the compiler already covers them) and 4 on (`no-var`,
- * `prefer-const`, `prefer-rest-params`, `prefer-spread`). Merging it naively either
- * silences the 4 or leaves `no-undef` at "error", depending on which way the merge falls.
- * Both happened on the way to this version.
+ * **Batch 10 removed the grace period.** From batch 2 until batch 9 this file carried two
+ * exemptions: a `**\/*.{js,jsx,cjs,mjs}` block that re-declared every rule at "warn", and
+ * an explicit `legacyTypeScriptFiles` list naming the three pre-2026 `.tsx` files and the
+ * rules they tripped. They existed so that 2,072 findings in code nobody was rewriting
+ * yet stayed visible and counted without blocking the batch that had to fix them, and the
+ * count was ratcheted down by `--max-warnings` in the `lint` script: 2072, 1491, 1474,
+ * 1473, 1108, 874, 586, 434, 0. Both lists are gone, along with the two helper functions
+ * that built the first one, and `--max-warnings 0` is what holds the line now. There is
+ * one rule set, it applies to every file, and every finding is an error.
  */
-const everythingAsWarnings = (configs) =>
-  Object.fromEntries(
-    configs
-      .flatMap((config) => Object.entries(config.rules ?? {}))
-      .filter(([, value]) => severityOf(value) !== "off")
-      .map(([name, value]) => [
-        name,
-        Array.isArray(value) ? ["warn", ...value.slice(1)] : "warn",
-      ]),
-  );
 
 const typeChecked = [js.configs.recommended, ...tseslint.configs.strictTypeChecked];
 
@@ -104,57 +87,6 @@ const houseRules = {
   ],
 };
 
-/**
- * The TypeScript files that predate this programme.
- *
- * The batch-2 plan assumed the untyped/typed split matched the .js/.ts split, and that
- * only the .js files would need a warning-level grace period. It does not: most of these
- * are 2019 code that happens to carry a .tsx extension, and under strictTypeChecked they
- * produced 350 findings between them -- the majority in the `no-unsafe-*` /
- * `no-explicit-any` family, i.e. exactly the work batches 3 and 10 exist to do.
- *
- * So they get the same treatment as the .js files: reported, counted, not a gate. The
- * list is explicit rather than a glob, so any *new* .ts/.tsx file is held to the full
- * standard from its first line, and the rule list below is exactly what these files trip
- * today, so a *new* kind of violation in one of them still errors.
- *
- * Batch 3 removed two entries. `src/utils/library.ts` came off because typing the
- * config accessors against a Zod schema took it from 114 findings to zero, and
- * `src/components/LeftPane.tsx` came off because DbSchema became TypeScript and its
- * props could stop being `Function`. Batch 9 removed two more:
- * `src/components/HistoryPane.tsx` (117 findings) was rewritten on route history, and
- * `src/components/App.tsx` (35) lost its class, its `parseURL` and its sixteen
- * `this.method.bind(this)` lines to `src/router.tsx` and `src/components/Screen.tsx`.
- * All four are now held to the full standard.
- */
-const legacyTypeScriptFiles = [
-  "src/components/DbPicker.tsx",
-  "src/components/LoginDialog.tsx",
-  "src/components/SubmitButton.tsx",
-];
-
-/** Rules the files above violate today. Batch 10 deletes these entries one by one. */
-const legacyTypeScriptRules = [
-  "@typescript-eslint/no-confusing-void-expression",
-  "@typescript-eslint/no-deprecated",
-  "@typescript-eslint/no-empty-object-type",
-  "@typescript-eslint/no-explicit-any",
-  "@typescript-eslint/no-floating-promises",
-  "@typescript-eslint/no-unnecessary-boolean-literal-compare",
-  "@typescript-eslint/no-unnecessary-condition",
-  "@typescript-eslint/no-unnecessary-type-conversion",
-  "@typescript-eslint/no-unsafe-argument",
-  "@typescript-eslint/no-unsafe-assignment",
-  "@typescript-eslint/no-unsafe-call",
-  "@typescript-eslint/no-unsafe-function-type",
-  "@typescript-eslint/no-unsafe-member-access",
-  "@typescript-eslint/no-unsafe-return",
-  "@typescript-eslint/restrict-plus-operands",
-  "@typescript-eslint/unbound-method",
-  "no-var",
-  "prefer-const",
-];
-
 export default defineConfig([
   globalIgnores([
     "dist/**",
@@ -181,7 +113,14 @@ export default defineConfig([
   {
     languageOptions: {
       parserOptions: {
-        projectService: true,
+        // `allowDefaultProject` names the files that are linted with type information
+        // but are not in `tsconfig.json`'s program. There is one: this file. It stopped
+        // being in the program when batch 10 removed `allowJs`, and the alternative --
+        // leaving it as the only file in the repository nothing type-checks -- is worse
+        // than one entry in a list.
+        projectService: {
+          allowDefaultProject: ["eslint.config.js"],
+        },
         tsconfigRootDir: import.meta.dirname,
       },
       globals: { ...globals.browser },
@@ -189,44 +128,19 @@ export default defineConfig([
   },
 
   // ---------------------------------------------------------------------------------
-  // TypeScript: findings are errors.
+  // One rule set, every file, every finding an error.
+  //
+  // `.js` is in the glob for exactly one file -- this one. Nothing under `src/` is
+  // JavaScript any more (batch 10), and `tsconfig.json` has dropped `allowJs`, so this
+  // config is outside the TypeScript program; `allowDefaultProject` above is what gets
+  // it type information anyway, so it is held to the same standard as everything it
+  // configures rather than being the one unlinted file in the repository.
   // ---------------------------------------------------------------------------------
   {
-    files: ["**/*.{ts,tsx}"],
+    files: ["**/*.{ts,tsx,js}"],
     extends: typeChecked,
     plugins: { "react-hooks": reactHooks },
     rules: { ...houseRules, ...reactHooksRules },
-  },
-
-  // ---------------------------------------------------------------------------------
-  // JavaScript: the same rules, reported as warnings.
-  //
-  // 15 source files are still untyped JavaScript. Under type-aware linting every value
-  // that flows out of them is `any`, which produces well over a thousand findings that
-  // have nothing to do with this batch. Fixing them here would make an already-atomic
-  // toolchain swap unreviewable, and switching the rules off would lose the inventory.
-  // So they report at "warn": visible, counted, and capped by --max-warnings in the
-  // `lint` script so the number can only go down. Batch 10 converts these files to
-  // TypeScript and deletes this block.
-  // ---------------------------------------------------------------------------------
-  {
-    files: ["**/*.{js,jsx,cjs,mjs}"],
-    extends: typeChecked,
-    plugins: { "react-hooks": reactHooks },
-    rules: everythingAsWarnings([
-      ...typeChecked,
-      { rules: houseRules },
-      { rules: reactHooksRules },
-    ]),
-  },
-
-  // The 2019 TypeScript files, on the same footing. See the comment on
-  // `legacyTypeScriptFiles`.
-  {
-    files: legacyTypeScriptFiles,
-    rules: Object.fromEntries(
-      legacyTypeScriptRules.map((rule) => [rule, "warn"]),
-    ),
   },
 
   // Build and lint configuration runs in node, not the browser.

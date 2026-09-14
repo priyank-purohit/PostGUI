@@ -1,76 +1,73 @@
-import React from 'react';
+/**
+ * The Submit FAB: an arrow, a spinner, a tick or a cross.
+ *
+ * The last of the three pre-2026 TypeScript files on the warning-level grace list. It
+ * tripped two `any`s, and the second is the interesting one: `const styleSheet: any`
+ * turned every read of it into an unsafe member access, so the four style objects below
+ * -- which are handed straight to `style` props -- were unchecked. Dropping the
+ * annotation is the whole fix; `as const` narrows the literals instead, which is what
+ * every other `styleSheet` in this tree does.
+ *
+ * The other was `getRules: React.EventHandler<any>`. It takes no event: `RightPane`
+ * passes `handleSubmit`, which reads the builder's query out of component state.
+ */
+import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
+import CheckIcon from "@mui/icons-material/Check";
+import CloseIcon from "@mui/icons-material/Close";
+import CircularProgress from "@mui/material/CircularProgress";
+import { green, red } from "@mui/material/colors";
+import Fab from "@mui/material/Fab";
+import React from "react";
 
-import CircularProgress from '@mui/material/CircularProgress';
-import Fab from '@mui/material/Fab';
-import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
-import CheckIcon from '@mui/icons-material/Check';
-import CloseIcon from '@mui/icons-material/Close';
-
-
-import { green, red } from '@mui/material/colors';
-
-
-interface ISubmitButtonProps {
+export interface SubmitButtonProps {
   loading: boolean;
   success: boolean;
   error: boolean;
-
-  getRules: React.EventHandler<any>;
+  /** Runs the query. Named for the jQuery-QueryBuilder call it used to make. */
+  getRules: () => void;
 }
 
-export const SubmitButton: React.FunctionComponent<
-  ISubmitButtonProps
-> = props => {
-  let buttonClass = null;
-  if (props.success) {
-    buttonClass = { ...styleSheet.successButton };
-  }
-  if (props.success && props.error) {
-    buttonClass = { ...styleSheet.errorButton };
-  }
+export function SubmitButton(props: SubmitButtonProps): React.ReactElement {
+  const { error, getRules, loading, success } = props;
+
+  const buttonStyle: React.CSSProperties | undefined = !success
+    ? undefined
+    : error
+      ? styleSheet.errorButton
+      : styleSheet.successButton;
 
   return (
     <div style={styleSheet.wrapper}>
-      <Fab color="secondary" style={buttonClass} onClick={props.getRules}>
-        {props.success ? (
-          props.error ? (
-            <CloseIcon />
-          ) : (
-            <CheckIcon />
-          )
-        ) : (
-          <ArrowForwardIcon />
-        )}
+      <Fab color="secondary" style={buttonStyle} onClick={getRules}>
+        {success ? error ? <CloseIcon /> : <CheckIcon /> : <ArrowForwardIcon />}
       </Fab>
-      {props.loading && (
-        <CircularProgress size={68} style={styleSheet.progress} />
-      )}
+      {loading && <CircularProgress size={68} style={styleSheet.progress} />}
     </div>
   );
-};
+}
 
-const styleSheet: any = {
+const styleSheet = {
   wrapper: {
     marginRight: "5%",
-    position: "relative"
+    position: "relative",
   },
   successButton: {
     backgroundColor: green[500],
     "&:hover": {
-      backgroundColor: green[700]
-    }
+      backgroundColor: green[700],
+    },
   },
   errorButton: {
     backgroundColor: red[500],
     "&:hover": {
-      backgroundColor: red[700]
-    }
+      backgroundColor: red[700],
+    },
   },
   progress: {
     color: green[500],
     position: "absolute",
     top: -6,
     left: -6,
-    zIndex: 5
-  }
-};
+    zIndex: 5,
+  },
+} as const;

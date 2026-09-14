@@ -9,11 +9,6 @@
     "noEmit": true,
     "jsx": "react-jsx",
 
-    // 11 of the 51 files under src/ are still plain JavaScript. They are compiled but
-    // not type-checked; batch 10 closes this.
-    "allowJs": true,
-    "checkJs": false,
-
     // esbuild reads this from tsconfig, so it decides real emit semantics, not just what
     // tsc thinks. babel-preset-react-app compiled class properties in loose mode
     // (assignment), so `false` is what keeps `handleLogoutClick = () => {}` in App.tsx
@@ -30,5 +25,10 @@
 
     "types": ["vite/client", "vitest/globals", "node"]
   },
-  "include": ["src", "vite.config.ts", "eslint.config.js"]
+  // `eslint.config.js` was here until batch 10, alongside `allowJs`. Nothing under src/
+  // is JavaScript any more, so `allowJs` is gone and the config file is no longer
+  // compilable by this program; typescript-eslint reaches it through
+  // `parserOptions.projectService.allowDefaultProject` instead, so it is still linted
+  // with type information.
+  "include": ["src", "vite.config.ts"]
 }
