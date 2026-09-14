@@ -15,6 +15,7 @@ import DeleteIcon from '@mui/icons-material/Delete';
 import LinkIcon from '@mui/icons-material/Link';
 import _ from "lodash";
 import * as lib from "../utils/library";
+import { operatorLabel, parseSavedQuery } from "../utils/queryRules";
 
 
 import { amber } from '@mui/material/colors';
@@ -280,11 +281,11 @@ export default class HistoryPane extends Component<
           rules[i]["value"],
         ]);
       } else {
-        // Check if it's a GROUP by looking for "condition" key
-        if (rules[i]["condition"] === "AND" || rules[i]["condition"] === "OR") {
+        // Check if it's a GROUP by looking for the "combinator" key
+        if (rules[i]["combinator"] === "and" || rules[i]["combinator"] === "or") {
           let subGroupRules = this.recursiveRulesExtraction(
             rules[i]["rules"],
-            rules[i]["condition"],
+            String(rules[i]["combinator"]).toUpperCase(),
             depth + 1
           );
           for (let ii = 0; ii < subGroupRules.length; ii++) {
@@ -395,10 +396,15 @@ export default class HistoryPane extends Component<
                 }
 
                 // If there are rules are present, then display it with limited number of rows for rules
-                if (item[0] && item[1]) {
+                // Batch 7 changed the saved-query format from jQuery-QueryBuilder's
+                // to react-querybuilder's, and `localStorage` is full of both.
+                // `parseSavedQuery` converts an old entry on read -- nothing rewrites
+                // what is stored -- so everything below this line sees one shape.
+                const savedQuery = parseSavedQuery(item[1]);
+                if (item[0] && savedQuery) {
                   let rules = this.recursiveRulesExtraction(
-                    item[1]["rules"],
-                    item[1]["condition"],
+                    savedQuery.rules,
+                    savedQuery.combinator.toUpperCase(),
                     0
                   );
                   let index = lib.elementPositionInArray(
@@ -446,9 +452,7 @@ export default class HistoryPane extends Component<
                             if (i === 1) {
                               columnName = rule[0].replace(/\s/g, "");
                               rawOperator = rule[1].replace(/\s/g, "");
-                              niceOperator = lib.translateOperatorToHuman(
-                                rawOperator
-                              );
+                              niceOperator = operatorLabel(rawOperator);
                             }
                           }
 

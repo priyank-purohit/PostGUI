@@ -15,6 +15,7 @@ import { type ApiFailure, failureOf, type PostgrestErrorBody } from "../api/erro
 import { describeFailure } from "../api/messages";
 import type { JsonValue, PrimaryKeyEntry, TableRow } from "../api/schemas";
 import * as lib from "../utils/library";
+import type { QueryField } from "../utils/library";
 import Downloads from "./Downloads.js";
 import EditCard from "./EditCard.js";
 
@@ -74,6 +75,18 @@ export interface DataTableProps {
    * render smoke tests do not mount `RightPane`; see `submitChanges`.
    */
   refreshRows?: () => void;
+  /**
+   * The four props below are not read here -- they are forwarded to `EditCard`,
+   * `Downloads` and `NewRow` through the `{...this.props}` spreads at the bottom of
+   * `render`. They are declared because `RightPane` became TypeScript in batch 7 and
+   * passes them by name, which is excess-property-checked; before that it was `.js` and
+   * nothing looked.
+   */
+  allColumns?: string[];
+  totalRows?: Nullable<number>;
+  /** The columns the query builder describes. `NewRow` renders one input per entry. */
+  columnFields?: QueryField[];
+  insertNewRow?: (rows: TableRow[]) => void;
 }
 
 interface DataTableState {

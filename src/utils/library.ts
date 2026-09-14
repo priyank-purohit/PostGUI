@@ -10,7 +10,10 @@ import {
   type ITableRule,
 } from "../data/models/configModel";
 
+import type { Field, ValueEditorType } from "react-querybuilder";
+
 import type { OpenApiDefinitions } from "../api/schemas";
+import { operatorOptions } from "./queryRules";
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 // Config Methods
@@ -122,263 +125,215 @@ export function isColumnInDefaultView(
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 // Query Builder Methods
 ////////////////////////////////////////////////////////////////////////////////////////////////////
+//
+// This block used to hand jQuery-QueryBuilder its four configuration objects --
+// `getQBRules`, `getQBLang`, `getQBOperators` and `getQBFilters`. Batch 7 replaced the
+// builder with `react-querybuilder`, so three of them are gone (an empty query is
+// `EMPTY_QUERY` in `utils/queryRules.ts`, the operator table and its labels are there
+// too) and the fourth became `getQueryFields` below.
 
-export interface QBRules {
-  condition: string;
-  rules: Array<{ empty: boolean }>;
+/** The data types PostGUI recognises. Everything else is treated as text. */
+export type ColumnDatatype =
+  | "string"
+  | "integer"
+  | "double"
+  | "boolean"
+  | "array";
+
+/**
+ * One column, as the query builder sees it.
+ *
+ * A react-querybuilder `Field` plus `datatype`. The extra property is not decoration:
+ * `NewRow` needs to know whether to `Number()` a typed-in value before POSTing it, and
+ * react-querybuilder's `Field` has nowhere to say so -- it describes how to *edit* a
+ * value, not what the column holds.
+ */
+export type QueryField = Field & { datatype: ColumnDatatype };
+
+/**
+ * PostgREST's OpenAPI `type` (or a `config.json` override) -> a `ColumnDatatype`.
+ *
+ * **This function is why the landing route renders.** The old code did this:
+ *
+ * ```ts
+ * type = pgRestType === "number" || pgRestType === "numeric" ? "double" : pgRestType;
+ * ```
+ *
+ * -- i.e. it passed every other OpenAPI type through untouched, straight into
+ * jQuery-QueryBuilder's `filters` option, which validates it against a closed list and
+ * throws `ConfigError: Invalid type "array"` on anything else. The throw was unhandled,
+ * so React unmounted the whole tree and `http://127.0.0.1:8771/` was a white screen
+ * whenever the first table in the OpenAPI `definitions` had an array column. On a freshly
+ * reset pagila that is `film`, whose `special_features` is `text[]`, which PostgREST types
+ * as `"array"` -- so the landing route was blank and every batch since 4a navigated around
+ * it.
+ *
+ * The mapping is now total: an unrecognised type -- including one that does not exist yet,
+ * and including a column PostgREST gives no `type` at all (pagila's `actor_info.film_info`
+ * is `jsonb`, which arrives with a `format` and no `type`) -- reads as text and gets the
+ * text operators. A query builder that cannot filter a column perfectly is useful; one
+ * that unmounts the application is not.
+ */
+function datatypeOf(openApiType: Nullable<string>): ColumnDatatype {
+  switch (openApiType) {
+    case "integer":
+      return "integer";
+    case "number":
+    case "numeric":
+    case "double":
+      return "double";
+    case "boolean":
+      return "boolean";
+    case "array":
+      return "array";
+    default:
+      return "string";
+  }
 }
 
-/** One entry of jQuery-QueryBuilder's `operators` array. */
-export interface QBOperator {
-  type: string;
-  nb_inputs?: number;
-  multiple?: boolean;
-  apply_to?: Array<string>;
+/**
+ * The operators each datatype offers, in the order they appear in the dropdown.
+ *
+ * Text, numeric and boolean are the 2019 sets renamed into react-querybuilder's
+ * vocabulary -- same operators, same order, same omissions. (`between`, `beginsWith`,
+ * `endsWith` and the negated string operators are react-querybuilder defaults that
+ * PostGUI does not offer, because `translateOperatorToPostgrest` never had an entry for
+ * them. PostgREST can express all of them; adding them is a small, separate change.)
+ *
+ * **`array` is new**, and is the substantive decision in this batch's type mapping. A
+ * PostgreSQL array column is a legitimate thing to filter on, and PostgREST gives it
+ * three operators of its own -- `cs` (`@>`, contains), `cd` (`<@`, is contained by) and
+ * `ov` (`&&`, overlaps) -- each taking an array literal. Those three plus the two null
+ * tests are the set, and the two omissions are deliberate:
+ *
+ * - **No `=` / `!=`.** Equality against a whole array is a comparison the user almost
+ *   never wants (order and duplicates count) and it is the one place where getting the
+ *   `{a,b}` literal's quoting wrong silently changes the answer rather than erroring.
+ *   `arrayContains` with every element is the same query, spelled safely.
+ * - **No `contains` in the string sense.** `ilike` on a `text[]` is a type error at the
+ *   database, and offering an operator that always 500s is worse than not offering it.
+ *
+ * The three array operators take the same comma-separated list `in` already takes --
+ * `Trailers,Commentaries` -- so no new input affordance is needed; `buildFilterParam`
+ * wraps it in `{}`.
+ */
+function defaultOperatorsFor(datatype: ColumnDatatype): Array<string> {
+  switch (datatype) {
+    case "integer":
+    case "double":
+      return ["=", "!=", ">", "<", ">=", "<=", "notNull", "null", "in"];
+    case "boolean":
+      return ["=", "!=", "notNull", "null", "in"];
+    case "array":
+      return [
+        "arrayContains",
+        "arrayContainedBy",
+        "arrayOverlaps",
+        "notNull",
+        "null",
+      ];
+    case "string":
+      return ["=", "!=", "notNull", "null", "in", "contains"];
+  }
 }
 
-/** One entry of jQuery-QueryBuilder's `filters` array. */
-export interface QBFilter {
-  id: string;
-  label?: Nullable<string>;
-  type?: Nullable<string>;
-  input?: Nullable<string>;
-  value_separator?: string;
-  values?: Nullable<Array<string>>;
-  validation?: Nullable<Record<string, unknown>>;
-  default_value?: Nullable<string | number | boolean>;
-  operators?: Nullable<Array<string>>;
+/**
+ * `config.json`'s `input` -> react-querybuilder's `valueEditorType`.
+ *
+ * The two vocabularies overlap almost exactly; `radio` is the one jQuery-QueryBuilder
+ * name react-querybuilder does not have, and it becomes a select. Anything unrecognised
+ * becomes a text box rather than an error -- same principle as `datatypeOf`.
+ */
+function valueEditorFor(input: Nullable<string>): ValueEditorType {
+  switch (input) {
+    case "select":
+    case "radio":
+      return "select";
+    case "checkbox":
+      return "checkbox";
+    case "textarea":
+      return "textarea";
+    default:
+      return "text";
+  }
 }
 
-// Returns the initial query (i.e. pre-formatted default query for a table)
-// Convert this into a function that loads a default entry for ALL tables
-// If no rules are defined, it will return a blank default entry.
-export function getQBRules(): QBRules {
-  return {
-    condition: "AND",
-    rules: [
-      {
-        empty: true,
-      },
-    ],
-  };
-}
-
-// Returns operator translations
-export function getQBLang(): { operators: Record<string, string> } {
-  return {
-    operators: {
-      regex: "matches regex",
-    },
-  };
-}
-
-// Returns the default operators
-export function getQBOperators(): Array<QBOperator> {
-  return [
-    { type: "equal" },
-    { type: "not_equal" },
-    { type: "in" },
-    { type: "not_in" },
-    { type: "less" },
-    { type: "less_or_equal" },
-    { type: "greater" },
-    { type: "greater_or_equal" },
-    { type: "between" },
-    { type: "not_between" },
-    { type: "begins_with" },
-    { type: "not_begins_with" },
-    { type: "contains" },
-    { type: "not_contains" },
-    { type: "ends_with" },
-    { type: "not_ends_with" },
-    { type: "is_empty" },
-    { type: "is_not_empty" },
-    { type: "is_null" },
-    { type: "is_not_null" },
-    { type: "regex", nb_inputs: 1, multiple: false, apply_to: ["string"] },
-  ];
-}
-
-// Returns a list of columns
-export function getQBFilters(
+/**
+ * The columns of `table`, described for the query builder.
+ *
+ * Was `getQBFilters`. Same three sources in the same order of precedence -- an explicit
+ * `config.json` column rule wins, PostgREST's OpenAPI `definitions` fill in what the
+ * config does not say, and the defaults above fill in the rest.
+ */
+export function getQueryFields(
   dbIndex: number,
   table: string,
   columns: Array<string>,
   definitions: Nullable<OpenApiDefinitions> = null,
-): Array<QBFilter> {
-  // allSupportedQBFilters are the ones present in the translateOperatorToPostgrest() method below...
-  const allSupportedQBFilters = [
-    "equal",
-    "not_equal",
-    "greater",
-    "less",
-    "greater_or_equal",
-    "less_or_equal",
-    "is_not_null",
-    "is_null",
-    "in",
-    "contains",
-  ];
-  const numericQBFilters = [
-    "equal",
-    "not_equal",
-    "greater",
-    "less",
-    "greater_or_equal",
-    "less_or_equal",
-    "is_not_null",
-    "is_null",
-    "in",
-  ];
-  const stringQBFilters = [
-    "equal",
-    "not_equal",
-    "is_not_null",
-    "is_null",
-    "in",
-    "contains",
-  ];
-  const booleanQBFilters = [
-    "equal",
-    "not_equal",
-    "is_not_null",
-    "is_null",
-    "in",
-  ];
-
-  if (getDbConfig(dbIndex, "regexSupport") === true) {
-    allSupportedQBFilters.push("regex");
-    stringQBFilters.push("regex");
-  }
-
+): Array<QueryField> {
   if (columns.length <= 0) {
-    return [{ id: "error", label: "ERROR: select a view...", type: "string" }];
+    // No table is selected yet. The pane that renders the builder is hidden in that
+    // state, so this is what the builder shows for the one frame between a table being
+    // clicked and its columns arriving.
+    return [
+      {
+        name: "error",
+        label: "ERROR: select a view...",
+        datatype: "string",
+        operators: operatorOptions(defaultOperatorsFor("string")),
+      },
+    ];
   }
 
-  const plain_strings_query_builder: Array<QBFilter> = [];
+  const fields: Array<QueryField> = [];
   for (const column of columns) {
-    // PostgREST DEFINITIONS can be used to supplement TYPE and OPERATORS if they're not
-    // defined by the user. `definitions` is now the validated OpenAPI document's
-    // `definitions` map (api/schemas.ts), so a table or column that is not in it reads
-    // as `undefined` instead of throwing.
-    let type: Nullable<string> = getColumnConfig(dbIndex, table, column, "type");
-    if (type === null && definitions !== null) {
-      const pgRestType = definitions[table]?.properties[column]?.type;
-      if (pgRestType !== undefined) {
-        type =
-          pgRestType === "number" || pgRestType === "numeric"
-            ? "double"
-            : pgRestType;
-      }
-    }
+    const configuredType = getColumnConfig(dbIndex, table, column, "type");
+    const openApiType = definitions?.[table]?.properties[column]?.type ?? null;
+    const datatype = datatypeOf(configuredType ?? openApiType);
 
-    let operators: Nullable<Array<string>> = getColumnConfig(
+    const configuredOperators = getColumnConfig(
       dbIndex,
       table,
       column,
       "operators",
     );
-    if (operators === null && type !== null) {
-      if (type === "integer" || type === "double") {
-        operators = numericQBFilters;
-      } else if (type === "string") {
-        operators = stringQBFilters;
-      } else if (type === "boolean") {
-        operators = booleanQBFilters;
-      } else {
-        operators = allSupportedQBFilters;
-      }
-    }
+    const operatorNames = configuredOperators ?? defaultOperatorsFor(datatype);
 
-    plain_strings_query_builder.push({
-      id: column,
-      label: getColumnConfig(dbIndex, table, column, "rename"),
-      type: type,
-      input:
-        type === "integer" || type === "double"
-          ? "text"
-          : getColumnConfig(dbIndex, table, column, "input"),
-      value_separator: ",",
-      values: getColumnConfig(dbIndex, table, column, "values"),
-      validation: getColumnConfig(dbIndex, table, column, "validation"),
-      default_value: getColumnConfig(dbIndex, table, column, "defaultValue"),
-      operators: operators,
+    const values = getColumnConfig(dbIndex, table, column, "values");
+    const defaultValue = getColumnConfig(
+      dbIndex,
+      table,
+      column,
+      "defaultValue",
+    );
+    const regexAllowed = getDbConfig(dbIndex, "regexSupport") === true;
+
+    fields.push({
+      name: column,
+      label: getColumnConfig(dbIndex, table, column, "rename") ?? column,
+      datatype,
+      // `regex` was pushed onto the string operator list when the database declared
+      // `regexSupport`; same rule, one place instead of two.
+      operators: operatorOptions(
+        regexAllowed && datatype === "string"
+          ? [...operatorNames, "matchesRegex"]
+          : operatorNames,
+      ),
+      valueEditorType: valueEditorFor(
+        getColumnConfig(dbIndex, table, column, "input"),
+      ),
+      // `text`, not `number`, for the numeric types. That is what the old code forced
+      // (`input: type === "integer" || type === "double" ? "text" : ...`), and it is what
+      // makes `in` usable: a number input cannot hold `1,2,3`. Under jQuery-QueryBuilder
+      // it could not be submitted either -- the integer validator rejected the list and
+      // `getRules()` returned null, so numeric `in` has never worked until now.
+      inputType: "text",
+      ...(values === null ? {} : { values: values.map((value) => ({ name: value, label: value })) }),
+      ...(defaultValue === null ? {} : { defaultValue }),
     });
   }
 
-  return plain_strings_query_builder;
-}
-
-// Accepts jQB operator, and returns PostgREST equivalent of it
-export function translateOperatorToPostgrest(operator: string): string {
-  const dict = [
-    ["equal", "eq"],
-    ["not_equal", "neq"],
-    ["greater", "gt"],
-    ["less", "lt"],
-    ["greater_or_equal", "gte"],
-    ["less_or_equal", "lte"],
-    ["is_not_null", "not.is"],
-    ["in", "in"],
-    ["contains", "ilike"],
-    ["regex", "rx"],
-    ["is_null", "is"],
-  ] as const;
-
-  for (const [jqbOperator, postgrestOperator] of dict) {
-    if (jqbOperator === operator) {
-      return postgrestOperator;
-    }
-  }
-  return "eq";
-}
-
-// Accepts PostgREST operator, and returns jQB equivalent of it
-export function translateOperatorTojQB(operator: string): string {
-  const dict = [
-    ["eq", "equal"],
-    ["neq", "not_equal"],
-    ["gt", "greater"],
-    ["lt", "less"],
-    ["gte", "greater_or_equal"],
-    ["lte", "less_or_equal"],
-    ["not.s", "is_not_null"],
-    ["in", "in"],
-    ["ilike", "contains"],
-    ["rx", "regex"],
-    ["is", "is_null"],
-  ] as const;
-
-  for (const [postgrestOperator, jqbOperator] of dict) {
-    if (postgrestOperator === operator) {
-      return jqbOperator;
-    }
-  }
-  return "equal";
-}
-
-// Accepts jQB operator, and returns HUMAN equivalent of it
-export function translateOperatorToHuman(operator: string): string {
-  const dict = [
-    ["equal", "="],
-    ["not_equal", "!="],
-    ["greater", ">"],
-    ["less", "<"],
-    ["greater_or_equal", ">="],
-    ["less_or_equal", "<="],
-    ["is_not_null", "is not NULL"],
-    ["in", "in"],
-    ["contains", "CONTAINS"],
-    ["regex", "matches"],
-    ["is_null", "is NULL"],
-  ] as const;
-
-  for (const [jqbOperator, humanOperator] of dict) {
-    if (jqbOperator === operator) {
-      return humanOperator;
-    }
-  }
-  return operator;
+  return fields;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////

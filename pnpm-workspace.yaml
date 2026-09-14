@@ -4,12 +4,3 @@
 # @esbuild/<platform> already ships. Vite's bundler needs it.
 allowBuilds:
   esbuild: true
-
-# public/query-builder.standalone.js, which index.html used to load via a <script>
-# tag, was jQuery-QueryBuilder 2.5.2 with one local edit: the rule value input was
-# given autocomplete/autocorrect/autocapitalize/spellcheck="off". Importing the
-# unmodified npm package would silently drop that, so the edit is re-applied here as
-# a patch. With it, node_modules/jQuery-QueryBuilder/dist/js/query-builder.standalone.js
-# is byte-identical to the file that used to sit in public/.
-patchedDependencies:
-  jQuery-QueryBuilder@2.5.2: patches/jQuery-QueryBuilder@2.5.2.patch

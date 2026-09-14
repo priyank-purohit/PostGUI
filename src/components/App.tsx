@@ -40,10 +40,11 @@ import Auth from './Auth';
 import HistoryPane from './HistoryPane';
 import { LeftPane } from './LeftPane';
 import Navigation from './Navigation.js';
-import RightPane from './RightPane.js';
+import { RightPane } from './RightPane';
 
 
 import * as lib from "../utils/library";
+import { parseSavedQueryJson, type Query } from "../utils/queryRules";
 let auth: Nullable<Auth> = null;
 
 /**
@@ -121,10 +122,12 @@ interface IAppState {
   table: string;
   rowLimit: number;
   exactCount: boolean;
-  rulesFromURL: Nullable<string>;
-  rulesFromHistoryPane: Nullable<string>;
+  rulesFromURL: Nullable<Query>;
+  /** Unvalidated: `HistoryPane` reads it out of `localStorage`. See `RightPaneProps`. */
+  rulesFromHistoryPane: unknown;
   columns: Array<string>;
-  newHistoryItem: Array<string>;
+  /** `[url, rules]` for the history pane, or `[]` before the first query. */
+  newHistoryItem: [string, Nullable<Query>] | [];
   visibleColumns: Array<string>;
   leftPaneVisibility: boolean;
   historyPaneVisibility: boolean;
@@ -228,17 +231,25 @@ export default class Layout extends React.Component<IAppProps, IAppState> {
       table = null;
     }
 
-    // Extract the query
+    /*
+     * Extract the query.
+     *
+     * This was the last unguarded `JSON.parse` in the application (ADR 0001, decision 4):
+     * `query = JSON.parse(query)` on a string taken straight out of the address bar,
+     * annotated `Nullable<string>` while actually holding an object, and handed to the
+     * query builder without a single check. A malformed `?query=` threw a `SyntaxError`
+     * out of this constructor -- before `this.state` was assigned -- and a well-formed
+     * one of the wrong shape reached jQuery-QueryBuilder and threw there instead.
+     *
+     * `parseSavedQueryJson` (`utils/queryRules.ts`) answers `null` for both, which is the
+     * same thing the application already did for a link with no `?query=` at all.
+     */
     let queryExecResults: Nullable<RegExpExecArray> = queryRx.exec(url);
-    let query: Nullable<string>;
+    let query: Nullable<Query> = null;
     if (queryExecResults) {
-      query = queryExecResults[0].replace("query=", "");
-      query = decodeURIComponent(query);
-      if (query) {
-        query = JSON.parse(query);
-      }
-    } else {
-      query = null;
+      query = parseSavedQueryJson(
+        decodeURIComponent(queryExecResults[0].replace("query=", ""))
+      );
     }
 
     // Extract the rowLimit
@@ -332,7 +343,7 @@ export default class Layout extends React.Component<IAppProps, IAppState> {
     });
   }
 
-  changeRules(newRules: string) {
+  changeRules(newRules: unknown) {
     this.setState({
       rulesFromHistoryPane: newRules
     });
@@ -356,7 +367,7 @@ export default class Layout extends React.Component<IAppProps, IAppState> {
     });
   }
 
-  addToHistory(newUrl: string, newRules: string) {
+  addToHistory(newUrl: string, newRules: Nullable<Query>) {
     this.setState({
       newHistoryItem: [newUrl.replace(/\?limit=\d*/g, ""), newRules]
     });

@@ -29,7 +29,7 @@ class ResponsiveDialog extends React.Component {
       columns: props.columns,
       allColumns: props.allColumns,
       primaryKeys: props.primaryKeys || [],
-      qbFilters: props.qbFilters || [],
+      columnFields: props.columnFields || [],
       url: props.url,
       inputVals: {},
       error: "",
@@ -57,7 +57,7 @@ class ResponsiveDialog extends React.Component {
       columns: props.columns,
       allColumns: props.allColumns,
       primaryKeys: props.primaryKeys || [],
-      qbFilters: props.qbFilters || [],
+      columnFields: props.columnFields || [],
       url: props.url,
       inputVals: {},
       error: "",
@@ -71,17 +71,17 @@ class ResponsiveDialog extends React.Component {
   // Reset all input fields
   handleReset = () => {
     clearTimeout(this.timer);
-    let qbFiltersTemp = this.state.qbFilters;
+    let columnFieldsTemp = this.state.columnFields;
     this.setState(
       {
-        qbFilters: [],
+        columnFields: [],
         inputVals: {},
         error: "",
         submitButtonLabel: "Submit",
       },
       () => {
         this.setState({
-          qbFilters: qbFiltersTemp,
+          columnFields: columnFieldsTemp,
         });
       }
     );
@@ -269,21 +269,27 @@ class ResponsiveDialog extends React.Component {
               New Row
             </Typography>
             <>
-              {this.state.qbFilters.map((column) => {
+              {/*
+                `qbFilters` until batch 7: jQuery-QueryBuilder's `filters` array, whose
+                entries carried `id`, `type` and `default_value`. These are
+                react-querybuilder `Field`s now (`lib.getQueryFields`), so the same three
+                facts are `name`, `datatype` and `defaultValue`.
+              */}
+              {this.state.columnFields.map((column) => {
                 return (
                   <TextField
                     variant="standard"
                     onChange={(e) =>
-                      this.handleInput(e, column.id, column.type)
+                      this.handleInput(e, column.name, column.datatype)
                     }
-                    key={column.id}
-                    label={column.label ? column.label : column.id}
-                    required={this.state.primaryKeys.indexOf(column.id) >= 0}
-                    placeholder={column.type}
+                    key={column.name}
+                    label={column.label ? column.label : column.name}
+                    required={this.state.primaryKeys.indexOf(column.name) >= 0}
+                    placeholder={column.datatype}
                     value={
-                      column.default_value ||
-                      (this.state.inputVals[column.id]
-                        ? this.state.inputVals[column.id]["value"]
+                      column.defaultValue ||
+                      (this.state.inputVals[column.name]
+                        ? this.state.inputVals[column.name]["value"]
                         : "") ||
                       ""
                     }
