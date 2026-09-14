@@ -28,7 +28,7 @@ services:
       retries: 45
 
   api:
-    image: postgrest/postgrest:v12.2.3
+    image: postgrest/postgrest:v16.3
     container_name: postgui-api
     depends_on:
       db:

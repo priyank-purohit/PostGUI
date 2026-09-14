@@ -145,8 +145,13 @@ const loginPayloadSchema = z.object({
  * PostgREST changed this shape across versions. A function returning a composite type
  * answers with a bare object on PostgREST 9+, and with a one-element array on the 5-8
  * series that PostGUI was written against -- which is why `Auth.js` read `data[0]`.
- * Against the 12.2.3 server in `.claude/backend/`, `data[0]` is `undefined`. Accept
- * both rather than pick a side.
+ * Against the PostgREST 16.3 server in `.claude/backend/`, `data[0]` is `undefined`.
+ * Accept both rather than pick a side.
+ *
+ * Batch 4a proved both branches against that live 16.3 server rather than a fixture, by
+ * swapping the database's `login()` between `RETURNS basic_auth.jwt_token` (bare object)
+ * and `RETURNS SETOF basic_auth.jwt_token` (one-element array) and calling
+ * `client.login()` against each. Both parse.
  */
 function isUnknownArray(value: unknown): value is readonly unknown[] {
   return Array.isArray(value);

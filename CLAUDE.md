@@ -257,6 +257,22 @@ sample database, in Docker:
 Postgres is published on **5434**, not 5432, because this machine's d1g1t stacks bind
 5432. PostgREST must stay on 3001 — `src/data/config.json` hardcodes it.
 
+The stack runs **PostgREST v16.3 against PostgreSQL 18**, pinned in
+`.claude/backend/docker-compose.yml`. Batch 4a raised it from v12.2.3 and re-verified the
+whole contract — see `report/batches/04a-verification.md`. Two things about it will look
+like breakage and are not:
+
+- **`http://127.0.0.1:8771/` is a white screen with the backend up.** The landing view
+  selects the first table in the OpenAPI `definitions`, which on a fresh `reset` is `film`.
+  `film.special_features` is `text[]`, PostgREST types it `"array"`, `getQBFilters`
+  (`src/utils/library.ts:264-272`) passes the string straight to jQuery-QueryBuilder, and
+  it throws `ConfigError: Invalid type "array"` — unhandled, so the whole tree unmounts.
+  Pre-existing (PostgREST 12.2.3 emits the identical document); batch 7 owns it. Navigate
+  to `/db/0/table/actor/` instead.
+- **Every successful row write is followed by a "Error committing CHANGE LOG!" snackbar.**
+  The write landed; the *audit* POST to `/change_log` 404s because the local backend never
+  creates that table. See the `backend-dev` skill.
+
 ## Shell gotchas on this machine
 
 `cat` and `ls` are aliased to `bat`/`eza`, which page and will hang a non-interactive

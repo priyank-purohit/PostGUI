@@ -29,11 +29,31 @@ PostgREST answers, so it is safe to chain.
 
 | | |
 |---|---|
-| PostgREST | `http://127.0.0.1:3001` — already what `src/data/config.json` points at |
-| Postgres | `127.0.0.1:5434`, db `postgui`, `postgres`/`postgres` |
+| PostgREST | **v16.3** on `http://127.0.0.1:3001` — already what `src/data/config.json` points at |
+| Postgres | **18-alpine** on `127.0.0.1:5434`, db `postgui`, `postgres`/`postgres` |
 | Data | pagila: ~15 tables, real FKs and PKs (film, actor, customer, rental, payment) |
 | Login (edit) | `admin@postgui.local` / `postgui` |
 | Login (read) | `read@postgui.local` / `postgui` |
+
+**The PostgREST version is pinned in `.claude/backend/docker-compose.yml`.** Batch 4a moved
+it from v12.2.3 to v16.3, the latest stable, and re-verified the whole contract against it:
+`login()` (both the bare-object and the one-element-array wire shapes), `foreign_keys()` =
+36, `primary_keys()` = 70, `Range`-header pagination, and both `Prefer: count=` modes are
+all unchanged. From v14 onward PostgREST only publishes even-numbered majors; v14 is the
+maintained older line, v16 the current one.
+
+**Do not downgrade below PostgREST 9 against this stack.** PostgREST 8 and earlier set each
+request header as its own PostgreSQL GUC named `request.header.<name>`, and PostgreSQL 14
+tightened custom-parameter naming to reject the hyphens those names contain. PostgREST 8.0.0
+starts and connects to PostgreSQL 18 happily, then fails *every* request that carries a
+hyphenated header — `User-Agent` included, so every browser and every `curl` — with:
+
+```
+HTTP 400  {"code":"42602","message":"invalid configuration parameter name \"request.header.user-agent\"",
+           "details":"Custom parameter names must be two or more simple identifiers separated by dots."}
+```
+
+Batch 4a measured this against a throwaway container; see `report/batches/04a-verification.md`.
 
 **Port 5434 is deliberate.** This Mac's d1g1t stacks bind 5432; using the default would
 make the two collide. PostgREST must stay on 3001 because `config.json` hardcodes it.
@@ -91,6 +111,24 @@ A cold `reset` therefore doubles as an end-to-end test of the shipped script:
 
 Also pinned: **pagila is fetched at commit `23f7fe7a1e9f`**, the last revision before it
 started requiring `pgvector` and PostgreSQL 18's `uuidv7()`. Override with `PAGILA_REF=...`
+
+## Two things this stack does *not* provide
+
+Both are expected, both were measured in batch 4a, and neither is a regression.
+
+- **There is no `change_log` table.** `scripts/CREATE TABLE change_log.sql` ships in the
+  repo but `sql/` never applies it, so every successful write is followed by
+  `POST /change_log → 404` and the snackbar "Error committing CHANGE LOG!". The write
+  itself already succeeded — `DataTable.submitChanges` writes the audit row from inside
+  the PATCH's `.then()`. Adding the table would take `primary_keys()` from 70 to 71 and
+  `definitions` from 23 to 24, which every earlier batch's numbers are pinned to, so it
+  was deliberately left out.
+- **`GET /` lands on a white screen.** Not a backend fault: pagila's `film.special_features`
+  is `text[]`, PostgREST types it `"array"` in the OpenAPI document, `lib.getQBFilters`
+  passes that string through unmapped, and jQuery-QueryBuilder throws
+  `ConfigError: Invalid type "array"`, which takes down the React tree. It bites whenever
+  `film` is the first key in `definitions` — which it is on a fresh `reset`. Work around it
+  by navigating straight to a table route, e.g. `http://127.0.0.1:8771/db/0/table/actor/`.
 
 ## Troubleshooting
 
