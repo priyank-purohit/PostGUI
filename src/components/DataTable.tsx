@@ -300,7 +300,7 @@ export default class DataTable extends Component<DataTableProps, DataTableState>
 
   constructor(props: DataTableProps) {
     super(props);
-    const rows = props.data ?? [];
+    const rows = [...(props.data ?? [])];
     const tablePrimaryKeys = primaryKeysFor(props.dbPkInfo, props.table);
     this.state = {
       // The props object `getDerivedStateFromProps` last derived from. Seeded so the
@@ -344,7 +344,13 @@ export default class DataTable extends Component<DataTableProps, DataTableState>
       return null;
     }
 
-    const rows = props.data ?? [];
+    // Copied, not aliased. `RightPane.insertNewRow` splices the new row into its own
+    // `state.rawData` **in place** and re-renders with the same array object, so a
+    // component that stored the reference would hand `@mui/x-data-grid` a prop whose
+    // identity had not changed and the grid would not re-sync -- the inserted row simply
+    // would not appear. The old `addPkAsId` copied as a side effect of mapping; this says
+    // so on purpose.
+    const rows = [...(props.data ?? [])];
     const tablePrimaryKeys = primaryKeysFor(props.dbPkInfo, props.table);
 
     return {
@@ -817,6 +823,20 @@ export default class DataTable extends Component<DataTableProps, DataTableState>
     return (
       <>
         <DataGrid<TableRow>
+          /*
+           * Remounted per table, and not only for tidiness.
+           *
+           * Selecting a different table replaces `columns`, replaces `rows` and flips
+           * `checkboxSelection` off (the edit feature resets) in a single render, and
+           * @mui/x-data-grid does not survive all three at once: its header list still
+           * holds the `__check__` column after the lookup has dropped it, and React logs
+           * `The prop colDef is marked as required in GridHeaderCheckbox, but its value
+           * is undefined`. A new key makes it a mount rather than an update, which is
+           * also the honest description of what happened -- and it drops the previous
+           * table's sort model and page number, which named columns the new table may
+           * not have.
+           */
+          key={table}
           rows={rows}
           columns={this.buildColumns()}
           getRowId={this.getRowId}
@@ -956,7 +976,11 @@ const styleSheet = {
     "& .MuiDataGrid-columnHeaderTitle": { fontWeight: "bold" },
     "& .postgui-row--odd": { backgroundColor: "rgba(0, 0, 0, 0.03)" },
     "& .MuiDataGrid-row:hover": { backgroundColor: "rgba(0, 0, 0, 0.05)" },
-    "& .postgui-row--deleting, & .postgui-row--deleting:hover": {
+    // Specific enough to beat `.Mui-selected`, which the checkbox column also sets on
+    // the row and which would otherwise paint it the theme's selection grey.
+    ["& .MuiDataGrid-row.postgui-row--deleting," +
+    " & .MuiDataGrid-row.postgui-row--deleting.Mui-selected," +
+    " & .MuiDataGrid-row.postgui-row--deleting.Mui-selected:hover"]: {
       backgroundColor: "lightpink",
       textDecoration: "line-through",
     },
