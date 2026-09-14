@@ -9,8 +9,16 @@
 #
 # New here: a lint step. Batch 1 could not have one -- the repo had no ESLint config and
 # no file was actually linted. It now runs ESLint 9 with typescript-eslint
-# `strictTypeChecked`; see eslint.config.js for why the legacy files report as warnings
-# and why `--max-warnings` pins the count.
+# `strictTypeChecked` at `--max-warnings 0`; see eslint.config.js.
+#
+# Batch 11 added the `e2e` job below. It is a separate job rather than a fifth step in
+# `build` because it needs something the four gates deliberately do not: a running
+# PostgreSQL and PostgREST with the pagila sample database in them. It also does not need
+# the Node matrix -- the browser is the variable it exercises, not the runtime -- so it
+# runs once, on the version the repo is developed against.
+#
+# The bundle budget has no step of its own: it is a Vite plugin (see `BUNDLE_BUDGET` in
+# vite.config.ts) and `pnpm build` fails when the initial load grows past it.
 
 name: CI
 
@@ -42,8 +50,9 @@ jobs:
           cache: pnpm
 
       # --frozen-lockfile is the point of committing pnpm-lock.yaml: the install fails
-      # rather than silently resolving something new. It also re-applies
-      # patches/jQuery-QueryBuilder@2.5.2.patch.
+      # rather than silently resolving something new. (It used to re-apply
+      # patches/jQuery-QueryBuilder@2.5.2.patch as well; batch 7 removed the plugin and
+      # the patch with it.)
       - name: Install
         run: pnpm install --frozen-lockfile
 
@@ -60,3 +69,57 @@ jobs:
 
       - name: Build
         run: pnpm build
+
+  # -------------------------------------------------------------------------------------
+  # End to end: a real browser against a real PostgreSQL and a real PostgREST.
+  #
+  # ADR 0001 names Playwright and this stack. The 253 Vitest tests run against a fake
+  # `fetch` and are the right shape for what they check; by construction they cannot tell
+  # you that the application works.
+  # -------------------------------------------------------------------------------------
+  e2e:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.x
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      # Chromium only, and Playwright's own build of it. `--with-deps` installs the shared
+      # libraries a headless Chromium needs on a bare runner.
+      - name: Install Playwright's browser
+        run: pnpm exec playwright install --with-deps chromium
+
+      # The same script a developer runs locally: docker compose up, plus a one-time fetch
+      # of the pagila SQL, which is gitignored. It does not return until PostgREST answers,
+      # so nothing downstream has to poll.
+      - name: Start PostgreSQL + PostgREST + pagila
+        run: .claude/scripts/backend.sh up
+
+      # `test:e2e` is `pnpm build && playwright test`, and Playwright's `webServer` serves
+      # `dist/` with `pnpm preview`. The production build on purpose: it is the only way to
+      # exercise the code-split chunks batch 11 introduced.
+      - name: End-to-end tests
+        run: pnpm test:e2e
+
+      - name: Upload the Playwright report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+
+      - name: Backend logs on failure
+        if: failure()
+        run: .claude/scripts/backend.sh logs --tail=200

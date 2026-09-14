@@ -30,5 +30,9 @@
   // compilable by this program; typescript-eslint reaches it through
   // `parserOptions.projectService.allowDefaultProject` instead, so it is still linted
   // with type information.
-  "include": ["src", "vite.config.ts"]
+  // `e2e` and `playwright.config.ts` are in the program so that the end-to-end suite is
+  // held to the same standard as the application: `pnpm typecheck` checks it and
+  // `pnpm lint` lints it with type information. A test that does not compile is a test
+  // that was never going to catch anything.
+  "include": ["src", "e2e", "vite.config.ts", "playwright.config.ts"]
 }

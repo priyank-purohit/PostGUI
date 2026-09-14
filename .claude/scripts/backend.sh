@@ -18,6 +18,13 @@ dc() { docker compose --project-directory "$backend_dir" -f "$backend_dir/docker
 
 need_docker() {
   if docker info >/dev/null 2>&1; then return 0; fi
+  # Docker Desktop is a macOS thing. On Linux -- a CI runner, say -- the daemon is either
+  # already there or it is not, and `open` does not exist, so say so rather than failing
+  # with "command not found".
+  if [[ $(uname -s) != Darwin ]]; then
+    echo "ERROR: the Docker daemon is not answering." >&2
+    return 1
+  fi
   echo "Docker is not running; starting Docker Desktop..."
   open -a Docker
   for _ in $(seq 1 90); do
