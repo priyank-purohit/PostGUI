@@ -3,9 +3,10 @@ import react from "@vitejs/plugin-react";
 import { defineConfig, transformWithEsbuild, type Plugin } from "vite";
 
 /**
- * 16 of the 26 source files are `.js` files containing JSX -- a Create React App habit
- * that esbuild does not share. esbuild picks its loader from the file extension, and the
- * `.js` loader rejects JSX outright ("Expression expected"). `@vitejs/plugin-react` does
+ * Twelve `.js` files in the application's import graph contain JSX, plus the three `.js`
+ * test files -- a Create React App habit that esbuild does not share. esbuild picks its
+ * loader from the file extension, and the `.js` loader rejects JSX outright ("Expression
+ * expected"). `@vitejs/plugin-react` does
  * not paper over it either: for a production build with no Babel plugins to run it skips
  * Babel entirely and leaves JSX to esbuild.
  *
