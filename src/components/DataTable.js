@@ -1,14 +1,14 @@
 import React, { Component } from "react";
 import ReactTable from "react-table";
 
-import Snackbar from "@material-ui/core/Snackbar";
-import IconButton from "@material-ui/core/IconButton";
-import CloseIcon from "@material-ui/icons/Close";
+import Snackbar from "@mui/material/Snackbar";
+import IconButton from "@mui/material/IconButton";
+import CloseIcon from "@mui/icons-material/Close";
 
 import Downloads from "./Downloads.js";
 import EditCard from "./EditCard.js";
 
-import Grid from "@material-ui/core/Grid";
+import Grid from "@mui/material/Grid";
 
 import "react-table/react-table.css";
 
@@ -824,7 +824,11 @@ export default class DataTable extends Component {
             }
           >
             {this.state.tablePrimaryKeys.join(",") !== "" && (
-              <Grid item sm={12} md={6}>
+              <Grid
+                size={{
+                  sm: 12,
+                  md: 6
+                }}>
                 <EditCard
                   {...this.props}
                   table={this.state.table}
@@ -841,7 +845,11 @@ export default class DataTable extends Component {
                 />
               </Grid>
             )}
-            <Grid item sm={12} md={6}>
+            <Grid
+              size={{
+                sm: 12,
+                md: 6
+              }}>
               <Downloads
                 {...this.props}
                 table={this.state.table}
@@ -857,7 +865,6 @@ export default class DataTable extends Component {
           anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
           open={this.state.snackBarVisibility}
           onClose={this.handleRequestClose}
-          ContentProps={{ "aria-describedby": "message-id" }}
           message={<span id="message-id">{this.state.snackBarMessage}</span>}
           action={[
             <IconButton
@@ -866,11 +873,14 @@ export default class DataTable extends Component {
               color="secondary"
               style={styleSheet.close}
               onClick={this.handleRequestClose}
-            >
+              size="large">
               {" "}
               <CloseIcon />{" "}
             </IconButton>,
           ]}
+          slotProps={{
+            content: { "aria-describedby": "message-id" }
+          }}
         />
       </>
     );

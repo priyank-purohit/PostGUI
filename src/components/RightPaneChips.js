@@ -1,8 +1,8 @@
 import React, { Component } from "react";
-import Chip from "@material-ui/core/Chip";
+import Chip from "@mui/material/Chip";
 
 import FeatureDiscoveryPrompt from "./FeatureDiscoveryPrompt/FeatureDiscoveryPrompt";
-import grey from "@material-ui/core/colors/grey";
+import { grey } from '@mui/material/colors';
 
 export default class RightPaneChips extends Component {
   constructor(props) {

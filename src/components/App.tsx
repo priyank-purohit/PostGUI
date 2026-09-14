@@ -1,10 +1,34 @@
-import 'typeface-roboto';
+/**
+ * Roboto, the typeface MUI's default theme names in `typography.fontFamily`.
+ *
+ * `typeface-roboto` (unmaintained since 2019, last release 0.0.75) declared all twenty
+ * faces -- 100/300/400/500/700/900, each with an italic -- in one stylesheet, so the
+ * build emitted 24 font files whether or not anything rendered them. `@fontsource/roboto`
+ * is its maintained successor and splits them one module per weight per subset, so what
+ * ships is only what is asked for. Four weights are asked for, and they are the four the
+ * default theme names: 300 (`fontWeightLight`, h1/h2), 400 (`fontWeightRegular`, body and
+ * most variants), 500 (`fontWeightMedium`, h6/subtitle2/button) and 700
+ * (`fontWeightBold`, `<b>` and `<strong>`). No italics -- nothing in this application
+ * renders one.
+ *
+ * `latin-` rather than the bare `@fontsource/roboto/400.css` the MUI docs show, because
+ * the bare module pulls in all eight subsets (cyrillic, greek, vietnamese and the -ext
+ * variants), which is 64 font files instead of 8. Every face carries a `unicode-range`,
+ * so those extra subsets would change nothing a browser downloads -- only what the build
+ * emits. `typeface-roboto` was latin-only, so this is the same coverage as before: text
+ * outside the latin range falls back to the next font in the stack, exactly as it did.
+ * Add the `latin-ext-`/`cyrillic-` modules here if a target database ever needs them.
+ */
+import '@fontsource/roboto/latin-300.css';
+import '@fontsource/roboto/latin-400.css';
+import '@fontsource/roboto/latin-500.css';
+import '@fontsource/roboto/latin-700.css';
 import '../styles/index.css';
 
 import { QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 
-import Snackbar from '@material-ui/core/Snackbar';
+import Snackbar from '@mui/material/Snackbar';
 
 import { queryClient } from '../api/queries';
 import { OpenApiDefinitions, PrimaryKeyEntry } from '../api/schemas';
@@ -19,6 +43,7 @@ import RightPane from './RightPane.js';
 
 import * as lib from "../utils/library";
 let auth: Nullable<Auth> = null;
+
 interface IAppProps {}
 
 interface IAppState {
@@ -401,10 +426,12 @@ export default class Layout extends React.Component<IAppProps, IAppState> {
           open={this.state.loginError !== null}
           onClose={this.dismissLoginError}
           autoHideDuration={12000}
-          ContentProps={{ "aria-describedby": "login-error-message" }}
           message={
             <span id="login-error-message">{this.state.loginError}</span>
           }
+          slotProps={{
+            content: { "aria-describedby": "login-error-message" }
+          }}
         />
       </QueryClientProvider>
     );

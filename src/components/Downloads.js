@@ -1,27 +1,26 @@
 import React, { Component } from "react";
 
-import Button from "@material-ui/core/Button";
-import Paper from "@material-ui/core/Paper";
-import Typography from "@material-ui/core/Typography";
-import Radio from "@material-ui/core/Radio";
-import RadioGroup from "@material-ui/core/RadioGroup";
-import FormControl from "@material-ui/core/FormControl";
-import FormGroup from "@material-ui/core/FormGroup";
-import FormControlLabel from "@material-ui/core/FormControlLabel";
-import Checkbox from "@material-ui/core/Checkbox";
-import TextField from "@material-ui/core/TextField";
-import Divider from "@material-ui/core/Divider";
-import IconButton from "@material-ui/core/IconButton";
-import Menu from "@material-ui/core/Menu";
-import MenuItem from "@material-ui/core/MenuItem";
-import List from "@material-ui/core/List";
-import ListItem from "@material-ui/core/ListItem";
-import ListItemText from "@material-ui/core/ListItemText";
-import Snackbar from "@material-ui/core/Snackbar";
+import Button from "@mui/material/Button";
+import Paper from "@mui/material/Paper";
+import Typography from "@mui/material/Typography";
+import Radio from "@mui/material/Radio";
+import RadioGroup from "@mui/material/RadioGroup";
+import FormControl from "@mui/material/FormControl";
+import FormGroup from "@mui/material/FormGroup";
+import FormControlLabel from "@mui/material/FormControlLabel";
+import Checkbox from "@mui/material/Checkbox";
+import TextField from "@mui/material/TextField";
+import Divider from "@mui/material/Divider";
+import IconButton from "@mui/material/IconButton";
+import Menu from "@mui/material/Menu";
+import MenuItem from "@mui/material/MenuItem";
+import List from "@mui/material/List";
+import ListItemText from "@mui/material/ListItemText";
+import Snackbar from "@mui/material/Snackbar";
 
-import NavigateNextIcon from "@material-ui/icons/NavigateNext";
-import NavigateBeforeIcon from "@material-ui/icons/NavigateBefore";
-import CloseIcon from "@material-ui/icons/Close";
+import NavigateNextIcon from "@mui/icons-material/NavigateNext";
+import NavigateBeforeIcon from "@mui/icons-material/NavigateBefore";
+import CloseIcon from "@mui/icons-material/Close";
 
 import progressGif from "../resources/progress.gif";
 
@@ -38,6 +37,8 @@ import * as lib from "../utils/library";
 import json2csv from "json2csv";
 import * as js2xmlparser from "js2xmlparser";
 import download from "downloadjs";
+
+import ListItemButton from "@mui/material/ListItemButton";
 
 export default class Downloads extends Component {
   constructor(props) {
@@ -858,7 +859,7 @@ export default class Downloads extends Component {
           <Typography variant="body1" style={styleSheet.cardcardMarginLeftTop}>
             File Format
           </Typography>
-          <FormControl component="fieldset" required>
+          <FormControl variant="standard" component="fieldset" required>
             <RadioGroup
               onChange={this.handleFileFormatChange}
               value={this.state.fileFormat}
@@ -871,6 +872,7 @@ export default class Downloads extends Component {
               />
               {this.state.fileFormat === "delimited" && (
                 <TextField
+                  variant="standard"
                   required
                   onChange={this.handleDelimiterChange}
                   label={"Use , or \\t delimiter for sheet"}
@@ -886,8 +888,7 @@ export default class Downloads extends Component {
                   id="delimiterInput"
                   type="text"
                   margin="none"
-                  fullWidth={true}
-                />
+                  fullWidth={true} />
               )}
               <FormControlLabel
                 label="JSON File"
@@ -927,18 +928,16 @@ export default class Downloads extends Component {
           {this.state.fileFormat === "delimitedColumn" && (
             <span>
               <List style={styleSheet.inlineTextFieldSpan}>
-                <ListItem
-                  button
+                <ListItemButton
                   onClick={this.handleClickListItem}
                   aria-haspopup="true"
                   aria-controls="columnMenu"
-                  aria-label="Choose column"
-                >
+                  aria-label="Choose column">
                   <ListItemText
                     primary="Choose a column"
                     secondary={this.state.columns[this.state.columnChosen]}
                   />
-                </ListItem>
+                </ListItemButton>
               </List>
               <Menu
                 open={this.state.open}
@@ -1067,7 +1066,7 @@ export default class Downloads extends Component {
                   color="primary"
                   style={styleSheet.button}
                   aria-label="COPY"
-                >
+                  size="large">
                   <NavigateBeforeIcon />
                 </IconButton>
                 <IconButton
@@ -1075,7 +1074,7 @@ export default class Downloads extends Component {
                   color="primary"
                   style={styleSheet.button}
                   aria-label="COPY"
-                >
+                  size="large">
                   <NavigateNextIcon />
                 </IconButton>
               </div>
@@ -1104,6 +1103,7 @@ export default class Downloads extends Component {
             }
           >
             <TextField
+              variant="standard"
               required
               disabled={this.state.fileFormat === "delimitedColumn"}
               id="fileNameInput"
@@ -1116,8 +1116,7 @@ export default class Downloads extends Component {
                   : this.state.fileNameCustom
               }
               style={styleSheet.textField && styleSheet.cardMarginLeft}
-              margin="normal"
-            />
+              margin="normal" />
           </FormGroup>
 
           {/* COPY FEATURE OUTPUT BOX + 2ND BUTTON */}
@@ -1178,7 +1177,6 @@ export default class Downloads extends Component {
           anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
           open={this.state.snackBarVisibility}
           onClose={this.handleRequestClose}
-          ContentProps={{ "aria-describedby": "message-id" }}
           message={<span id="message-id">{this.state.snackBarMessage}</span>}
           action={[
             <IconButton
@@ -1187,11 +1185,14 @@ export default class Downloads extends Component {
               color="secondary"
               style={styleSheet.close}
               onClick={this.handleRequestClose}
-            >
+              size="large">
               {" "}
               <CloseIcon />{" "}
             </IconButton>,
           ]}
+          slotProps={{
+            content: { "aria-describedby": "message-id" }
+          }}
         />
       </>
     );

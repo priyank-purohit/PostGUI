@@ -1,13 +1,13 @@
 import React, { Component } from 'react';
 
-import { Divider } from '@material-ui/core';
-import Button from '@material-ui/core/Button';
-import Dialog from '@material-ui/core/Dialog';
-import DialogActions from '@material-ui/core/DialogActions';
-import DialogContent from '@material-ui/core/DialogContent';
-import DialogContentText from '@material-ui/core/DialogContentText';
-import DialogTitle from '@material-ui/core/DialogTitle';
-import TextField from '@material-ui/core/TextField';
+import { Divider } from '@mui/material';
+import Button from '@mui/material/Button';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogContentText from '@mui/material/DialogContentText';
+import DialogTitle from '@mui/material/DialogTitle';
+import TextField from '@mui/material/TextField';
 
 
 interface ILoginDialogProps {
@@ -67,6 +67,7 @@ export default class LoginDialog extends Component<
             privileges.
           </DialogContentText>
           <TextField
+            variant="standard"
             autoFocus
             required
             margin="dense"
@@ -74,23 +75,25 @@ export default class LoginDialog extends Component<
             label="Email Address"
             type="email"
             onChange={this.onChangeHandler}
-            fullWidth
-          />
+            fullWidth />
           <TextField
+            variant="standard"
             required
             margin="dense"
             id="password"
             label="Password"
             type="password"
             onChange={this.onChangeHandler}
-            fullWidth
-          />
+            fullWidth />
         </DialogContent>
         <Divider />
         <DialogActions>
+          {/* Was `color="default"`; see the note in Navigation.js. On a text Button
+              `inherit` keeps the near-black label v4 produced, where the codemod's
+              bare Button would have rendered it in the primary indigo. */}
           <Button
             onClick={this.props.handleLoginDialogCloseClick}
-            color="default"
+            color="inherit"
           >
             Cancel
           </Button>

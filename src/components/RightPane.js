@@ -1,17 +1,17 @@
 import React, { Component, createRef } from "react";
-import Paper from "@material-ui/core/Paper";
-import CardHeader from "@material-ui/core/CardHeader";
-import Snackbar from "@material-ui/core/Snackbar";
-import TextField from "@material-ui/core/TextField";
+import Paper from "@mui/material/Paper";
+import CardHeader from "@mui/material/CardHeader";
+import Snackbar from "@mui/material/Snackbar";
+import TextField from "@mui/material/TextField";
 import { SubmitButton } from "./SubmitButton";
-import Typography from "@material-ui/core/Typography";
-import FormControlLabel from "@material-ui/core/FormControlLabel";
-import Checkbox from "@material-ui/core/Checkbox";
-import Tooltip from "@material-ui/core/Tooltip";
-import Grid from "@material-ui/core/Grid";
+import Typography from "@mui/material/Typography";
+import FormControlLabel from "@mui/material/FormControlLabel";
+import Checkbox from "@mui/material/Checkbox";
+import Tooltip from "@mui/material/Tooltip";
+import Grid from "@mui/material/Grid";
 
-import IconButton from "@material-ui/core/IconButton";
-import CloseIcon from "@material-ui/icons/Close";
+import IconButton from "@mui/material/IconButton";
+import CloseIcon from "@mui/icons-material/Close";
 
 import DataTable from "./DataTable.js";
 import RightPaneChips from "./RightPaneChips.js";
@@ -684,7 +684,11 @@ export default class RightPane extends Component {
           </Typography>
 
           <Grid container spacing={10} alignItems={"center"}>
-            <Grid item sm={10} md={5}>
+            <Grid
+              size={{
+                sm: 10,
+                md: 5
+              }}>
               {/* ROW LIMIT INPUT BOX */}
               <Tooltip
                 id="tooltip-bottom"
@@ -694,6 +698,7 @@ export default class RightPane extends Component {
                 placement="bottom"
               >
                 <TextField
+                  variant="standard"
                   required
                   id="rowLimit"
                   type="number"
@@ -701,12 +706,15 @@ export default class RightPane extends Component {
                   value={this.state.rowLimit.toString()}
                   style={styleSheet.rowLimitTextField}
                   margin="normal"
-                  onChange={this.handleRowLimitChange}
-                />
+                  onChange={this.handleRowLimitChange} />
               </Tooltip>
             </Grid>
 
-            <Grid item sm={10} md={5}>
+            <Grid
+              size={{
+                sm: 10,
+                md: 5
+              }}>
               {/* EXACT COUNT CHECK BOX */}
               <FormControlLabel
                 style={styleSheet.cardMarginLeft}
@@ -722,7 +730,11 @@ export default class RightPane extends Component {
               />
             </Grid>
 
-            <Grid item sm={2} md={2}>
+            <Grid
+              size={{
+                sm: 2,
+                md: 2
+              }}>
               {/* SUBMIT FLOATING ACTION BUTTON (FAB) */}
               <div
                 title="Run Query"
@@ -785,7 +797,6 @@ export default class RightPane extends Component {
           anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
           open={this.state.snackBarVisibility}
           onClose={this.handleRequestClose}
-          ContentProps={{ "aria-describedby": "message-id" }}
           message={<span id="message-id">{this.state.snackBarMessage}</span>}
           action={[
             <IconButton
@@ -794,11 +805,14 @@ export default class RightPane extends Component {
               color="secondary"
               style={styleSheet.close}
               onClick={this.handleRequestClose}
-            >
+              size="large">
               {" "}
               <CloseIcon />{" "}
             </IconButton>,
           ]}
+          slotProps={{
+            content: { "aria-describedby": "message-id" }
+          }}
         />
       </div>
     );

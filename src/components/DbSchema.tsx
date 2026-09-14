@@ -1,22 +1,19 @@
-import Chip from "@material-ui/core/Chip";
-import Collapse from "@material-ui/core/Collapse";
-import indigo from "@material-ui/core/colors/indigo";
-import IconButton from "@material-ui/core/IconButton";
-import List from "@material-ui/core/List";
-import ListItem from "@material-ui/core/ListItem";
-import ListItemIcon from "@material-ui/core/ListItemIcon";
-import ListItemText from "@material-ui/core/ListItemText";
-import ListSubheader from "@material-ui/core/ListSubheader";
-import Snackbar from "@material-ui/core/Snackbar";
-import ClearIcon from "@material-ui/icons/Clear";
-import CloseIcon from "@material-ui/icons/Close";
-import FolderIcon from "@material-ui/icons/Folder";
-import FolderIconOpen from "@material-ui/icons/FolderOpen";
-import KeyboardArrowDownIcon from "@material-ui/icons/KeyboardArrowDown";
-import VisibilityIcon from "@material-ui/icons/Visibility";
-import VisibilityOffIcon from "@material-ui/icons/VisibilityOff";
+import Chip from "@mui/material/Chip";
+import Collapse from "@mui/material/Collapse";
+import IconButton from "@mui/material/IconButton";
+import List from "@mui/material/List";
+import ListItemIcon from "@mui/material/ListItemIcon";
+import ListItemText from "@mui/material/ListItemText";
+import ListSubheader from "@mui/material/ListSubheader";
+import Snackbar from "@mui/material/Snackbar";
+import ClearIcon from "@mui/icons-material/Clear";
+import CloseIcon from "@mui/icons-material/Close";
+import FolderIcon from "@mui/icons-material/Folder";
+import FolderIconOpen from "@mui/icons-material/FolderOpen";
+import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
+import VisibilityIcon from "@mui/icons-material/Visibility";
+import VisibilityOffIcon from "@mui/icons-material/VisibilityOff";
 import React, { Component } from "react";
-
 import { failureOf, type ApiFailure } from "../api/errors";
 import {
   dataOf,
@@ -26,6 +23,7 @@ import {
   usePrimaryKeys,
   type Read,
 } from "../api/hooks";
+
 import { describeEmpty, describeFailure, type Endpoint } from "../api/messages";
 import { isCancellation } from "../api/queries";
 import type {
@@ -35,6 +33,8 @@ import type {
   PrimaryKeyEntry,
 } from "../api/schemas";
 import * as lib from "../utils/library";
+import { indigo } from '@mui/material/colors';
+import ListItemButton from "@mui/material/ListItemButton";
 
 export interface IDbSchemaProps {
   dbIndex: number;
@@ -729,8 +729,7 @@ class DbSchemaView extends Component<IDbSchemaViewProps, IDbSchemaState> {
 
     // First push the table itself
     tableColumnElements.push(
-      <ListItem
-        button
+      <ListItemButton
         key={String(this.props.dbIndex) + tableName}
         id={tableName}
         style={
@@ -742,8 +741,7 @@ class DbSchemaView extends Component<IDbSchemaViewProps, IDbSchemaState> {
         title={displayName}
         onClick={() => {
           this.handleTableClick(tableName);
-        }}
-      >
+        }}>
         <ListItemIcon>
           {this.state.table === tableName ? (
             <FolderIconOpen style={styleSheet.primaryColoured} />
@@ -771,7 +769,7 @@ class DbSchemaView extends Component<IDbSchemaViewProps, IDbSchemaState> {
             <KeyboardArrowDownIcon />
           )}
         </ListItemIcon>
-      </ListItem>,
+      </ListItemButton>,
     );
 
     // Now push each column as hidden until state.table equals table tableName...
@@ -798,8 +796,7 @@ class DbSchemaView extends Component<IDbSchemaViewProps, IDbSchemaState> {
       );
     } else {
       tableColumnElements.push(
-        <ListItem
-          button
+        <ListItemButton
           title="Administrator has hidden the columns ... can work with them in query builder"
           key={`hiddenColsOf${tableName}${String(this.props.dbIndex)}`}
           style={
@@ -807,13 +804,12 @@ class DbSchemaView extends Component<IDbSchemaViewProps, IDbSchemaState> {
             this.state.hoverTable !== tableName
               ? { ...styleSheet.column, ...styleSheet.hide }
               : styleSheet.column
-          }
-        >
+          }>
           <ListItemIcon>
             <VisibilityOffIcon />
           </ListItemIcon>
           <ListItemText secondary={"*Too many Columns...*"} />
-        </ListItem>,
+        </ListItemButton>,
       );
     }
 
@@ -854,16 +850,14 @@ class DbSchemaView extends Component<IDbSchemaViewProps, IDbSchemaState> {
     }
 
     return (
-      <ListItem
-        button
+      <ListItemButton
         key={columnName + table + String(this.props.dbIndex)}
         id={columnName}
         title={displayName}
         style={styleSheet.column}
         onClick={() => {
           this.handleColumnClick(columnName, table);
-        }}
-      >
+        }}>
         <ListItemIcon>
           {visible ? (
             <VisibilityIcon style={styleSheet.primaryColoured} />
@@ -886,7 +880,7 @@ class DbSchemaView extends Component<IDbSchemaViewProps, IDbSchemaState> {
             title={`Referenced by ${referencedResults}`}
           />
         )}
-      </ListItem>
+      </ListItemButton>
     );
   }
 
@@ -944,7 +938,6 @@ class DbSchemaView extends Component<IDbSchemaViewProps, IDbSchemaState> {
           anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
           open={this.state.snackBarVisibility}
           onClose={this.handleRequestClose}
-          ContentProps={{ "aria-describedby": "message-id" }}
           message={<span id="message-id">{this.state.snackBarMessage}</span>}
           action={[
             <IconButton
@@ -953,11 +946,14 @@ class DbSchemaView extends Component<IDbSchemaViewProps, IDbSchemaState> {
               color="secondary"
               style={styleSheet.close}
               onClick={this.handleRequestClose}
-            >
+              size="large">
               {" "}
               <CloseIcon />{" "}
             </IconButton>,
           ]}
+          slotProps={{
+            content: { "aria-describedby": "message-id" }
+          }}
         />
         {this.state.tables.length > 0 && (
           <List

@@ -1,13 +1,13 @@
 import React, { Component } from 'react';
 
-import List from '@material-ui/core/List';
-import ListItem from '@material-ui/core/ListItem';
-import ListItemText from '@material-ui/core/ListItemText';
-import Menu from '@material-ui/core/Menu';
-import MenuItem from '@material-ui/core/MenuItem';
-
-
+import List from '@mui/material/List';
+import ListItemText from '@mui/material/ListItemText';
+import Menu from '@mui/material/Menu';
+import MenuItem from '@mui/material/MenuItem';
 import * as lib from "../utils/library";
+
+
+import ListItemButton from "@mui/material/ListItemButton";
 
 interface IDbPickerProps {
   changeDbIndex: Function;
@@ -60,18 +60,16 @@ export default class DbPicker extends Component<
     return (
       <>
         <List>
-          <ListItem
-            button
+          <ListItemButton
             aria-haspopup="true"
             aria-controls="lock-menu"
             aria-label="Database"
-            onClick={this.handleClickListItem}
-          >
+            onClick={this.handleClickListItem}>
             <ListItemText
               primary="Database"
               secondary={this.state.databases[this.props.dbIndex]}
             />
-          </ListItem>
+          </ListItemButton>
         </List>
         <Menu
           id="lock-menu"

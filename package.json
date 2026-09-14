@@ -14,13 +14,16 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "lint": "eslint . --max-warnings 1474",
+    "lint": "eslint . --max-warnings 1473",
     "format": "biome format --write .",
     "format:check": "biome format ."
   },
   "dependencies": {
-    "@material-ui/core": "^4.10.0",
-    "@material-ui/icons": "^4.9.1",
+    "@emotion/react": "^11.14.0",
+    "@emotion/styled": "^11.14.1",
+    "@fontsource/roboto": "^5.3.0",
+    "@mui/icons-material": "^7.3.11",
+    "@mui/material": "^7.3.11",
     "@tanstack/react-query": "^5.102.8",
     "dot": "^1.1.3",
     "downloadjs": "^1.4.7",
@@ -34,7 +37,6 @@
     "react-copy-to-clipboard": "^5.0.2",
     "react-dom": "^18.3.1",
     "react-table": "6.10.0",
-    "typeface-roboto": "0.0.75",
     "zod": "^4.6.4"
   },
   "devDependencies": {

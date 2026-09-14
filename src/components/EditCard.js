@@ -2,35 +2,32 @@ import React, { Component } from "react";
 
 import NewRow from "./NewRow.js";
 
-import Button from "@material-ui/core/Button";
-import Paper from "@material-ui/core/Paper";
-import Typography from "@material-ui/core/Typography";
+import Button from "@mui/material/Button";
+import Paper from "@mui/material/Paper";
+import Typography from "@mui/material/Typography";
 
-import Divider from "@material-ui/core/Divider";
-import FormGroup from "@material-ui/core/FormGroup";
-import FormControlLabel from "@material-ui/core/FormControlLabel";
-import Switch from "@material-ui/core/Switch";
-import Snackbar from "@material-ui/core/Snackbar";
-import IconButton from "@material-ui/core/IconButton";
-import CloseIcon from "@material-ui/icons/Close";
+import Divider from "@mui/material/Divider";
+import FormGroup from "@mui/material/FormGroup";
+import FormControlLabel from "@mui/material/FormControlLabel";
+import Switch from "@mui/material/Switch";
+import Snackbar from "@mui/material/Snackbar";
+import IconButton from "@mui/material/IconButton";
+import CloseIcon from "@mui/icons-material/Close";
 
-import List from "@material-ui/core/List";
-import ListItem from "@material-ui/core/ListItem";
-import ListItemAvatar from "@material-ui/core/ListItemAvatar";
-import ListItemSecondaryAction from "@material-ui/core/ListItemSecondaryAction";
-import ListItemText from "@material-ui/core/ListItemText";
+import List from "@mui/material/List";
+import ListItem from "@mui/material/ListItem";
+import ListItemAvatar from "@mui/material/ListItemAvatar";
+import ListItemText from "@mui/material/ListItemText";
 
-import Avatar from "@material-ui/core/Avatar";
-import CreateIcon from "@material-ui/icons/Create";
-import SearchIcon from "@material-ui/icons/Search";
-import ErrorIcon from "@material-ui/icons/Error";
-import WarningIcon from "@material-ui/icons/Warning";
-import DeleteIcon from "@material-ui/icons/Delete";
-import DeleteOutlineIcon from "@material-ui/icons/DeleteSweep";
+import Avatar from "@mui/material/Avatar";
+import CreateIcon from "@mui/icons-material/Create";
+import SearchIcon from "@mui/icons-material/Search";
+import ErrorIcon from "@mui/icons-material/Error";
+import WarningIcon from "@mui/icons-material/Warning";
+import DeleteIcon from "@mui/icons-material/Delete";
+import DeleteOutlineIcon from "@mui/icons-material/DeleteSweep";
 
-import pink from "@material-ui/core/colors/pink";
-import red from "@material-ui/core/colors/red";
-import amber from "@material-ui/core/colors/amber";
+import { pink, red, amber } from '@mui/material/colors';
 
 //const timeout = 2000;
 
@@ -240,9 +237,33 @@ export default class EditCard extends Component {
 
         listItems.push(
           <span key={String(i) + String(ii) + "span"}>
+            {/*
+              The trash button used to be a `<ListItemSecondaryAction>` child. MUI
+              deprecated that component in v5 and it is slated for removal, because the
+              absolutely-positioned wrapper it rendered could not be made accessible --
+              the action sat outside the list item's own button, so it was unreachable
+              by keyboard in the order a screen reader announced. `secondaryAction` is
+              the supported replacement and renders the same thing from the ListItem
+              itself. The `onClick` moves onto the IconButton, where it always belonged;
+              on the wrapper it fired for clicks on the padding around the button too.
+            */}
             <ListItem
               key={String(i) + String(ii)}
               title={error ? errorResp : ""}
+              secondaryAction={
+                <IconButton
+                  aria-label="Delete"
+                  size="large"
+                  onClick={this.props.deleteChange.bind(
+                    this,
+                    column,
+                    Object.keys(change)[ii],
+                    markForDeletion || false
+                  )}
+                >
+                  <DeleteIcon />
+                </IconButton>
+              }
             >
               <ListItemAvatar>
                 {error ? (
@@ -279,19 +300,6 @@ export default class EditCard extends Component {
                   }
                 />
               )}
-
-              <ListItemSecondaryAction
-                onClick={this.props.deleteChange.bind(
-                  this,
-                  column,
-                  Object.keys(change)[ii],
-                  markForDeletion || false
-                )}
-              >
-                <IconButton aria-label="Delete">
-                  <DeleteIcon />
-                </IconButton>
-              </ListItemSecondaryAction>
             </ListItem>
 
             {error && errorResp && errorResp.code && errorResp.message && (
@@ -422,7 +430,6 @@ export default class EditCard extends Component {
           anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
           open={this.state.snackBarVisibility}
           onClose={this.handleRequestClose}
-          ContentProps={{ "aria-describedby": "message-id" }}
           message={<span id="message-id">{this.state.snackBarMessage}</span>}
           action={[
             <IconButton
@@ -431,11 +438,14 @@ export default class EditCard extends Component {
               color="secondary"
               style={styleSheet.close}
               onClick={this.handleRequestClose}
-            >
+              size="large">
               {" "}
               <CloseIcon />{" "}
             </IconButton>,
           ]}
+          slotProps={{
+            content: { "aria-describedby": "message-id" }
+          }}
         />
       </>
     );

@@ -3,26 +3,26 @@ import React, { Component } from "react";
 import LoginDialog from "./LoginDialog";
 import Help from "./Help.js";
 
-import AppBar from "@material-ui/core/AppBar";
-import Toolbar from "@material-ui/core/Toolbar";
-import TextField from "@material-ui/core/TextField";
-import Typography from "@material-ui/core/Typography";
-import IconButton from "@material-ui/core/IconButton";
-import InputAdornment from "@material-ui/core/InputAdornment";
+import AppBar from "@mui/material/AppBar";
+import Toolbar from "@mui/material/Toolbar";
+import TextField from "@mui/material/TextField";
+import Typography from "@mui/material/Typography";
+import IconButton from "@mui/material/IconButton";
+import InputAdornment from "@mui/material/InputAdornment";
 
-import SearchIcon from "@material-ui/icons/Search";
-import MenuIcon from "@material-ui/icons/Menu";
-import HistoryIcon from "@material-ui/icons/History";
-import HelpIcon from "@material-ui/icons/HelpOutline";
+import SearchIcon from "@mui/icons-material/Search";
+import MenuIcon from "@mui/icons-material/Menu";
+import HistoryIcon from "@mui/icons-material/History";
+import HelpIcon from "@mui/icons-material/HelpOutline";
 
 import FeatureDiscoveryPrompt from "./FeatureDiscoveryPrompt/FeatureDiscoveryPrompt";
-import indigo from "@material-ui/core/colors/indigo";
-import pink from "@material-ui/core/colors/pink";
 
-import Button from "@material-ui/core/Button";
+import Button from "@mui/material/Button";
 
 import _ from "lodash";
 import * as lib from "../utils/library";
+
+import { indigo, pink } from '@mui/material/colors';
 
 //join: predicted genes, protein seqs
 export default class Navigation extends Component {
@@ -144,7 +144,7 @@ export default class Navigation extends Component {
                 color="inherit"
                 aria-label="Menu"
                 onClick={this.props.toggleLeftPane.bind(this)}
-              >
+                size="large">
                 <MenuIcon />
               </IconButton>
             </FeatureDiscoveryPrompt>
@@ -169,6 +169,7 @@ export default class Navigation extends Component {
                 description="Can also tag each term with '[table]' or '[column]'. For example, people[table] firstname[column]."
               >
                 <TextField
+                  variant="standard"
                   id="search"
                   placeholder="Search"
                   onKeyPress={this.changeSearchTerm.bind(this)}
@@ -176,24 +177,25 @@ export default class Navigation extends Component {
                   onFocus={this.changeSearchTerm.bind(this)}
                   type="search"
                   style={{ ...styleSheet.searchBar, ...searchBarFdpOpenStyles }}
-                  InputProps={{
-                    startAdornment: (
-                      <InputAdornment position="start">
-                        <SearchIcon
-                          style={
-                            this.state.isSearchBarFdpOpen
-                              ? { fill: "rgba(0,0,0,0.5)" }
-                              : { fill: "rgba(255,255,255,0.75)" }
-                          }
-                        />
-                      </InputAdornment>
-                    ),
-                  }}
                   autoComplete="off"
                   autoCorrect="off"
                   autoCapitalize="off"
                   spellCheck="false"
-                />
+                  slotProps={{
+                    input: {
+                      startAdornment: (
+                        <InputAdornment position="start">
+                          <SearchIcon
+                            style={
+                              this.state.isSearchBarFdpOpen
+                                ? { fill: "rgba(0,0,0,0.5)" }
+                                : { fill: "rgba(255,255,255,0.75)" }
+                            }
+                          />
+                        </InputAdornment>
+                      ),
+                    }
+                  }} />
               </FeatureDiscoveryPrompt>
             </div>
             <IconButton
@@ -201,7 +203,7 @@ export default class Navigation extends Component {
               color="inherit"
               aria-label="History"
               onClick={this.props.toggleHistoryPane.bind(this)}
-            >
+              size="large">
               <HistoryIcon style={styleSheet.floatRight} />
             </IconButton>
             <IconButton
@@ -209,7 +211,7 @@ export default class Navigation extends Component {
               color="inherit"
               aria-label="Help"
               onClick={this.handleHelpToggle}
-            >
+              size="large">
               <HelpIcon style={styleSheet.floatRight} />
             </IconButton>
             <FeatureDiscoveryPrompt
@@ -233,14 +235,22 @@ export default class Navigation extends Component {
               opacity={0.95}
               description="Provide your credentials for full access."
             >
+              {/*
+                This was `color="default"`, which v5 removed. The v5 codemod deletes the
+                prop, which is wrong here: without it a contained Button falls back to
+                `color="primary"` and the LOGIN chip in the indigo app bar turns indigo
+                too. `color="inherit"` is the documented replacement and MUI reproduces
+                the old look for it exactly -- Button's `containedInherit` variant is
+                `backgroundColor: theme.palette.grey[300]` with a contrast-text
+                foreground, which is what v4's `default` resolved to.
+              */}
               <Button
                 onClick={() => {
                   this.handleLoginButtonClick();
                 }}
-                color="default"
+                color="inherit"
                 variant="contained"
-                style={styleSheet.rightIconsFlex}
-              >
+                style={styleSheet.rightIconsFlex}>
                 {this.props.isLoggedIn ? "Logout" : "Login"}
               </Button>
             </FeatureDiscoveryPrompt>

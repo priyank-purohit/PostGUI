@@ -1,15 +1,16 @@
 import React from "react";
 import PropTypes from "prop-types";
-import Button from "@material-ui/core/Button";
-import Typography from "@material-ui/core/Typography";
-import Dialog from "@material-ui/core/Dialog";
-import DialogActions from "@material-ui/core/DialogActions";
-import DialogContent from "@material-ui/core/DialogContent";
-import DialogContentText from "@material-ui/core/DialogContentText";
-import DialogTitle from "@material-ui/core/DialogTitle";
-import withMobileDialog from "@material-ui/core/withMobileDialog";
-import TextField from "@material-ui/core/TextField";
-import { Divider, Paper } from "@material-ui/core";
+import Button from "@mui/material/Button";
+import Typography from "@mui/material/Typography";
+import Dialog from "@mui/material/Dialog";
+import DialogActions from "@mui/material/DialogActions";
+import DialogContent from "@mui/material/DialogContent";
+import DialogContentText from "@mui/material/DialogContentText";
+import DialogTitle from "@mui/material/DialogTitle";
+import TextField from "@mui/material/TextField";
+import useMediaQuery from "@mui/material/useMediaQuery";
+import { useTheme } from "@mui/material/styles";
+import { Divider, Paper } from "@mui/material";
 
 
 import { insertRows } from "../api/client";
@@ -271,6 +272,7 @@ class ResponsiveDialog extends React.Component {
               {this.state.qbFilters.map((column) => {
                 return (
                   <TextField
+                    variant="standard"
                     onChange={(e) =>
                       this.handleInput(e, column.id, column.type)
                     }
@@ -286,8 +288,7 @@ class ResponsiveDialog extends React.Component {
                       ""
                     }
                     style={styleSheet.textField}
-                    margin="normal"
-                  />
+                    margin="normal" />
                 );
               })}
             </>
@@ -341,4 +342,24 @@ ResponsiveDialog.propTypes = {
   fullScreen: PropTypes.bool.isRequired,
 };
 
-export default withMobileDialog()(ResponsiveDialog);
+/**
+ * `withMobileDialog` was Material-UI v4's answer to "make this dialog full-screen on a
+ * phone". It was deprecated in v4.5 and removed in v5; the documented replacement is
+ * `useMediaQuery` against the theme's own breakpoints.
+ *
+ * The v4 HOC computed `fullScreen = isWidthDown('sm', width)` -- true for the `xs` and
+ * `sm` ranges -- which is exactly `theme.breakpoints.down('md')` (`max-width: 899.95px`)
+ * in v5+. So the breakpoint below is not a new choice; it is the old default, written
+ * down.
+ *
+ * `ResponsiveDialog` is a class, and a class cannot call a hook. The wrapper is the same
+ * shape `DbSchema.tsx` uses for `useQuery`: a small function component that calls the
+ * hooks and passes the result down as a prop, leaving the class untouched. It also keeps
+ * the `fullScreen` prop `ResponsiveDialog.propTypes` still requires, so the contract the
+ * HOC used to satisfy is satisfied the same way.
+ */
+export default function ResponsiveDialogContainer(props) {
+  const theme = useTheme();
+  const fullScreen = useMediaQuery(theme.breakpoints.down("md"));
+  return <ResponsiveDialog {...props} fullScreen={fullScreen} />;
+}

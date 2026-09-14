@@ -1,24 +1,24 @@
 import React, { Component } from 'react';
 
-import { Divider } from '@material-ui/core';
-import Button from '@material-ui/core/Button';
-import amber from '@material-ui/core/colors/amber';
-import Drawer from '@material-ui/core/Drawer';
-import IconButton from '@material-ui/core/IconButton';
-import List from '@material-ui/core/List';
-import ListItem from '@material-ui/core/ListItem';
-import ListItemIcon from '@material-ui/core/ListItemIcon';
-import ListItemText from '@material-ui/core/ListItemText';
-import ListSubheader from '@material-ui/core/ListSubheader';
-import Snackbar from '@material-ui/core/Snackbar';
-import Tooltip from '@material-ui/core/Tooltip';
-import CloseIcon from '@material-ui/icons/Close';
-import DeleteIcon from '@material-ui/icons/Delete';
-import LinkIcon from '@material-ui/icons/Link';
-
-
+import { Divider } from '@mui/material';
+import Button from '@mui/material/Button';
+import Drawer from '@mui/material/Drawer';
+import IconButton from '@mui/material/IconButton';
+import List from '@mui/material/List';
+import ListItemIcon from '@mui/material/ListItemIcon';
+import ListItemText from '@mui/material/ListItemText';
+import ListSubheader from '@mui/material/ListSubheader';
+import Snackbar from '@mui/material/Snackbar';
+import Tooltip from '@mui/material/Tooltip';
+import CloseIcon from '@mui/icons-material/Close';
+import DeleteIcon from '@mui/icons-material/Delete';
+import LinkIcon from '@mui/icons-material/Link';
 import _ from "lodash";
 import * as lib from "../utils/library";
+
+
+import { amber } from '@mui/material/colors';
+import ListItemButton from "@mui/material/ListItemButton";
 let displayLengthCutoff = 50;
 
 interface HistoryPaneProps {
@@ -337,14 +337,14 @@ export default class HistoryPane extends Component<
                 onClick={this.closeDrawer}
                 style={{ float: "right" }}
                 aria-label="Close"
-              >
+                size="large">
                 <CloseIcon />
               </IconButton>
               <IconButton
                 onClick={this.showDeleteHistoryDialog}
                 style={{ float: "right" }}
                 aria-label="Delete"
-              >
+                size="large">
                 <DeleteIcon />
               </IconButton>
             </ListSubheader>
@@ -413,12 +413,10 @@ export default class HistoryPane extends Component<
                   }
 
                   return (
-                    <ListItem
-                      button
+                    <ListItemButton
                       key={index}
                       onMouseEnter={this.changeDisplayIndex.bind(this, index)}
-                      onClick={this.handleHistoryItemClick.bind(this, index)}
-                    >
+                      onClick={this.handleHistoryItemClick.bind(this, index)}>
                       {/* Clicking on this edit button should load the history item in the Query Builder */}
                       <Tooltip
                         id="tooltip-bottom"
@@ -493,7 +491,7 @@ export default class HistoryPane extends Component<
                           );
                         })}
                       </>
-                    </ListItem>
+                    </ListItemButton>
                   );
                 } else {
                   // If only table name is present, then display just a table name
@@ -503,12 +501,10 @@ export default class HistoryPane extends Component<
                   );
 
                   return (
-                    <ListItem
-                      button
+                    <ListItemButton
                       key={index}
                       onMouseEnter={this.changeDisplayIndex.bind(this, index)}
-                      onClick={this.handleHistoryItemClick.bind(this, index)}
-                    >
+                      onClick={this.handleHistoryItemClick.bind(this, index)}>
                       <Tooltip
                         id="tooltip-bottom"
                         title={"Copy shareable link"}
@@ -529,7 +525,7 @@ export default class HistoryPane extends Component<
                           key={index + tableName}
                         />
                       </>
-                    </ListItem>
+                    </ListItemButton>
                   );
                 }
               } else {
@@ -543,7 +539,6 @@ export default class HistoryPane extends Component<
           onClose={() => {
             this.setState({ snackBarVisibility: false });
           }}
-          ContentProps={{ "aria-describedby": "message-id" }}
           message={<span id="message-id">{this.state.snackBarMessage}</span>}
           action={[
             <IconButton
@@ -554,11 +549,14 @@ export default class HistoryPane extends Component<
               onClick={() => {
                 this.setState({ snackBarVisibility: false });
               }}
-            >
+              size="large">
               {" "}
               <CloseIcon />{" "}
             </IconButton>,
           ]}
+          slotProps={{
+            content: { "aria-describedby": "message-id" }
+          }}
         />
       </div>
     );
