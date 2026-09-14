@@ -1,0 +1,30 @@
+#!/bin/sh
+# Rebuild the PostGUI modernization report PDF when its sources change.
+#
+# Versioned copy lives at report/hooks/post-commit. .git/hooks is not tracked by
+# git, so install it with: report/hooks/install.sh
+#
+# A post-commit hook's exit code is ignored by git, but this script still exits 0
+# on every path so a broken report build can never look like a broken commit.
+set -u
+
+repo=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
+[ -x "$repo/report/build.py" ] || exit 0
+
+# Only rebuild when this commit actually touched the report sources.
+git diff-tree --no-commit-id --name-only -r HEAD 2>/dev/null \
+  | grep -qE '^report/(batches/|assets/|build\.py)' || exit 0
+
+# Belt and braces: if a future hook ever commits, do not recurse.
+[ -n "${POSTGUI_REPORT_BUILDING:-}" ] && exit 0
+POSTGUI_REPORT_BUILDING=1
+export POSTGUI_REPORT_BUILDING
+
+printf 'post-commit: rebuilding modernization report\n'
+if out=$("$repo/report/build.py" 2>&1); then
+  printf '%s\n' "$out" | sed 's/^/  /'
+else
+  printf '  report build FAILED (the commit itself is fine):\n'
+  printf '%s\n' "$out" | sed 's/^/  /' | tail -20
+fi
+exit 0
