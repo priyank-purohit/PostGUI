@@ -52,6 +52,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import Box from "@mui/material/Box";
+import type { Theme } from "@mui/material/styles";
 import CardHeader from "@mui/material/CardHeader";
 import Checkbox from "@mui/material/Checkbox";
 import FormControlLabel from "@mui/material/FormControlLabel";
@@ -74,16 +75,22 @@ import {
 } from "react-querybuilder";
 
 /**
- * The layout half of react-querybuilder's stylesheet: flex rows, the branch lines that
- * draw a nested group, and the spacing variables. The other file it ships,
- * `query-builder.css`, adds a default *look* (borders, backgrounds, colours) that would
- * fight the Material controls, so it is deliberately not imported.
+ * react-querybuilder's stylesheet, replacing `src/styles/QueryBuilder.css` -- 469 lines
+ * of hand-written overrides for jQuery-QueryBuilder's Bootstrap 3 markup, which the
+ * project carried because the plugin assumed a Bootstrap stylesheet that was never
+ * loaded.
  *
- * This replaces `src/styles/QueryBuilder.css` -- 469 lines of hand-written overrides for
- * jQuery-QueryBuilder's Bootstrap 3 markup, which the project carried because the plugin
- * assumed a Bootstrap stylesheet that was never loaded.
+ * The full file rather than the `query-builder-layout.css` it also ships, which was the
+ * first choice on the assumption that the full one would fight the Material controls.
+ * It does not: diffed against the layout file, everything it adds is a border and a
+ * background on `.ruleGroup`, the drag-and-drop indicators, and the *colour* of the
+ * branch lines -- whose geometry the layout file draws but whose `border-style` and
+ * `border-color` it leaves unset, so on the layout file alone the lines are invisible.
+ * It touches no form control, because every one of those is a MUI component here.
+ *
+ * Its palette is overridden below, in `styleSheet.queryBuilder`.
  */
-import "react-querybuilder/dist/query-builder-layout.css";
+import "react-querybuilder/dist/query-builder.css";
 
 import { failureOf } from "../api/errors";
 import { describeFailure } from "../api/messages";
@@ -148,6 +155,18 @@ export interface RightPaneProps {
 
 /** What the grid and the chips are showing. */
 interface RowsView {
+  /**
+   * The table these rows came from.
+   *
+   * Carried with the rows rather than assumed, because the grid keys every row by the
+   * *current* table's primary keys. Clearing the rows from an effect would leave one
+   * render in which `table` is the newly selected one and `rows` are still the old
+   * table's -- and `@mui/x-data-grid` would then key several rows identically and warn
+   * about duplicate keys. That is the same class of defect batch 6 fixed in the grid's
+   * own derivation (`report/batches/06-datagrid.md`, defect 3); it belongs here, where
+   * the two values are produced, rather than being worked around downstream.
+   */
+  table: string;
   rows: Array<TableRow>;
   /** How many rows came back, from `Content-Range`. */
   shown: Nullable<number>;
@@ -155,7 +174,7 @@ interface RowsView {
   total: Nullable<number>;
 }
 
-const EMPTY_VIEW: RowsView = { rows: [], shown: null, total: null };
+const EMPTY_VIEW: RowsView = { table: "", rows: [], shown: null, total: null };
 
 /** A message and how long to leave it up. */
 interface SnackBarMessage {
@@ -164,11 +183,12 @@ interface SnackBarMessage {
 }
 
 /** What `fetchOutput` used to unpack by hand out of the `Content-Range` header. */
-function viewOf(result: RowsResult): RowsView {
+function viewOf(table: string, result: RowsResult): RowsView {
   if (result.contentRange === null) {
-    return { rows: result.rows, shown: null, total: null };
+    return { table, rows: result.rows, shown: null, total: null };
   }
   return {
+    table,
     rows: result.rows,
     shown:
       1 +
@@ -182,6 +202,8 @@ function viewOf(result: RowsResult): RowsView {
 
 interface RowRequest {
   url: string;
+  /** The table the URL addresses. Travels with the rows -- see `RowsView.table`. */
+  table: string;
   /**
    * True for the ten-row preview a freshly selected table gets, which must not pay for
    * an exact count even when the checkbox is on.
@@ -221,8 +243,8 @@ export function RightPane(props: RightPaneProps): React.ReactElement {
         exactCount: exactRowCount && !request.skipFullCount,
         token: isLoggedIn ? token : null,
       }),
-    onSuccess: (result: RowsResult) => {
-      setView(viewOf(result));
+    onSuccess: (result: RowsResult, request: RowRequest) => {
+      setView(viewOf(request.table, result));
     },
     onError: (error: unknown) => {
       // Cancelling is what the Cancel affordance does; it is not a failure.
@@ -289,7 +311,7 @@ export function RightPane(props: RightPaneProps): React.ReactElement {
     }
     const preview = `${databaseUrl}/${table}?limit=10`;
     setUrl(preview);
-    requestRows({ url: preview, skipFullCount: true });
+    requestRows({ url: preview, table, skipFullCount: true });
   }, [dbIndex, table, databaseUrl, requestRows]);
 
   /**
@@ -341,7 +363,7 @@ export function RightPane(props: RightPaneProps): React.ReactElement {
     addToHistory(target, filter === null ? null : toSavedQuery(query));
     setUrl(target);
     setView(EMPTY_VIEW);
-    requestRows({ url: target, skipFullCount: false });
+    requestRows({ url: target, table, skipFullCount: false });
   }, [addToHistory, databaseUrl, query, requestRows, rowLimit, table]);
 
   /**
@@ -355,9 +377,9 @@ export function RightPane(props: RightPaneProps): React.ReactElement {
       return;
     }
     void invalidateRowQueries().then(() => {
-      requestRows({ url, skipFullCount: false });
+      requestRows({ url, table, skipFullCount: false });
     });
-  }, [requestRows, url]);
+  }, [requestRows, table, url]);
 
   /** Lets `NewRow` put a row it has just POSTed at the top of the grid. */
   const insertNewRow = useCallback((inserted: Array<TableRow>) => {
@@ -403,6 +425,12 @@ export function RightPane(props: RightPaneProps): React.ReactElement {
     ...(table === "" ? styleSheet.hide : {}),
   };
 
+  /**
+   * The rows on screen, or none while a newly selected table's rows are still in flight.
+   * See `RowsView.table`.
+   */
+  const shownRows = view.table === table ? view.rows : [];
+
   const noDataText =
     requestStatus === "pending"
       ? "Loading ..."
@@ -436,6 +464,13 @@ export function RightPane(props: RightPaneProps): React.ReactElement {
               // jQuery-QueryBuilder's `plugins: ["not-group"]`, which is what put the NOT
               // toggle on every group header. `buildFilterParam` still reads `not`.
               showNotToggle
+              // `queryBuilder-branches` is what switches on the tree lines that connect
+              // a nested group to its parent -- a class rather than a prop, because the
+              // drawing is entirely in the stylesheet imported above. Without it the only
+              // sign that a group is nested is a few pixels of indentation, where the old
+              // builder drew a bordered box around every sub-group; a query whose nesting
+              // cannot be read is a query that cannot be checked.
+              controlClassnames={{ queryBuilder: "queryBuilder-branches" }}
               // "Add group" made a group with one empty rule in it. Without this the new
               // group is empty, which `isCompleteQuery` reads as an incomplete query.
               addRuleToNewGroups
@@ -506,8 +541,8 @@ export function RightPane(props: RightPaneProps): React.ReactElement {
         </Typography>
 
         <RightPaneChips
-          rows={view.shown}
-          totalRows={view.total}
+          rows={view.table === table ? view.shown : null}
+          totalRows={view.table === table ? view.total : null}
           rowLimit={rowLimit}
           maxRows={MAX_ROWS_IN_OUTPUT}
           increaseRowLimit={increaseRowLimit}
@@ -519,10 +554,10 @@ export function RightPane(props: RightPaneProps): React.ReactElement {
             table={table}
             columns={props.visibleColumns.length > 0 ? props.visibleColumns : columns}
             allColumns={columns}
-            data={view.rows}
+            data={shownRows}
             columnFields={fields}
             url={url}
-            totalRows={view.total}
+            totalRows={view.table === table ? view.total : null}
             insertNewRow={insertNewRow}
             refreshRows={refreshRows}
             noDataText={noDataText}
@@ -606,6 +641,13 @@ const styleSheet = {
     marginLeft: 2,
     marginRight: 2,
     marginTop: 1,
+    // react-querybuilder's own palette is a blue (#004bb8) that is close enough to this
+    // application's indigo to read as a mistake. Its four custom properties are the
+    // documented way to repoint it, so a group's box and the lines that connect a
+    // nested group to its parent come from the theme, like everything else on this card.
+    "--rqb-border-color": (theme: Theme) => theme.palette.divider,
+    "--rqb-background-color": (theme: Theme) => theme.palette.action.hover,
+    "--rqb-branch-color": (theme: Theme) => theme.palette.divider,
     "& .MuiButton-contained": {
       backgroundColor: "transparent",
       color: "primary.main",
