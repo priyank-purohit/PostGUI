@@ -2,12 +2,12 @@
  * Captures React's legacy-lifecycle deprecation warnings instead of printing them, and
  * keeps the component names so a test can assert on them.
  *
- * `src/setupTests.js` used to just drop these on the floor with the note "the migration
+ * `src/setupTests.ts` used to just drop these on the floor with the note "the migration
  * off them is tracked separately; the warnings are noise here". Batch 4 did that
  * migration, so they stopped being noise and became the thing to check. Its finish line
  * was a console naming `ReactTable2` and `ReactTablePagination2` and nothing else --
  * those two lived inside `react-table@6` and could not be fixed from this repository.
- * Batch 6 removed the dependency, so `src/App.test.js` now asserts the empty list.
+ * Batch 6 removed the dependency, so `src/App.test.tsx` now asserts the empty list.
  *
  * The message React emits is
  *
@@ -48,7 +48,7 @@ export function sawLifecycleWarning(): boolean {
  * Forgets everything captured so far.
  *
  * Batch 6 removed `react-table@6`, so the expected list is now empty -- and an empty
- * list is exactly what a *broken* capture also produces. `src/App.test.js` therefore
+ * list is exactly what a *broken* capture also produces. `src/App.test.tsx` therefore
  * feeds this module React's own message shape as a canary and clears it again with this,
  * so "no component uses a legacy lifecycle" stays a reading rather than an assumption.
  */

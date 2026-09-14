@@ -98,7 +98,7 @@ function RoutedParent(): React.ReactElement {
 
 /**
  * Counts the row reads that reach the network, by wrapping the fake PostgREST
- * `src/setupTests.js` has already installed. Row reads are the observable end of every
+ * `src/setupTests.ts` has already installed. Row reads are the observable end of every
  * loop this component could fall into.
  */
 function trackRowReads(): Array<string> {

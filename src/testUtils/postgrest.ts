@@ -12,7 +12,7 @@
  */
 
 /** Matches `src/data/config.json` -> databases[0].url. */
-export const API_URL = "http://localhost:3001";
+export const API_URL: string = "http://localhost:3001";
 
 /** GET / -- the OpenAPI document DbSchema turns into the schema tree. */
 export const OPENAPI = {
@@ -117,11 +117,12 @@ export const LOGIN_RESPONSE = {
   tokenExpiry: Date.now() + 60 * 60 * 1000,
 };
 
-function respond(data, headers) {
+/** A JSON response, as PostgREST would send it. */
+function respond(data: unknown, headers?: Record<string, string>): Response {
   return new Response(JSON.stringify(data), {
     status: 200,
     statusText: "OK",
-    headers: { "Content-Type": "application/json", ...(headers || {}) },
+    headers: { "Content-Type": "application/json", ...headers },
   });
 }
 
@@ -130,8 +131,8 @@ function respond(data, headers) {
  * Anything unrecognised resolves to `[]` rather than rejecting, so a component that
  * grew a new call does not fail the smoke test with a misleading network error.
  */
-export function routeRequest(url) {
-  var path = String(url).replace(/^https?:\/\/[^/]+/, "");
+export function routeRequest(url: string): Response {
+  const path = url.replace(/^https?:\/\/[^/]+/, "");
 
   if (/\/rpc\/foreign_keys/.test(path)) {
     return respond(FOREIGN_KEYS);
@@ -147,10 +148,18 @@ export function routeRequest(url) {
   }
   if (/^\/actor/.test(path)) {
     return respond(ACTOR_ROWS, {
-      "content-range": "0-1/" + ACTOR_ROWS.length,
+      "content-range": `0-1/${String(ACTOR_ROWS.length)}`,
     });
   }
   return respond([], { "content-range": "*/0" });
+}
+
+/** The URL a `fetch` was given, however it was spelled. */
+function urlOf(input: RequestInfo | URL): string {
+  if (typeof input === "string") {
+    return input;
+  }
+  return input instanceof URL ? input.href : input.url;
 }
 
 /**
@@ -158,20 +167,11 @@ export function routeRequest(url) {
  * Every component reaches the network through `src/api/client.ts`, which uses the
  * global `fetch`, so one swap covers all of them.
  */
-export function installPostgrestMock() {
-  var previous = globalThis.fetch;
-  globalThis.fetch = function (input) {
-    var url = typeof input === "string" ? input : input.url;
-    return Promise.resolve(routeRequest(url));
-  };
-  return function restore() {
+export function installPostgrestMock(): () => void {
+  const previous = globalThis.fetch;
+  globalThis.fetch = (input: RequestInfo | URL): Promise<Response> =>
+    Promise.resolve(routeRequest(urlOf(input)));
+  return () => {
     globalThis.fetch = previous;
   };
 }
-
-/**
- * `src/components/App.tsx` calls `ReactDOM.render(..., document.getElementById("root"))`
- * at module scope, so merely importing it needs a #root element to exist. (That import
- * time side effect is itself a bug -- index.js renders App a second time -- but fixing it
- * belongs to the component rewrite in batch 4, not here.)
- */

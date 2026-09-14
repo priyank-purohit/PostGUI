@@ -113,7 +113,7 @@ const theme = createTheme({
  *
  * The router is built per mount rather than once at module scope. A module-scope router
  * is TanStack's documented default and it is right for an application mounted once; it
- * is wrong here, because `src/App.test.js` renders `<App/>` three times in one file and
+ * is wrong here, because `src/App.test.tsx` renders `<App/>` three times in one file and
  * a shared router would carry one test's location, and its subscription to `popstate`,
  * into the next.
  */

@@ -180,7 +180,7 @@ class DbSchemaView extends Component<IDbSchemaViewProps, IDbSchemaState> {
      *
      * React never caught it, because each turn of the loop went through a `setState`
      * callback rather than a render, so the "Maximum update depth exceeded" guard never
-     * tripped -- it simply pegged a CPU. `src/App.test.js` hung, which is how it was
+     * tripped -- it simply pegged a CPU. `src/App.test.tsx` hung, which is how it was
      * found. React reuses the same props object for a self-inflicted re-render, so
      * identity is the exact test for "did the parent send this?".
      */

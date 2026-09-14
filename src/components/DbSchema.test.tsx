@@ -7,7 +7,7 @@
  * `axios.cancelAll()`, a method that only exists once `axios-cancel` has been installed
  * onto the global axios instance -- which happened in exactly one place,
  * `RightPane.js`'s module scope. Rendering `DbSchema` without importing `RightPane`
- * first threw, and `src/setupTests.js` carried an `axiosCancel(axios)` call specifically
+ * first threw, and `src/setupTests.ts` carried an `axiosCancel(axios)` call specifically
  * to paper over it. This file imports no other component, and that line is gone.
  *
  * **That the four states are four messages.** This is the same distinction the live
@@ -149,7 +149,7 @@ describe("the four states that used to share one message", () => {
  *
  * Every turn of that loop went through a `setState` callback rather than a render, so
  * React's "Maximum update depth exceeded" guard never tripped. Nothing failed; the
- * process simply pinned a CPU and `src/App.test.js` stopped finishing.
+ * process simply pinned a CPU and `src/App.test.tsx` stopped finishing.
  *
  * The parent below is the smallest thing that reproduces it: it mirrors `changeTable`
  * back into the `table` prop, exactly as `App` does, and counts the calls. `StrictMode`

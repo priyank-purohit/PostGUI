@@ -63,7 +63,7 @@ it("names no component in React's legacy-lifecycle warning", async () => {
   console.warn(
     "Warning: componentWillReceiveProps has been renamed, and is not recommended for use." +
       "\n\nPlease update the following components: %s",
-    "CanaryComponent",
+    "CanaryComponent"
   );
   expect(offendingComponents()).toEqual(["CanaryComponent"]);
   resetLifecycleWarnings();

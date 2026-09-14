@@ -90,8 +90,8 @@ export default defineConfig({
     globals: true,
     // Swaps globalThis.fetch for the fake PostgREST in src/testUtils/postgrest.js.
     // Runs before any test module is evaluated.
-    setupFiles: ["./src/setupTests.js"],
-    include: ["src/**/*.test.{js,jsx,ts,tsx}"],
+    setupFiles: ["./src/setupTests.ts"],
+    include: ["src/**/*.test.{ts,tsx}"],
     // Batch 3 needed `server.deps.inline: ["@tanstack/react-query"]` here, because
     // React 16.14 predates the `exports` field: Vitest hands externalised dependencies
     // to Node's ESM resolver, which could not resolve TanStack's bare

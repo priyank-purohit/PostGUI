@@ -34,7 +34,7 @@ installPostgrestMock();
 window.scrollTo = () => undefined;
 
 // React's legacy-lifecycle warnings are captured rather than printed, and
-// src/App.test.js asserts that React names *no* component in them. Before batch 4 it
+// src/App.test.tsx asserts that React names *no* component in them. Before batch 4 it
 // named ten; batch 4 converted the eight application components and batch 6 removed
 // react-table@6, which owned the last two (`ReactTable2` and `ReactTablePagination2`)
 // and could not be fixed from this repository. The capture stays because an empty list

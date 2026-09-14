@@ -237,7 +237,7 @@ export default defineConfig([
 
   // Vitest injects its API as globals (see `test.globals` in vite.config.ts).
   {
-    files: ["**/*.test.{js,jsx,ts,tsx}", "src/setupTests.js"],
+    files: ["**/*.test.{ts,tsx}", "src/setupTests.ts"],
     languageOptions: {
       globals: {
         afterAll: "readonly",
