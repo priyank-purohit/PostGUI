@@ -63,8 +63,7 @@ import CloseIcon from "@mui/icons-material/Close";
 import DeleteIcon from "@mui/icons-material/Delete";
 import LinkIcon from "@mui/icons-material/Link";
 
-import { debounce } from "lodash";
-
+import { debounce } from "../utils/debounce";
 import { copyText } from "../utils/download";
 import * as lib from "../utils/library";
 import {

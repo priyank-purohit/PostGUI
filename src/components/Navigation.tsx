@@ -32,9 +32,9 @@ import InputAdornment from "@mui/material/InputAdornment";
 import TextField from "@mui/material/TextField";
 import Toolbar from "@mui/material/Toolbar";
 import Typography from "@mui/material/Typography";
-import { debounce } from "lodash";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 
+import { debounce } from "../utils/debounce";
 import * as lib from "../utils/library";
 import FeatureDiscoveryPrompt from "./FeatureDiscoveryPrompt/FeatureDiscoveryPrompt";
 import Help from "./Help";
