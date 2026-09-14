@@ -49,7 +49,7 @@
  * lands in TanStack's cache with an `AbortSignal` TanStack owns -- so `cancelRowQueries()`
  * still aborts it and the Cancel affordance is unchanged.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import Box from "@mui/material/Box";
 import type { Theme } from "@mui/material/styles";
@@ -111,7 +111,6 @@ import {
   EMPTY_QUERY,
   buildFilterParam,
   fieldNamesIn,
-  parseSavedQuery,
   toSavedQuery,
   type Query,
 } from "../utils/queryRules";
@@ -134,23 +133,40 @@ export interface RightPaneProps {
   dbSchemaDefinitions: Nullable<OpenApiDefinitions>;
   dbPkInfo: Nullable<Array<PrimaryKeyEntry>>;
   /**
-   * A query the history pane or the URL bar wants loaded.
+   * The query the address bar names, already validated.
    *
-   * `unknown`, not `Query`, and that is the honest type rather than a looser one: the
-   * history pane hands this straight out of `localStorage.localHistory`, which anyone
-   * can edit and which is full of entries written by jQuery-QueryBuilder in a format
-   * that is not this one. `parseSavedQuery` is what turns it into a `Query`.
+   * Batch 9 turned this inside out. It used to be `rulesFromHistoryPane: unknown` -- a
+   * raw value handed over by the history pane straight out of `localStorage`, which this
+   * component ran through `parseSavedQuery` and then *acknowledged* by calling
+   * `changeRules(null)` so it would not be loaded twice. The acknowledgement existed
+   * because the query was a message passed between two components. It is not a message
+   * now: it is where you are. `Screen` reads it from the route, validates it once, and
+   * hands down a `Query` or `null`; loading it twice is meaningless, because the second
+   * time it is the same value.
    */
-  rulesFromHistoryPane: unknown;
+  urlQuery: Nullable<Query>;
+  /**
+   * How many rows this view asks for.
+   *
+   * `preview` is the state the URL expresses by saying nothing: a table reached with no
+   * `?query=` and no `?rowLimit=` shows ten rows and does not pay for an exact count,
+   * which is the ten-row look the application has always given a freshly selected table.
+   * Submitting anything -- even an empty builder -- puts a `rowLimit` in the address and
+   * ends it.
+   */
   rowLimit: number;
+  preview: boolean;
   exactCount: boolean;
   isLoggedIn: boolean;
   token: Nullable<string>;
   userName: string;
   publicDBStatus: string;
-  /** Acknowledges a loaded query by clearing it, so it is not loaded twice. */
-  changeRules: (rules: Nullable<Query>) => void;
-  addToHistory: (url: string, rules: Nullable<Query>) => void;
+  /** Navigates to this table with the query, row limit and count the user chose. */
+  onSubmit: (
+    query: Nullable<Query>,
+    rowLimit: number,
+    exactCount: boolean,
+  ) => void;
 }
 
 /** What the grid and the chips are showing. */
@@ -205,27 +221,40 @@ interface RowRequest {
   /** The table the URL addresses. Travels with the rows -- see `RowsView.table`. */
   table: string;
   /**
-   * True for the ten-row preview a freshly selected table gets, which must not pay for
-   * an exact count even when the checkbox is on.
+   * Whether to ask PostgREST for an exact total.
+   *
+   * Carried on the request rather than read out of component state inside `mutationFn`,
+   * which is what it used to be. A ten-row preview must not pay for a count even when
+   * the checkbox is on, and that is a property of *this* request, not of the component
+   * at the moment the response lands.
    */
-  skipFullCount: boolean;
+  exactCount: boolean;
 }
 
 export function RightPane(props: RightPaneProps): React.ReactElement {
   const {
-    addToHistory,
-    changeRules,
     columns,
     dbIndex,
     dbSchemaDefinitions,
     exactCount,
     isLoggedIn,
     leftPaneVisibility,
-    rulesFromHistoryPane,
+    onSubmit,
+    preview,
     table,
     token,
+    urlQuery,
   } = props;
 
+  /**
+   * The builder's working copy of the query.
+   *
+   * It starts empty even when the address carries one, and the effect below fills it in
+   * once the table's columns are known. Seeding it from `urlQuery` directly would skip
+   * that check, and a rule naming a column the field list does not have makes MUI log
+   * "You have provided an out-of-range value" -- on the very first render of a shared
+   * link, which is the one render that has to be clean.
+   */
   const [query, setQuery] = useState<Query>(EMPTY_QUERY);
   const [rowLimit, setRowLimit] = useState<number>(
     Math.min(props.rowLimit, MAX_ROWS_IN_OUTPUT) || 25000,
@@ -240,7 +269,7 @@ export function RightPane(props: RightPaneProps): React.ReactElement {
   const rowsRequest = useMutation({
     mutationFn: (request: RowRequest): Promise<RowsResult> =>
       queryRows(request.url, {
-        exactCount: exactRowCount && !request.skipFullCount,
+        exactCount: request.exactCount,
         token: isLoggedIn ? token : null,
       }),
     onSuccess: (result: RowsResult, request: RowRequest) => {
@@ -285,86 +314,140 @@ export function RightPane(props: RightPaneProps): React.ReactElement {
   }, [requestStatus, resetRowsRequest]);
 
   /**
-   * A new table (or a new database) clears the builder and shows the first ten rows.
+   * The whole of "what is on screen", derived from the address.
    *
-   * The old code did this from `componentDidUpdate`'s fourth branch, guarded by four
-   * separate `this.state.x !== this.props.x` comparisons against a mirror of the props in
-   * state. The dependency array is that comparison, written once.
+   * This is where the four `this.state.x !== this.props.x` comparisons of the 2019
+   * `componentDidUpdate` ended up, and then where batch 7's two effects were merged back
+   * into one. It runs when -- and only when -- the address changes: a different table,
+   * a different database, a different `?query=`, a different `?rowLimit=`. Typing in the
+   * builder or in the row-limit field changes none of those, which is the property batch
+   * 7's dependency arrays were bought to get and this keeps.
    *
-   * The database case skips the read on purpose, exactly as the old branch did: switching
-   * databases left `state.table` empty and its `if (this.state.table !== "")` then
-   * declined to fetch, because the table named in props still belongs to the database
-   * being left. `DbSchema` selects a table in the new database a moment later and this
-   * effect runs again.
+   * Two gates decide whether a request goes out at all.
+   *
+   * **The schema has to have arrived.** `dbSchemaDefinitions` is the list of tables this
+   * database has, and asking for a table it does not have gets a 404 that PostGUI would
+   * then have to explain as something other than "the server is down". Waiting costs
+   * nothing -- the OpenAPI document is the same TanStack query `DbSchema` is already
+   * reading, so it is usually in the cache before this component renders -- and it
+   * turns a link to a table that has been renamed into a sentence (`Screen` says it)
+   * rather than a network error.
+   *
+   * **A query has to be one this table can answer.** `Screen` has already refused a
+   * query naming columns this table does not have, and `columns` is the same list it
+   * checked against; the check here is for the window before the columns arrive, during
+   * which running the query would mean composing a filter whose fields nothing has
+   * verified. The preview runs in that window, so the grid is never blank waiting.
    */
-  const lastDbIndex = useRef<number>(dbIndex);
   useEffect(() => {
-    const databaseChanged = lastDbIndex.current !== dbIndex;
-    lastDbIndex.current = dbIndex;
-
-    setQuery(EMPTY_QUERY);
     setView(EMPTY_VIEW);
 
-    if (databaseChanged || table === "") {
+    if (table === "" || dbSchemaDefinitions === null) {
       setUrl("");
       return;
     }
-    const preview = `${databaseUrl}/${table}?limit=10`;
-    setUrl(preview);
-    requestRows({ url: preview, table, skipFullCount: true });
-  }, [dbIndex, table, databaseUrl, requestRows]);
+    if (!(table in dbSchemaDefinitions)) {
+      // A table this database does not have. `Screen` says so; there is nothing to ask.
+      setUrl("");
+      return;
+    }
+
+    const filter = urlQuery === null ? null : buildFilterParam(urlQuery);
+    const wantsPreview = preview || (urlQuery !== null && columns.length === 0);
+    const limit = wantsPreview ? 10 : props.rowLimit;
+    const target =
+      filter === null || wantsPreview
+        ? `${databaseUrl}/${table}?limit=${String(limit)}`
+        : `${databaseUrl}/${table}?${filter}&limit=${String(limit)}`;
+
+    setUrl(target);
+    requestRows({
+      url: target,
+      table,
+      exactCount: wantsPreview ? false : exactCount,
+    });
+  }, [
+    columns.length,
+    databaseUrl,
+    dbSchemaDefinitions,
+    exactCount,
+    preview,
+    props.rowLimit,
+    requestRows,
+    table,
+    urlQuery,
+  ]);
 
   /**
-   * Load a query the history pane (or a shared link) has sent over.
+   * The builder shows the address's query, once the table's columns are known.
    *
-   * The condition is the 2019 rule, unchanged: load it only if every column it names
-   * exists in the table now on screen, and acknowledge it by clearing it. If the columns
-   * do not match, leave it set and say nothing -- the user has clicked a history item for
-   * a *different* table, `changeTable` is on its way, and this effect runs again when the
-   * new table's columns arrive. That is what the 2019 comment meant by "commenting this
-   * out ensures the item loads everytime".
+   * Waiting for the columns is the 2019 rule, kept for the 2019 reason plus one this
+   * batch adds. `getQueryFields` builds the field list from the columns, and
+   * react-querybuilder renders a rule's field as a MUI `Select` whose value must be one
+   * of them -- hand it a rule naming a column that is not in the list and MUI logs "You
+   * have provided an out-of-range value". The console budget for this project is zero.
+   *
+   * Comparing before setting keeps Submit from remounting the rule rows underneath the
+   * user: submitting navigates, which brings the same query back through the URL, and
+   * `toSavedQuery` has stripped the builder's internal UUIDs from it on the way. Setting
+   * it unconditionally would give every rule a new React key for no visible reason.
    */
   useEffect(() => {
-    if (rulesFromHistoryPane === null || rulesFromHistoryPane === undefined) {
+    if (urlQuery === null) {
+      setQuery((current) => (current === EMPTY_QUERY ? current : EMPTY_QUERY));
       return;
     }
-    const saved = parseSavedQuery(rulesFromHistoryPane);
-    if (saved === null) {
-      // Unparseable: drop it rather than leave it pending forever.
-      changeRules(null);
+    if (!fieldNamesIn(urlQuery).every((name) => columns.includes(name))) {
       return;
     }
-    if (fieldNamesIn(saved).every((name) => columns.includes(name))) {
-      setQuery(saved);
-      changeRules(null);
+    setQuery((current) =>
+      JSON.stringify(toSavedQuery(current)) === JSON.stringify(urlQuery)
+        ? current
+        : urlQuery,
+    );
+  }, [urlQuery, columns]);
+
+  /**
+   * The two Option controls follow the address, but only when the address speaks.
+   *
+   * `preview` is the URL saying nothing about either of them -- a table opened from the
+   * schema tree -- and a row limit the user typed should survive that, exactly as it did
+   * when it was component state initialised once from `parseURL`. A submitted query, a
+   * bookmark, a history item or a press of Back all carry both values, and then they win:
+   * that is what makes Back restore the view rather than the query alone.
+   */
+  useEffect(() => {
+    if (!preview) {
+      setRowLimit(Math.min(props.rowLimit, MAX_ROWS_IN_OUTPUT));
+      setExactRowCount(exactCount);
     }
-  }, [rulesFromHistoryPane, columns, changeRules]);
+  }, [preview, props.rowLimit, exactCount]);
 
   /** Abort anything in flight. The Submit button's surround does this on mousedown. */
   const handleCancel = useCallback(() => {
     void cancelRowQueries();
   }, []);
 
+  /**
+   * Submit navigates. That is the whole batch, in one function.
+   *
+   * It used to compose a PostgREST URL, stash it in state, push it onto the history
+   * pane's list through two parent callbacks, and fire the request itself. Now it puts
+   * the query in the address bar and the effect above does the rest -- which is what
+   * makes the result of pressing this button something a person can send to somebody
+   * else, and what makes the browser's Back button step through the queries you ran.
+   *
+   * An incomplete query is not an error; it is a query with no filters, exactly as
+   * jQuery-QueryBuilder's `getRules()` returning `null` was. The snackbar is verbatim
+   * from that path.
+   */
   const handleSubmit = useCallback(() => {
-    const filter = buildFilterParam(query);
-    const base = `${databaseUrl}/${table}`;
-
-    // An incomplete query is not an error, it is a query with no filters -- which is
-    // what jQuery-QueryBuilder's `getRules()` returning `null` meant, and the URL and
-    // the snackbar below are both verbatim from that path.
-    const target =
-      filter === null
-        ? `${base}?limit=${String(rowLimit)}`
-        : `${base}?${filter}&limit=${String(rowLimit)}`;
-    if (filter === null) {
+    const complete = buildFilterParam(query) !== null;
+    if (!complete) {
       setSnackBar({ text: "Incomplete query", durationMs: 2500 });
     }
-
-    addToHistory(target, filter === null ? null : toSavedQuery(query));
-    setUrl(target);
-    setView(EMPTY_VIEW);
-    requestRows({ url: target, table, skipFullCount: false });
-  }, [addToHistory, databaseUrl, query, requestRows, rowLimit, table]);
+    onSubmit(complete ? toSavedQuery(query) : null, rowLimit, exactRowCount);
+  }, [exactRowCount, onSubmit, query, rowLimit]);
 
   /**
    * Re-reads the rows on screen. `DataTable` calls it once every write in a Submit has
@@ -377,9 +460,9 @@ export function RightPane(props: RightPaneProps): React.ReactElement {
       return;
     }
     void invalidateRowQueries().then(() => {
-      requestRows({ url, table, skipFullCount: false });
+      requestRows({ url, table, exactCount: exactRowCount });
     });
-  }, [requestRows, table, url]);
+  }, [exactRowCount, requestRows, table, url]);
 
   /** Lets `NewRow` put a row it has just POSTed at the top of the grid. */
   const insertNewRow = useCallback((inserted: Array<TableRow>) => {

@@ -46,15 +46,17 @@ const props: RightPaneProps = {
   leftPaneVisibility: true,
   dbSchemaDefinitions: OPENAPI.definitions,
   dbPkInfo: null,
-  rulesFromHistoryPane: null,
+  urlQuery: null,
   rowLimit: 25,
+  // The state the URL expresses by silence: a table opened from the schema tree, which
+  // shows ten rows. Every test that submits or deep-links turns it off.
+  preview: true,
   exactCount: false,
   isLoggedIn: false,
   token: null,
   userName: "Unknown username",
   publicDBStatus: "read",
-  changeRules: noop,
-  addToHistory: noop,
+  onSubmit: noop,
 };
 
 function renderPane(node: React.ReactElement) {
@@ -62,6 +64,35 @@ function renderPane(node: React.ReactElement) {
     <StrictMode>
       <QueryClientProvider client={queryClient}>{node}</QueryClientProvider>
     </StrictMode>,
+  );
+}
+
+/**
+ * The shape `Screen` is: Submit does not fetch, it changes the address, and the address
+ * comes back down as props.
+ *
+ * This is the parent re-render the old `componentDidUpdate` guard existed to survive --
+ * `addToHistory` used to be what made the parent render; now it is the navigation. The
+ * property being asserted is the same one: one press, one read.
+ */
+function RoutedParent(): React.ReactElement {
+  const [view, setView] = useState<
+    Nullable<{ query: Nullable<Query>; rowLimit: number; exactCount: boolean }>
+  >(null);
+  return (
+    <>
+      <RightPane
+        {...props}
+        urlQuery={view?.query ?? null}
+        preview={view === null}
+        rowLimit={view?.rowLimit ?? props.rowLimit}
+        exactCount={view?.exactCount ?? false}
+        onSubmit={(query, rowLimit, exactCount) => {
+          setView({ query, rowLimit, exactCount });
+        }}
+      />
+      <span data-testid="submits">{view === null ? "0" : "1"}</span>
+    </>
   );
 }
 
@@ -178,137 +209,157 @@ describe("the re-render guard", () => {
   it("settles when the parent re-renders in response to a submitted query", async () => {
     const reads = trackRowReads();
 
-    // `App` is this shape: `addToHistory` writes to its own state, which hands
-    // `RightPane` a fresh props object. Under the old code that was a parent render, so
-    // `componentDidUpdate` ran -- and the version of it without the guard then called
-    // `setState`, which ran it again.
-    function Parent(): React.ReactElement {
-      const [history, setHistory] = useState<Array<[string, Nullable<Query>]>>(
-        [],
-      );
-      return (
-        <>
-          <RightPane
-            {...props}
-            addToHistory={(url, rules) => {
-              setHistory((entries) => [...entries, [url, rules]]);
-            }}
-          />
-          <span data-testid="history-length">{history.length}</span>
-        </>
-      );
-    }
-
-    renderPane(<Parent />);
+    renderPane(<RoutedParent />);
     await waitFor(() => {
       expect(reads.length).toBeGreaterThan(0);
     });
     const afterMount = reads.length;
 
-    // Submit with an empty builder: no filters, one read, one history entry. The
-    // button inside the wrapper, not the wrapper itself -- the wrapper's own click
-    // handler is the Cancel affordance.
+    // Submit with an empty builder: no filters, one navigation, one read. The button
+    // inside the wrapper, not the wrapper itself -- the wrapper's own click handler is
+    // the Cancel affordance.
     const submit = screen.getByTitle("Run Query").querySelector("button");
     if (submit === null) {
       throw new Error("no Submit button inside the Run Query wrapper");
     }
     fireEvent.click(submit);
     await waitFor(() => {
-      expect(screen.getByTestId("history-length").textContent).not.toBe("0");
+      expect(screen.getByTestId("submits").textContent).toBe("1");
     });
     await new Promise((resolve) => setTimeout(resolve, 150));
 
     // One submission, one extra read -- not a cascade, and not a second submission
     // triggered by the parent's re-render.
     expect(reads.length).toBe(afterMount + 1);
-    expect(screen.getByTestId("history-length").textContent).toBe("1");
     expect(reads[reads.length - 1]).toContain("limit=25");
   });
 });
 
-describe("loading a saved query", () => {
-  it("loads one whose columns all exist in the current table", async () => {
-    let cleared = false;
-    const saved: Query = {
-      combinator: "and",
-      rules: [{ field: "first_name", operator: "contains", value: "PE" }],
-    };
-
+describe("the address bar", () => {
+  it("runs the query a link carries, on mount", async () => {
+    const reads = trackRowReads();
     renderPane(
       <RightPane
         {...props}
-        rulesFromHistoryPane={saved}
-        changeRules={() => {
-          cleared = true;
+        preview={false}
+        urlQuery={{
+          combinator: "and",
+          rules: [{ field: "first_name", operator: "=", value: "PENELOPE" }],
         }}
       />,
     );
 
     await waitFor(() => {
-      expect(cleared).toBe(true);
+      expect(reads.length).toBeGreaterThan(0);
     });
-    expect(screen.getByDisplayValue("PE")).toBeDefined();
+    expect(reads[0]).toContain("/actor?and=(first_name.eq.PENELOPE)&limit=25");
+    // And it is in the builder, not just in the request.
+    expect(screen.getByDisplayValue("PENELOPE")).toBeDefined();
   });
 
-  it("leaves one naming a column of another table pending", async () => {
-    let cleared = false;
-    const saved: Query = {
-      combinator: "and",
-      rules: [{ field: "film_id", operator: "=", value: "1" }],
-    };
-
+  it("previews rather than guessing while the table's columns are still loading", async () => {
+    const reads = trackRowReads();
     renderPane(
       <RightPane
         {...props}
-        rulesFromHistoryPane={saved}
-        changeRules={() => {
-          cleared = true;
+        columns={[]}
+        visibleColumns={[]}
+        preview={false}
+        urlQuery={{
+          combinator: "and",
+          rules: [{ field: "first_name", operator: "=", value: "PENELOPE" }],
+        }}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(reads.length).toBeGreaterThan(0);
+    });
+    expect(reads[0]).toContain("/actor?limit=10");
+    expect(screen.queryByDisplayValue("PENELOPE")).toBeNull();
+  });
+
+  it("asks for nothing at all when the address names a table this database has not got", async () => {
+    const reads = trackRowReads();
+    renderPane(<RightPane {...props} table="nosuchtable" />);
+
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    // `Screen` says what happened; a request that is certain to 404 adds nothing.
+    expect(reads.length).toBe(0);
+  });
+
+  it("follows the address when it changes, which is what Back does", async () => {
+    const reads = trackRowReads();
+    const { rerender } = renderPane(<RightPane {...props} />);
+
+    await waitFor(() => {
+      expect(reads.length).toBeGreaterThan(0);
+    });
+    const afterMount = reads.length;
+
+    rerender(
+      <StrictMode>
+        <QueryClientProvider client={queryClient}>
+          <RightPane
+            {...props}
+            preview={false}
+            rowLimit={100}
+            urlQuery={{
+              combinator: "and",
+              rules: [{ field: "last_name", operator: "contains", value: "GU" }],
+            }}
+          />
+        </QueryClientProvider>
+      </StrictMode>,
+    );
+
+    await waitFor(() => {
+      expect(reads.length).toBeGreaterThan(afterMount);
+    });
+    expect(reads[reads.length - 1]).toContain(
+      "/actor?and=(last_name.ilike.*GU*)&limit=100",
+    );
+    // The Options controls follow the address too.
+    expect(screen.getByLabelText(/Row-limit/)).toHaveProperty("value", "100");
+  });
+});
+
+describe("loading the address's query into the builder", () => {
+  it("loads one whose columns all exist in the current table", async () => {
+    renderPane(
+      <RightPane
+        {...props}
+        preview={false}
+        urlQuery={{
+          combinator: "and",
+          rules: [{ field: "first_name", operator: "contains", value: "PE" }],
+        }}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByDisplayValue("PE")).toBeDefined();
+    });
+  });
+
+  it("leaves the builder empty for one naming a column of another table", async () => {
+    // `Screen` refuses this before it gets here and says so; the gate is repeated
+    // because react-querybuilder renders a rule's field as a MUI `Select` whose value
+    // has to be one of the options, and an out-of-range value is a console warning.
+    renderPane(
+      <RightPane
+        {...props}
+        preview={false}
+        urlQuery={{
+          combinator: "and",
+          rules: [{ field: "film_id", operator: "=", value: "1" }],
         }}
       />,
     );
 
     await new Promise((resolve) => setTimeout(resolve, 100));
 
-    // Not acknowledged, so it is still waiting for `changeTable` to bring the columns
-    // it names -- which is what the 2019 comment meant by "commenting this out ensures
-    // the item loads everytime".
-    expect(cleared).toBe(false);
     expect(screen.queryByDisplayValue("1")).toBeNull();
-  });
-
-  it("converts a query saved by jQuery-QueryBuilder", async () => {
-    let cleared = false;
-    // Read out of `localStorage.localHistory` on the running application before the
-    // migration. The prop is typed `unknown` precisely because this is what can arrive.
-    const legacy = {
-      condition: "AND",
-      not: false,
-      valid: true,
-      rules: [
-        {
-          id: "first_name",
-          field: "first_name",
-          type: "string",
-          input: "text",
-          operator: "equal",
-          value: "PENELOPE",
-        },
-      ],
-    };
-
-    renderPane(
-      <RightPane
-        {...props}
-        rulesFromHistoryPane={legacy}
-        changeRules={() => {
-          cleared = true;
-        }}
-      />,
-    );
-
-    await waitFor(() => {
-      expect(cleared).toBe(true);
-    });
-    expect(screen.getByDisplayValue("PENELOPE")).toBeDefined();
   });
 });

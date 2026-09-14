@@ -207,7 +207,33 @@ class DbSchemaView extends Component<IDbSchemaViewProps, IDbSchemaState> {
           this.handleSearchClose();
         },
       );
-    } else if (this.state.table !== this.props.table) {
+      /*
+       * `prevProps.table !== this.props.table` is batch 9's addition, and without it
+       * the application oscillates on load.
+       *
+       * The branch has always meant "somebody else selected a table" -- a history item,
+       * a shared link -- and it used to test for that with `state.table !==
+       * props.table`, which was close enough while `changeTable` was a `setState` in
+       * the parent: `handleTableClick` called `changeTable` and `changeColumns` from the
+       * same callback, so both landed in one React batch and the next props object this
+       * component saw already carried the new table.
+       *
+       * `changeTable` navigates now, and a navigation resolves in a microtask while
+       * `changeColumns` is still a synchronous `setState`. So there is a render in
+       * between with the *new* columns and the *old* table -- a genuinely new props
+       * object, so the `prevProps === this.props` guard above does not catch it -- in
+       * which `state.table` is "film" and `props.table` is still "". The old condition
+       * read that as "somebody selected no table", called `handleTableClick("")`, and
+       * navigated to `/db/0`; the schema tree then selected the first table again, and
+       * so on. Landing on `/` left the address at `/db/0` with nothing selected.
+       *
+       * Comparing the two *props* asks the question the branch actually means. It can
+       * only fire less often, and only in the case that was wrong.
+       */
+    } else if (
+      prevProps.table !== this.props.table &&
+      this.state.table !== this.props.table
+    ) {
       this.setState({ table: this.props.table });
       this.handleTableClick(this.props.table);
     } else if (prevProps.searchTerm !== this.props.searchTerm) {

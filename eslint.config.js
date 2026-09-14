@@ -90,6 +90,18 @@ const houseRules = {
     "error",
     { assertionStyle: "never" },
   ],
+
+  /**
+   * `throw redirect({ to: ... })` is TanStack Router's only way to redirect from a
+   * route's `beforeLoad`, and what `redirect()` returns is a `Response` carrying the
+   * navigation options -- not an `Error`. The rule is right in general (a thrown
+   * non-Error loses the stack) and wrong about this one type, so the type is named
+   * rather than the rule switched off. `src/router.tsx` is the only caller.
+   */
+  "@typescript-eslint/only-throw-error": [
+    "error",
+    { allow: [{ from: "lib", name: "Response" }] },
+  ],
 };
 
 /**
@@ -109,12 +121,14 @@ const houseRules = {
  * Batch 3 removed two entries. `src/utils/library.ts` came off because typing the
  * config accessors against a Zod schema took it from 114 findings to zero, and
  * `src/components/LeftPane.tsx` came off because DbSchema became TypeScript and its
- * props could stop being `Function`. Both are now held to the full standard.
+ * props could stop being `Function`. Batch 9 removed two more:
+ * `src/components/HistoryPane.tsx` (117 findings) was rewritten on route history, and
+ * `src/components/App.tsx` (35) lost its class, its `parseURL` and its sixteen
+ * `this.method.bind(this)` lines to `src/router.tsx` and `src/components/Screen.tsx`.
+ * All four are now held to the full standard.
  */
 const legacyTypeScriptFiles = [
-  "src/components/App.tsx",
   "src/components/DbPicker.tsx",
-  "src/components/HistoryPane.tsx",
   "src/components/LoginDialog.tsx",
   "src/components/SubmitButton.tsx",
 ];

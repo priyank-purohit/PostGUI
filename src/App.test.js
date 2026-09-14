@@ -10,12 +10,27 @@ import {
   resetLifecycleWarnings,
 } from "./testUtils/lifecycleWarnings";
 
-it("renders without crashing", () => {
-  render(<App />);
+/**
+ * Renders the application and waits for the router to put the shell on screen.
+ *
+ * Batch 9 added the `await`. `RouterProvider` resolves the first match after mount
+ * rather than during it, so a synchronous `render(<App/>)` returns an empty container --
+ * which would have made the lifecycle assertion below pass for the wrong reason, by
+ * measuring a tree that had not been built yet. `findByText` fails loudly instead if the
+ * shell never arrives.
+ */
+async function renderApp() {
+  const rendered = render(<App />);
+  await screen.findByText("Query Builder");
+  return rendered;
+}
+
+it("renders without crashing", async () => {
+  await renderApp();
 });
 
-it("renders the three-pane shell", () => {
-  const { container } = render(<App />);
+it("renders the three-pane shell", async () => {
+  const { container } = await renderApp();
 
   // Navigation, LeftPane and RightPane all mounted.
   expect(container.querySelector(".bodyDiv")).not.toBeNull();
@@ -38,8 +53,8 @@ it("renders the three-pane shell", () => {
  * reading rather than assuming it. Reintroduce `componentWillReceiveProps` anywhere and
  * this fails by name.
  */
-it("names no component in React's legacy-lifecycle warning", () => {
-  render(<App />);
+it("names no component in React's legacy-lifecycle warning", async () => {
+  await renderApp();
 
   expect(offendingComponents()).toEqual([]);
 

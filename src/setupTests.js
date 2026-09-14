@@ -24,6 +24,15 @@ import { installPostgrestMock } from "./testUtils/postgrest";
 // src/index.tsx and importing App renders nothing.
 installPostgrestMock();
 
+// jsdom implements no scrolling at all: `window.scrollTo` throws
+// `Error: Not implemented: window.scrollTo` through jsdom's virtual console. Batch 9's
+// router calls it once, on the initial render, before any navigation has happened --
+// every navigation this application makes passes `resetScroll: false`, because a submit
+// that yanks the page to the top takes the results the user just asked for off screen.
+// This is a gap in the test environment rather than anything about the application, so
+// it is stubbed here rather than worked around in `src/router.tsx`.
+window.scrollTo = () => undefined;
+
 // React's legacy-lifecycle warnings are captured rather than printed, and
 // src/App.test.js asserts that React names *no* component in them. Before batch 4 it
 // named ten; batch 4 converted the eight application components and batch 6 removed

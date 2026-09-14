@@ -389,41 +389,16 @@ export function inArray(
   return false;
 }
 
-// returns index of ELEMENT is in ARRAY
-export function elementPositionInArray(
-  element: unknown,
-  array: Maybe<ReadonlyArray<unknown>>,
-): number {
-  if (array && element) {
-    if (Array.isArray(element)) {
-      return searchForArrayInArray(element, array);
-    }
-    return array.indexOf(element);
-  }
-  return -1;
-}
-
-export function moveArrayElementFromTo<T>(
-  targetArray: Array<T>,
-  indexFrom: number,
-  indexTo: number,
-): Array<T> {
-  const targetElement = targetArray[indexFrom];
-  if (targetElement === undefined || indexFrom === indexTo) {
-    return targetArray;
-  }
-  const magicIncrement = (indexTo - indexFrom) / Math.abs(indexTo - indexFrom);
-
-  for (let e = indexFrom; e !== indexTo; e += magicIncrement) {
-    const next = targetArray[e + magicIncrement];
-    if (next !== undefined) {
-      targetArray[e] = next;
-    }
-  }
-
-  targetArray[indexTo] = targetElement;
-  return targetArray;
-}
+/*
+ * `elementPositionInArray` and `moveArrayElementFromTo` were here.
+ *
+ * Both existed for `HistoryPane`, which used them to find a `[url, rules]` pair inside
+ * its history array by deep equality and then shuffle it to the end. Batch 9 replaced
+ * that array with `utils/queryHistory.ts`, where an entry is a route and "the same
+ * visit" is a comparison of three named fields rather than a search for one array inside
+ * another. `searchForArrayInArray` above is what `elementPositionInArray` fell back to
+ * for an array element; it stays because `inArray` (still used by `Downloads`) calls it.
+ */
 
 // Opens the specified URL in a different tab
 export function visitPage(url = "https://www.google.ca"): void {
