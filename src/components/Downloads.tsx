@@ -123,9 +123,8 @@ export interface DownloadsProps {
   /** The composed PostgREST URL the rows came from. Also the basis of the file name. */
   url: string;
   /**
-   * How many rows the query matches in total. `null` before anything has been read and
-   * `NaN` when the count was estimated rather than exact -- `RightPane.viewOf` parses it
-   * out of `Content-Range`, and `0-9/*` has no number in it.
+   * How many rows the query matches in total, which is an estimate unless "Get exact row
+   * count" was on. `null` before anything has been read and when nothing matched.
    */
   totalRows?: Nullable<number>;
   isLoggedIn?: boolean;
@@ -198,9 +197,9 @@ export default function Downloads(props: DownloadsProps): React.JSX.Element {
   const [snackBar, setSnackBar] = useState<Nullable<SnackBarMessage>>(null);
 
   /**
-   * `NaN` is the estimated-count reading and it must not reach the arithmetic below --
-   * `Math.trunc(NaN / range) * range` is `NaN`, and the 2019 code displayed the result.
-   * One narrowing here, and everything downstream has a number or has nothing.
+   * `NaN` must not reach the arithmetic below -- `Math.trunc(NaN / range) * range` is
+   * `NaN`, and the 2019 code displayed the result. `RightPane` no longer sends one; this
+   * narrowing is why it would not matter.
    */
   const knownTotalRows: number | null =
     typeof totalRows === "number" && Number.isFinite(totalRows)

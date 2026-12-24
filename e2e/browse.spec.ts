@@ -55,7 +55,7 @@ test("selecting a table shows its columns, its foreign-key chips and ten preview
   await expect(grid(page)).toBeVisible();
   await expect(page.locator(".MuiDataGrid-row")).toHaveCount(10);
   // `withThousands`, so the number is grouped: "5,462" and not "5462".
-  await expect(page.getByText("Displaying 10 of 5,462 rows")).toBeVisible();
+  await expect(page.getByText("Displaying 10 of ~5,462 rows")).toBeVisible();
 });
 
 test("a table with no primary key loads, and says the rows are read-only", async ({

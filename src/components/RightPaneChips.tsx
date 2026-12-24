@@ -36,8 +36,10 @@ const HOVER_DELAY_MS = 250;
 export interface RightPaneChipsProps {
   /** Rows in the response. */
   rows: Nullable<number>;
-  /** Rows the query matches in total, when an exact count was asked for. */
+  /** Rows the query matches in total, or `null` when there is no telling. */
   totalRows: Nullable<number>;
+  /** Whether `totalRows` is an estimate, which is marked with a `~`. */
+  totalIsEstimate: boolean;
   /** The row limit the user set. */
   rowLimit: number;
   /** The application-wide ceiling on `rowLimit`. */
@@ -56,7 +58,13 @@ type OpenPrompt = "rowCount" | "rowLimit" | "batchDownload" | null;
 export default function RightPaneChips(
   props: RightPaneChipsProps
 ): React.ReactElement {
-  const { increaseRowLimit, maxRows = 250000, rowLimit, totalRows } = props;
+  const {
+    increaseRowLimit,
+    maxRows = 250000,
+    rowLimit,
+    totalIsEstimate,
+    totalRows,
+  } = props;
   const rows = props.rows ?? 0;
 
   const [openPrompt, setOpenPrompt] = useState<OpenPrompt>(null);
@@ -85,18 +93,10 @@ export default function RightPaneChips(
     setOpenPrompt(null);
   }, []);
 
-  /**
-   * `totalRows >= 0` in the original, where `totalRows` could be `null` -- and `null >= 0`
-   * is `true` in JavaScript, so a response whose `Content-Range` carried no total at all
-   * produced "Displaying 25 of 0 rows". The `NaN` case (`0-24/*`, i.e. a query that did
-   * not ask for an exact count) already answered `false` and is unchanged; only the
-   * `null` one moves, from a wrong number to no number.
-   */
-  const hasTotal =
-    totalRows !== null && !Number.isNaN(totalRows) && totalRows >= 0;
-  const rowCountChipLabel = hasTotal
-    ? `Displaying ${withThousands(rows)} of ${withThousands(totalRows)} rows`
-    : `Displaying ${withThousands(rows)} rows`;
+  const rowCountChipLabel =
+    totalRows === null
+      ? `Displaying ${withThousands(rows)} rows`
+      : `Displaying ${withThousands(rows)} of ${totalIsEstimate ? "~" : ""}${withThousands(totalRows)} rows`;
 
   return (
     <div style={styleSheet.row}>

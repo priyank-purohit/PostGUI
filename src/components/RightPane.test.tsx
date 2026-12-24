@@ -185,6 +185,57 @@ describe("rendering", () => {
   });
 });
 
+describe("the row count", () => {
+  /** Answers every row read with these rows and this `Content-Range`. */
+  function answerWith(rows: Array<object>, contentRange: string): void {
+    const inner = globalThis.fetch;
+    globalThis.fetch = (input, init) =>
+      typeof input === "string" && /\/actor/.test(input)
+        ? Promise.resolve(
+            new Response(JSON.stringify(rows), {
+              headers: { "content-range": contentRange },
+            })
+          )
+        : inner(input, init);
+  }
+  const rows = [{ actor_id: 1 }, { actor_id: 2 }];
+
+  it("marks an estimated total as one", async () => {
+    answerWith(rows, "0-1/1043");
+    renderPane(<RightPane {...props} />);
+
+    expect(
+      await screen.findByText("Displaying 2 of ~1,043 rows")
+    ).toBeDefined();
+  });
+
+  it("states a total that was counted", async () => {
+    answerWith(rows, "0-1/1043");
+    renderPane(<RightPane {...props} preview={false} exactCount={true} />);
+
+    expect(await screen.findByText("Displaying 2 of 1,043 rows")).toBeDefined();
+  });
+
+  // What PostgREST answers when nothing matches: no range, and an estimate that is never
+  // below 1 or a count of 0.
+  it.each(["*/1", "*/0", "*/*"])(
+    "says 0 rows when nothing matches (%s)",
+    async (contentRange) => {
+      answerWith([], contentRange);
+      const { container } = renderPane(<RightPane {...props} />);
+
+      // The chip already says 0 before the answer, so wait for the answer.
+      await waitFor(() => {
+        expect(queryClient.isFetching()).toBe(0);
+        expect(queryClient.getQueryCache().getAll()).not.toHaveLength(0);
+      });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(container.textContent).toContain("Displaying 0 rows");
+      expect(container.textContent).not.toContain("NaN");
+    }
+  );
+});
+
 describe("the re-render guard", () => {
   it("reads the rows of the selected table once on mount", async () => {
     const reads = trackRowReads();

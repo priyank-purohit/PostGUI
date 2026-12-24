@@ -210,13 +210,21 @@ interface RowsView {
    */
   table: string;
   rows: Array<TableRow>;
-  /** How many rows came back, from `Content-Range`. */
+  /** How many rows came back. Not `rows.length`: a new row is added to `rows` later. */
   shown: Nullable<number>;
-  /** How many rows the query matches in total, from `Content-Range`. */
+  /** How many rows the query matches in total, or `null` when there is no telling. */
   total: Nullable<number>;
+  /** Whether `total` is the planner's estimate rather than a count. */
+  totalIsEstimate: boolean;
 }
 
-const EMPTY_VIEW: RowsView = { table: "", rows: [], shown: null, total: null };
+const EMPTY_VIEW: RowsView = {
+  table: "",
+  rows: [],
+  shown: null,
+  total: null,
+  totalIsEstimate: false,
+};
 
 /** A message and how long to leave it up. */
 interface SnackBarMessage {
@@ -224,21 +232,22 @@ interface SnackBarMessage {
   durationMs: number;
 }
 
-/** What `fetchOutput` used to unpack by hand out of the `Content-Range` header. */
-function viewOf(table: string, result: RowsResult): RowsView {
-  if (result.contentRange === null) {
-    return { table, rows: result.rows, shown: null, total: null };
-  }
+/**
+ * What the grid and the chips show for an answer.
+ *
+ * The total is what follows the slash in `Content-Range` (`0-9/200`). It is ignored when
+ * nothing came back: PostgREST's estimate is never below 1, so an empty answer arrives as
+ * a range of `*` out of 1, which is not worth repeating to anybody.
+ */
+function viewOf(request: RowRequest, result: RowsResult): RowsView {
+  const total = /\/(\d+)$/.exec(result.contentRange ?? "")?.[1];
   return {
-    table,
+    table: request.table,
     rows: result.rows,
-    shown:
-      1 +
-      Number.parseInt(
-        result.contentRange.replace("/*", "").replace("0-", ""),
-        10
-      ),
-    total: Number.parseInt(result.contentRange.replace(/0-\d*\//, ""), 10),
+    shown: result.rows.length,
+    total:
+      total === undefined || result.rows.length === 0 ? null : Number(total),
+    totalIsEstimate: !request.exactCount,
   };
 }
 
@@ -326,7 +335,7 @@ export function RightPane(props: RightPaneProps): React.ReactElement {
       if (request.url !== latestRequestUrl.current) {
         return;
       }
-      setView(viewOf(request.table, result));
+      setView(viewOf(request, result));
     },
     onError: (error: unknown, request: RowRequest) => {
       // Cancelling is what the Cancel affordance does; it is not a failure.
@@ -685,6 +694,7 @@ export function RightPane(props: RightPaneProps): React.ReactElement {
         <RightPaneChips
           rows={view.table === table ? view.shown : null}
           totalRows={view.table === table ? view.total : null}
+          totalIsEstimate={view.totalIsEstimate}
           rowLimit={rowLimit}
           maxRows={MAX_ROWS_IN_OUTPUT}
           increaseRowLimit={increaseRowLimit}

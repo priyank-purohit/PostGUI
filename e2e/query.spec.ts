@@ -146,3 +146,47 @@ test("the query that is run reaches PostgREST as the filter the builder composed
     'http://localhost:3001/film?and=(rating.eq."PG-13",length.gt.150)&limit=25000'
   );
 });
+
+test("an estimated total is marked, a counted one is not, and no match says 0 rows", async ({
+  page,
+}) => {
+  const query = encodeURIComponent(
+    JSON.stringify({
+      combinator: "and",
+      rules: [{ field: "first_name", operator: "contains", value: "PE" }],
+    })
+  );
+
+  // Six actors match. The estimate comes from the planner's statistics, so only its mark is
+  // pinned and not its value.
+  await openTable(page, "actor", `?query=${query}&rowLimit=100`);
+  await expect(page.getByText(/^Displaying 6 of ~\d+ rows$/)).toBeVisible();
+
+  await page.getByLabel("Get exact row count").check();
+  await page.getByRole("button", { name: "Run query" }).click();
+  await expect(page.getByText("Displaying 6 of 6 rows")).toBeVisible();
+
+  // Last, and in the same page: before any answer the chip says 0 anyway.
+  await page.getByRole("textbox", { name: "Value" }).fill("ZZZ");
+  await page.getByRole("button", { name: "Run query" }).click();
+  await expect(page.getByText("Displaying 0 rows")).toBeVisible();
+});
+
+test("clearing the search from the schema tree empties the search field", async ({
+  page,
+}) => {
+  await openTable(page, "actor");
+  const search = page.getByPlaceholder("Search");
+  await search.pressSequentially("actor");
+  const chip = page.locator(".MuiChip-root", { hasText: "Searching: actor" });
+  await expect(chip).toBeVisible();
+
+  await chip.locator("svg").click();
+  await expect(chip).toHaveCount(0);
+  await expect(search).toHaveValue("");
+
+  // Longer than the field waits after a keystroke: the old search must not come back.
+  await page.waitForTimeout(600);
+  await expect(chip).toHaveCount(0);
+  await expect(search).toHaveValue("");
+});
