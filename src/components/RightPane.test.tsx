@@ -29,7 +29,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import React, { StrictMode, useState } from "react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { queryClient } from "../api/queries";
 import { OPENAPI } from "../testUtils/postgrest";
@@ -125,6 +125,12 @@ function trackRowReads(): Array<string> {
 }
 
 let restoreFetch: typeof globalThis.fetch;
+
+// The builder is a lazy chunk, and on a busy machine loading it for the first time takes
+// longer than the second `findBy` waits.
+beforeAll(async () => {
+  await import("./QueryBuilderPane");
+});
 
 beforeEach(() => {
   restoreFetch = globalThis.fetch;

@@ -9,7 +9,7 @@
  * answer before `Screen` clears, the application ends up with a table and no columns.
  */
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 
 import App from "./components/App";
 import { queryClient } from "./api/queries";
@@ -27,6 +27,12 @@ vi.hoisted(() => {
 });
 
 const originalFetch = globalThis.fetch;
+
+// The grid is a lazy chunk, and on a busy machine loading it for the first time takes longer
+// than the second `findBy` waits.
+beforeAll(async () => {
+  await import("./components/DataTable");
+});
 
 beforeEach(() => {
   queryClient.clear();

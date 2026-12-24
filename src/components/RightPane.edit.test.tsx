@@ -18,7 +18,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, expect, it } from "vitest";
 
 import { queryClient } from "../api/queries";
 import { OPENAPI, PRIMARY_KEYS, routeRequest } from "../testUtils/postgrest";
@@ -46,6 +46,12 @@ const props: RightPaneProps = {
 
 const originalFetch = globalThis.fetch;
 let sent: string[];
+
+// The grid is a lazy chunk, and on a busy machine loading it for the first time takes longer
+// than the second `findBy` waits.
+beforeAll(async () => {
+  await import("./DataTable");
+});
 
 beforeEach(() => {
   queryClient.clear();
