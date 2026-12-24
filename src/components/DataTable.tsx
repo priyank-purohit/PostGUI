@@ -8,7 +8,14 @@ import {
   type GridRowId,
   type GridRowSelectionModel,
 } from "@mui/x-data-grid";
-import React, { Component } from "react";
+import type React from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useReducer,
+  useRef,
+  useState,
+} from "react";
 
 import {
   deleteRows,
@@ -86,8 +93,7 @@ export interface DataTableProps {
   refreshRows?: () => void;
   /**
    * The four props below are not read here -- they are forwarded to `EditCard`,
-   * `Downloads` and `NewRow` through the `{...this.props}` spreads at the bottom of
-   * `render`. They are declared because `RightPane` became TypeScript in batch 7 and
+   * `Downloads` and `NewRow` at the bottom of the component. They are declared because `RightPane` became TypeScript in batch 7 and
    * passes them by name, which is excess-property-checked; before that it was `.js` and
    * nothing looked.
    */
@@ -96,22 +102,6 @@ export interface DataTableProps {
   /** The columns the query builder describes. `NewRow` renders one input per entry. */
   columnFields?: QueryField[];
   insertNewRow?: (rows: TableRow[]) => void;
-}
-
-interface DataTableState {
-  /** The props object `getDerivedStateFromProps` last derived from. */
-  lastProps: DataTableProps;
-  table: string;
-  columns: string[];
-  url: string;
-  rows: TableRow[];
-  /** Row object -> grid row id, built with `rows` so the two cannot disagree. */
-  rowIds: Map<TableRow, string>;
-  tablePrimaryKeys: string[];
-  editFeatureEnabled: boolean;
-  editFeatureChangesMade: ChangesByTable;
-  snackBarVisibility: boolean;
-  snackBarMessage: string;
 }
 
 /** The primary keys of `table`, or `[]` when the database reports none for it. */
@@ -327,228 +317,465 @@ function coerceToOldType(
   return text;
 }
 
-export default class DataTable extends Component<
-  DataTableProps,
-  DataTableState
-> {
-  private timer: ReturnType<typeof setTimeout> | undefined;
+/** `{ column: value }` for the row's primary key -- the shape `EditCard` renders. */
+function primaryKeyOf(
+  row: TableRow,
+  tablePrimaryKeys: string[]
+): Record<string, JsonValue> {
+  const primaryKey: Record<string, JsonValue> = {};
+  for (const key of tablePrimaryKeys) {
+    primaryKey[key] = row[key] ?? null;
+  }
+  return primaryKey;
+}
 
-  constructor(props: DataTableProps) {
-    super(props);
-    const rows = [...(props.data ?? [])];
-    const tablePrimaryKeys = primaryKeysFor(props.dbPkInfo, props.table);
-    this.state = {
-      // The props object `getDerivedStateFromProps` last derived from. Seeded so the
-      // first render keeps the values set here rather than re-deriving them.
-      lastProps: props,
-      table: props.table,
-      columns: props.columns ?? [],
-      url: props.url,
-      rows,
-      rowIds: rowIdsFor(rows, tablePrimaryKeys),
-      tablePrimaryKeys,
-      editFeatureEnabled: false,
-      editFeatureChangesMade: {},
-      snackBarVisibility: false,
-      snackBarMessage: "Unknown error",
+/** `col.eq.value,col2.eq.value2` -- the inside of PostgREST's `and=(...)`. */
+function primaryKeyAsUrlParam(primaryKey: Record<string, JsonValue>): string {
+  return Object.entries(primaryKey)
+    .map(([column, value]) => `${column}.eq.${asText(value)}`)
+    .join(",");
+}
+
+/**
+ * Puts a change's original value back into the row it came from, and says whether it did.
+ *
+ * It writes to the row in place, so it belongs in an event handler and never in the
+ * reducer.
+ *
+ * `oldValue !== undefined` rather than the original's truthiness test. That test skipped
+ * the restore whenever the original value was `0`, `""`, `false` or `null` -- so removing
+ * a pending change on such a cell left the *new* value on screen with nothing left to
+ * submit it. Not one of batch 6's three named defects, but a one-token repair in code
+ * that was being rewritten anyway.
+ */
+function restoreValue(
+  rows: TableRow[],
+  rowIds: Map<TableRow, string>,
+  rowId: string,
+  column: string,
+  change: PendingChange
+): boolean {
+  if (change.oldValue === undefined) {
+    return false;
+  }
+  const row = rows.find((candidate) => rowIds.get(candidate) === rowId);
+  if (row === undefined) {
+    return false;
+  }
+  row[column] = change.oldValue;
+  return true;
+}
+
+/** The three props the rows are derived from, as they were when that was last done. */
+type RowSource = Pick<DataTableProps, "data" | "dbPkInfo" | "table">;
+
+interface GridState extends RowSource {
+  rows: TableRow[];
+  /** Row object -> grid row id, built with `rows` so the two cannot disagree. */
+  rowIds: Map<TableRow, string>;
+  tablePrimaryKeys: string[];
+  editFeatureEnabled: boolean;
+  changes: ChangesByTable;
+}
+
+/**
+ * Every action about a pending change names its table. Most come from the table on screen,
+ * but the last three also end a write, and by then another table may have been opened.
+ */
+type GridAction =
+  | { type: "received"; from: RowSource }
+  | { type: "editFeatureSet"; enabled: boolean }
+  /** The row object has already been written to, by `processRowUpdate`. */
+  | {
+      type: "cellEdited";
+      table: string;
+      column: string;
+      rowId: string;
+      primaryKey: Record<string, JsonValue>;
+      oldValue: JsonValue | undefined;
+      newValue: Exclude<JsonInput, undefined>;
+    }
+  | { type: "selectionChanged"; table: string; model: GridRowSelectionModel }
+  /** `restored`: old values were written back into the rows, so the grid has to look. */
+  | { type: "tableChangesRemoved"; table: string; restored: boolean }
+  | {
+      type: "changeRemoved";
+      table: string;
+      column: string;
+      rowId: string;
+      restored: boolean;
+    }
+  | { type: "rowDeleted"; table: string; rowId: string }
+  /** The server said no. The change stays, marked, so that `EditCard` can show why. */
+  | {
+      type: "changeRejected";
+      table: string;
+      column: string;
+      rowId: string;
+      errorResp: PostgrestErrorBody | null;
     };
+
+function rowsFrom({
+  data,
+  dbPkInfo,
+  table,
+}: RowSource): RowSource &
+  Pick<GridState, "rows" | "rowIds" | "tablePrimaryKeys"> {
+  // Always a new array, even when `data` is not: the grid looks at the rows again only when
+  // it is handed one. Logging in brings primary keys for rows that are already on screen,
+  // and they have to be keyed again. The row *objects* are the parent's own, on purpose: an
+  // edit is written into them, so it is still there when the same rows are sent again.
+  const rows = [...(data ?? [])];
+  const tablePrimaryKeys = primaryKeysFor(dbPkInfo, table);
+  return {
+    data,
+    dbPkInfo,
+    table,
+    rows,
+    rowIds: rowIdsFor(rows, tablePrimaryKeys),
+    tablePrimaryKeys,
+  };
+}
+
+function initialGridState(props: DataTableProps): GridState {
+  return { ...rowsFrom(props), editFeatureEnabled: false, changes: {} };
+}
+
+/**
+ * Marks and unmarks rows for deletion.
+ *
+ * The grid's checkbox column is the selection; the selection is the delete set. That is
+ * what makes the checkbox work at all: `react-table@6`'s selection HOC called its
+ * handler with the string `` `select-${row._id}` `` while `toggleSelection` opened with
+ * `primaryKey.join("")`, so every click died on `TypeError: e.join is not a function`
+ * before reaching any of the marking logic, and `deleteRows` was unreachable from the
+ * UI. See batch 4a, Finding 3a.
+ *
+ * The one deliberate asymmetry is inherited: the header checkbox clears the selection
+ * but never fills it. `toggleAll`'s comment -- "Intentionally removed the functionality
+ * to select all, can only unselect all" -- is a sensible restraint in a tool pointed at
+ * a database you do not own, so a bulk add is treated as a request to clear.
+ */
+function withSelection(
+  state: GridState,
+  table: string,
+  model: GridRowSelectionModel
+): ChangesByTable {
+  const current = new Set(
+    Object.keys(state.changes[table]?.[DELETE_COLUMN] ?? {})
+  );
+  const wanted =
+    model.type === "exclude"
+      ? // "everything except these" -- only the header checkbox produces it.
+        null
+      : new Set([...model.ids].map(String));
+
+  let changes = state.changes;
+
+  if (
+    wanted === null ||
+    [...wanted].filter((id) => !current.has(id)).length > 1
+  ) {
+    for (const id of current) {
+      changes = withoutChange(changes, table, DELETE_COLUMN, id);
+    }
+    return changes;
   }
 
-  /**
-   * Was `componentWillReceiveProps` until batch 4, and carried that lifecycle's ordering
-   * bug verbatim until this one.
-   *
-   * Batch 4 preserved it deliberately rather than change behaviour during a React
-   * upgrade: `addPkAsId(props.data, state.tablePrimaryKeys)` keyed the incoming rows with
-   * the **pre-update** primary keys, and `state.table` -- not `props.table` -- decided
-   * which table's keys to look up next. See `rowIdsFor` for what that produced. Both
-   * reads are `props` now, so the rows, their ids and the key list are all derived from
-   * the same props object in the same pass.
-   *
-   * The `props === state.lastProps` guard is unchanged and still load-bearing.
-   * `componentWillReceiveProps` ran only when the parent re-rendered;
-   * `getDerivedStateFromProps` runs before every render, and this component calls
-   * `setState` while the user edits cells -- without the guard, each commit would throw
-   * away `state.rows`, including the pending edits, and replace it with `props.data`.
-   */
-  static getDerivedStateFromProps(
-    props: DataTableProps,
-    state: DataTableState
-  ): Partial<DataTableState> | null {
-    if (props === state.lastProps) {
-      return null;
+  for (const id of current) {
+    if (!wanted.has(id)) {
+      changes = withoutChange(changes, table, DELETE_COLUMN, id);
+    }
+  }
+  for (const id of wanted) {
+    if (!current.has(id)) {
+      const row = state.rows.find(
+        (candidate) => state.rowIds.get(candidate) === id
+      );
+      if (row !== undefined) {
+        changes = withChange(changes, table, DELETE_COLUMN, id, {
+          primaryKey: primaryKeyOf(row, state.tablePrimaryKeys),
+          rowId: id,
+          delete: true,
+        });
+      }
+    }
+  }
+  return changes;
+}
+
+/** Pure. Anything that writes to a row does it in an event handler, before it dispatches. */
+function gridReducer(state: GridState, action: GridAction): GridState {
+  switch (action.type) {
+    case "received":
+      return {
+        ...state,
+        ...rowsFrom(action.from),
+        editFeatureEnabled:
+          state.table !== action.from.table ? false : state.editFeatureEnabled,
+      };
+
+    case "editFeatureSet":
+      return { ...state, editFeatureEnabled: action.enabled };
+
+    case "cellEdited": {
+      const { table, column, rowId, primaryKey, newValue } = action;
+      const existing = changeAt(state.changes, table, column, rowId);
+      // "Original" means the value in the database, so the first edit of a cell wins.
+      const oldValue =
+        existing === undefined ? action.oldValue : existing.oldValue;
+
+      return {
+        ...state,
+        rows: [...state.rows],
+        changes:
+          asText(oldValue) === asText(newValue)
+            ? // Edited back to where it started -- there is nothing left to submit.
+              withoutChange(state.changes, table, column, rowId)
+            : withChange(state.changes, table, column, rowId, {
+                oldValue,
+                newValue,
+                primaryKey,
+                rowId,
+              }),
+      };
     }
 
-    // Copied, not aliased. `RightPane.insertNewRow` splices the new row into its own
-    // `state.rawData` **in place** and re-renders with the same array object, so a
-    // component that stored the reference would hand `@mui/x-data-grid` a prop whose
-    // identity had not changed and the grid would not re-sync -- the inserted row simply
-    // would not appear. The old `addPkAsId` copied as a side effect of mapping; this says
-    // so on purpose.
-    const rows = [...(props.data ?? [])];
-    const tablePrimaryKeys = primaryKeysFor(props.dbPkInfo, props.table);
+    case "selectionChanged":
+      return {
+        ...state,
+        changes: withSelection(state, action.table, action.model),
+      };
 
-    return {
-      lastProps: props,
-      table: props.table,
-      columns: props.columns ?? [],
-      url: props.url,
-      rows,
-      rowIds: rowIdsFor(rows, tablePrimaryKeys),
-      tablePrimaryKeys,
-      editFeatureEnabled:
-        state.table !== props.table ? false : state.editFeatureEnabled,
-    };
+    case "tableChangesRemoved":
+      return {
+        ...state,
+        rows: action.restored ? [...state.rows] : state.rows,
+        changes: omit(state.changes, action.table),
+      };
+
+    case "changeRemoved":
+      return {
+        ...state,
+        rows: action.restored ? [...state.rows] : state.rows,
+        changes: withoutChange(
+          state.changes,
+          action.table,
+          action.column,
+          action.rowId
+        ),
+      };
+
+    case "rowDeleted":
+      return {
+        ...state,
+        // Row ids are unique within a table and no further: `["1"]` exists in most of them.
+        rows:
+          state.table === action.table
+            ? state.rows.filter((row) => state.rowIds.get(row) !== action.rowId)
+            : state.rows,
+        changes: withoutChange(
+          state.changes,
+          action.table,
+          DELETE_COLUMN,
+          action.rowId
+        ),
+      };
+
+    case "changeRejected": {
+      const { table, column, rowId, errorResp } = action;
+      const change = changeAt(state.changes, table, column, rowId);
+      return change === undefined
+        ? state
+        : {
+            ...state,
+            changes: withChange(state.changes, table, column, rowId, {
+              ...change,
+              error: true,
+              errorResp,
+            }),
+          };
+    }
   }
+}
 
-  componentWillUnmount(): void {
-    clearTimeout(this.timer);
-  }
+/**
+ * `config.json` decides what a column is called, whether it is shown, whether it can be
+ * edited and how wide it is. All four accessors are the ones the original used; what
+ * changed is the shape they are poured into.
+ *
+ * `flex: 1` where no width is configured reproduces `react-table@6`'s behaviour of
+ * sharing the container's width between the columns, with the same 100 px floor.
+ */
+function gridColumnsFor(
+  dbIndex: number,
+  table: string,
+  columns: string[],
+  editFeatureEnabled: boolean
+): GridColDef<TableRow>[] {
+  const defaultWidth = lib.getTableConfig(dbIndex, table, "defaultWidthPx");
 
-  /** Shows a message for `ms`, then puts the snackbar back to its resting state. */
-  private flash(message: string, ms = 5000): void {
-    this.setState(
-      { snackBarVisibility: true, snackBarMessage: message },
-      () => {
-        this.timer = setTimeout(() => {
-          this.setState({
-            snackBarVisibility: false,
-            snackBarMessage: "Unknown error",
-          });
-        }, ms);
+  return columns
+    .filter(
+      (name) => lib.getColumnConfig(dbIndex, table, name, "visible") !== false
+    )
+    .map((name) => {
+      const rename = lib.getColumnConfig(dbIndex, table, name, "rename");
+      const editable = lib.getColumnConfig(dbIndex, table, name, "editable");
+      const width = lib.getColumnConfig(dbIndex, table, name, "widthPx");
+      const minWidth = lib.getColumnConfig(dbIndex, table, name, "minWidthPx");
+      const maxWidth = lib.getColumnConfig(dbIndex, table, name, "maxWidthPx");
+      const fixedWidth = width ?? defaultWidth;
+
+      const column: GridColDef<TableRow> = {
+        field: name,
+        headerName: rename ?? name,
+        minWidth: minWidth ?? 100,
+        editable: editFeatureEnabled && editable !== false,
+        cellClassName:
+          editFeatureEnabled && editable !== false
+            ? "postgui-cell--editable"
+            : "",
+        valueFormatter: displayValue,
+      };
+      if (fixedWidth !== null) {
+        column.width = fixedWidth;
+      } else {
+        column.flex = 1;
       }
-    );
+      if (maxWidth !== null) {
+        column.maxWidth = maxWidth;
+      }
+      return column;
+    });
+}
+
+/** Shared, so that an absent `columns` prop is not a new array on every render. */
+const NO_COLUMNS: string[] = [];
+
+const SNACKBAR_AT_REST = { visible: false, message: "Unknown error" };
+
+/**
+ * The grid, the edit card, the download card, and the edits that have not been sent.
+ *
+ * A class until batch 16. Three things about the state are load-bearing:
+ *
+ * - **The rows are derived while rendering**, by the guarded dispatch below, whenever
+ *   `data`, `dbPkInfo` or `table` is a new value. An effect would commit one frame of the
+ *   new table over the old one's rows, in which several rows share an id. The guard is what
+ *   keeps pending edits: `getDerivedStateFromProps` had one for the component's own renders
+ *   and derived again on every render by the parent, which put a row back that a DELETE had
+ *   just removed. `DataTable.races.test.tsx` pins the difference.
+ * - **A write remembers where it was made.** `table` and `dbIndex` in the functions below
+ *   are the ones on screen when Submit was pressed, and stay those until the response has
+ *   been dealt with.
+ * - **Three things are read when a write ends**, not when it begins. They are in `latest`.
+ */
+export default function DataTable(props: DataTableProps): React.ReactElement {
+  const {
+    columnFields,
+    columns = NO_COLUMNS,
+    data,
+    dbIndex,
+    dbPkInfo,
+    insertNewRow,
+    isLoggedIn,
+    noDataText,
+    refreshRows,
+    table,
+    token,
+    url,
+    userName,
+  } = props;
+
+  const [state, dispatch] = useReducer(gridReducer, props, initialGridState);
+  if (
+    data !== state.data ||
+    dbPkInfo !== state.dbPkInfo ||
+    table !== state.table
+  ) {
+    dispatch({ type: "received", from: { data, dbPkInfo, table } });
   }
+  const { rows, rowIds, tablePrimaryKeys, editFeatureEnabled, changes } = state;
 
   /** The JWT to send with a write, or null for the anonymous role. */
-  private token(): string | null {
-    return this.props.isLoggedIn === true && this.props.token
-      ? this.props.token
-      : null;
-  }
+  const writeToken = isLoggedIn === true && token ? token : null;
 
-  /** The grid's row id. See `rowIdsFor`. */
-  private getRowId = (row: TableRow): GridRowId => {
-    const id = this.state.rowIds.get(row);
-    // Unreachable: `rowIds` is built from the same array that is handed to the grid, and
-    // the only other write to `rows` removes entries. Keyed the same way regardless.
-    return id ?? primaryKeyId(row, this.state.tablePrimaryKeys);
+  /**
+   * The newest props that a write reads when it *ends*, which can be many renders after the
+   * one it began in. The refresh has to re-read the address that is on screen by then, and
+   * the audit row goes out as whoever is logged in by then.
+   */
+  const latest = useRef({ refreshRows, userName, writeToken });
+  useLayoutEffect(() => {
+    latest.current = { refreshRows, userName, writeToken };
+  });
+
+  const [snackBar, setSnackBar] = useState(SNACKBAR_AT_REST);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(
+    () => () => {
+      clearTimeout(timer.current);
+    },
+    []
+  );
+
+  /** Shows a message for `ms`, then puts the snackbar back to its resting state. */
+  const flash = (message: string, ms = 5000): void => {
+    setSnackBar({ visible: true, message });
+    timer.current = setTimeout(() => {
+      setSnackBar(SNACKBAR_AT_REST);
+    }, ms);
   };
 
-  /** `{ column: value }` for the row's primary key -- the shape `EditCard` renders. */
-  private primaryKeyOf(row: TableRow): Record<string, JsonValue> {
-    const primaryKey: Record<string, JsonValue> = {};
-    for (const key of this.state.tablePrimaryKeys) {
-      primaryKey[key] = row[key] ?? null;
-    }
-    return primaryKey;
-  }
-
-  /** `col.eq.value,col2.eq.value2` -- the inside of PostgREST's `and=(...)`. */
-  private primaryKeyAsUrlParam(primaryKey: Record<string, JsonValue>): string {
-    return Object.entries(primaryKey)
-      .map(([column, value]) => `${column}.eq.${asText(value)}`)
-      .join(",");
-  }
+  /** The grid's row id. See `rowIdsFor`. */
+  const getRowId = (row: TableRow): string =>
+    // The fallback is unreachable: `rowIds` is built from the same array that is handed to
+    // the grid, and the only other write to `rows` removes entries. Keyed the same way
+    // regardless.
+    rowIds.get(row) ?? primaryKeyId(row, tablePrimaryKeys);
 
   /** Allows `EditCard` to change the state here. */
-  changeEditFeatureEnabled = (featureEnabled: boolean): void => {
-    this.setState({ editFeatureEnabled: featureEnabled });
+  const changeEditFeatureEnabled = (enabled: boolean): void => {
+    dispatch({ type: "editFeatureSet", enabled });
   };
 
   /** Deletes every change in the current table -- EditCard's "Remove All". */
-  deleteTableChanges = (): void => {
-    this.setState((prev) => {
-      const columns = prev.editFeatureChangesMade[prev.table];
-      if (columns === undefined) {
-        return null;
+  const deleteTableChanges = (): void => {
+    const tableChanges = changes[table];
+    if (tableChanges === undefined) {
+      return;
+    }
+    let restored = false;
+    for (const [column, rowChanges] of Object.entries(tableChanges)) {
+      for (const [rowId, change] of Object.entries(rowChanges)) {
+        restored =
+          restoreValue(rows, rowIds, rowId, column, change) || restored;
       }
-      let rows = prev.rows;
-      for (const [column, changes] of Object.entries(columns)) {
-        for (const [rowId, change] of Object.entries(changes)) {
-          rows = restoreValue(rows, prev.rowIds, rowId, column, change);
-        }
-      }
-      return {
-        rows,
-        editFeatureChangesMade: omit(prev.editFeatureChangesMade, prev.table),
-      };
-    });
+    }
+    dispatch({ type: "tableChangesRemoved", table, restored });
   };
 
   /**
-   * Removes one change.
+   * Removes one change -- the button beside each entry in `EditCard`.
    *
-   * `noRestore` carries three meanings, all of them from the original: `false` puts the
-   * cell's original value back, `true` leaves the new value alone (used after a
-   * successful PATCH, where the new value is now the truth), and the string `"delete"`
-   * drops the row out of the grid after a successful DELETE.
+   * `noRestore` false puts the cell's original value back. `EditCard` passes true for a row
+   * that was marked for deletion, whose values never changed.
    */
-  deleteChange = (
+  const deleteChange = (
     column: string,
-    key: string,
-    noRestore: boolean | "delete"
+    rowId: string,
+    noRestore: boolean
   ): void => {
-    this.setState((prev) => {
-      let rows = prev.rows;
-
-      if (noRestore === false) {
-        const change = changeAt(
-          prev.editFeatureChangesMade,
-          prev.table,
-          column,
-          key
-        );
-        if (change !== undefined) {
-          rows = restoreValue(rows, prev.rowIds, key, column, change);
-        }
-      }
-
-      if (column === DELETE_COLUMN && key !== "" && noRestore === "delete") {
-        rows = rows.filter((row) => prev.rowIds.get(row) !== key);
-      }
-
-      return {
-        rows,
-        editFeatureChangesMade: withoutChange(
-          prev.editFeatureChangesMade,
-          prev.table,
-          column,
-          key
-        ),
-      };
-    });
+    const change = changeAt(changes, table, column, rowId);
+    const restored =
+      !noRestore &&
+      change !== undefined &&
+      restoreValue(rows, rowIds, rowId, column, change);
+    dispatch({ type: "changeRemoved", table, column, rowId, restored });
   };
 
-  /** Marks a change as rejected by the server, so EditCard can show why. */
-  private setChangeError(
-    column: string,
-    key: string,
-    errorResp: PostgrestErrorBody | null
-  ): void {
-    this.setState((prev) => {
-      const change = changeAt(
-        prev.editFeatureChangesMade,
-        prev.table,
-        column,
-        key
-      );
-      if (change === undefined) {
-        return null;
-      }
-      return {
-        editFeatureChangesMade: withChange(
-          prev.editFeatureChangesMade,
-          prev.table,
-          column,
-          key,
-          { ...change, error: true, errorResp }
-        ),
-      };
-    });
-  }
-
-  postReqToChangeLog = (
+  const postReqToChangeLog = (
     dbIndex: number,
     changeTimeStamp: string,
     tableChanged: string,
@@ -569,7 +796,7 @@ export default class DataTable extends Component<
      * The user name is read here rather than passed in, and that is a fix.
      *
      * It used to be the ninth parameter, supplied by each of the three call sites. Two of
-     * them passed `this.props.userName`; `NewRow` passed the string literal `"public"`,
+     * them passed the user's name; `NewRow` passed the string literal `"public"`,
      * so **every row inserted through the New Row dialog was audited as `public`** no
      * matter who was logged in. Found by `e2e/edit.spec.ts`, which read the audit row back
      * out of PostgreSQL and got `public` where it expected `admin@postgui.local`.
@@ -579,7 +806,7 @@ export default class DataTable extends Component<
      * waiting to be filled in with something else. There is one source of the user's name
      * and this is now the only place that reads it.
      */
-    const userName = this.props.userName ?? "Unknown Username";
+    const userName = latest.current.userName ?? "Unknown Username";
     const changeLogURL = `${String(lib.getDbConfig(dbIndex, "url"))}/change_log`;
 
     // These columns are hardcoded ... the db schema for the change-log table is provided
@@ -596,13 +823,102 @@ export default class DataTable extends Component<
         notes,
         user_name: userName,
       },
-      { token: this.token() }
+      { token: latest.current.writeToken }
     ).then(
       () => undefined,
       () => {
-        this.flash("Error committing CHANGE LOG!");
+        flash("Error committing CHANGE LOG!");
       }
     );
+  };
+
+  const submitPatch = (
+    url: string,
+    columnChanged: string,
+    keyChanged: string,
+    primaryKey: Record<string, JsonValue>,
+    oldValue: JsonValue | undefined,
+    newValue: JsonInput
+  ): Promise<unknown> => {
+    return patchRows(url, { [columnChanged]: newValue }, { token: writeToken })
+      .then(() => {
+        // Nothing to restore: the new value is the truth now.
+        dispatch({
+          type: "changeRemoved",
+          table,
+          column: columnChanged,
+          rowId: keyChanged,
+          restored: false,
+        });
+        return postReqToChangeLog(
+          dbIndex,
+          new Date(Date.now()).toISOString(),
+          table,
+          primaryKey,
+          columnChanged,
+          oldValue,
+          newValue,
+          ""
+        );
+      })
+      .catch((error: unknown) => {
+        const failure = failureOf(error);
+        console.error(`PATCH ERROR RESP:${String(error)}`);
+        dispatch({
+          type: "changeRejected",
+          table,
+          column: columnChanged,
+          rowId: keyChanged,
+          errorResp: failure === null ? null : errorBodyOf(failure),
+        });
+        flash(
+          failure !== null
+            ? describeFailure(failure, "rows")
+            : "Database update failed."
+        );
+      });
+  };
+
+  const submitDelete = (
+    url: string,
+    keyChanged: string,
+    change: PendingChange
+  ): Promise<unknown> => {
+    const deletedRow = rows.find((row) => rowIds.get(row) === keyChanged);
+
+    return deleteRows(url, { token: writeToken })
+      .then(() =>
+        postReqToChangeLog(
+          dbIndex,
+          new Date(Date.now()).toISOString(),
+          table,
+          change.primaryKey,
+          "ROW_DELETE",
+          deletedRow === undefined
+            ? "Error finding old row..."
+            : JSON.stringify(deletedRow),
+          "{}",
+          "ROW DELETED."
+        ).then(() => {
+          dispatch({ type: "rowDeleted", table, rowId: keyChanged });
+        })
+      )
+      .catch((error: unknown) => {
+        const failure = failureOf(error);
+        console.error(`ERROR RESP: ${String(error)}`);
+        dispatch({
+          type: "changeRejected",
+          table,
+          column: DELETE_COLUMN,
+          rowId: keyChanged,
+          errorResp: failure === null ? null : errorBodyOf(failure),
+        });
+        flash(
+          failure !== null
+            ? describeFailure(failure, "rows")
+            : "Row delete request failed."
+        );
+      });
   };
 
   /**
@@ -616,26 +932,25 @@ export default class DataTable extends Component<
    * held the new one. `RightPane.refreshRows` invalidates the cached row query and reads
    * it again; see `src/api/queries.ts`.
    */
-  submitChanges = (): void => {
-    const { table, editFeatureChangesMade } = this.state;
-    const currentChanges = editFeatureChangesMade[table];
+  const submitChanges = (): void => {
+    const currentChanges = changes[table];
     if (currentChanges === undefined) {
       return;
     }
 
-    const baseUrl = `${String(lib.getDbConfig(this.props.dbIndex, "url"))}/${table}`;
+    const baseUrl = `${String(lib.getDbConfig(dbIndex, "url"))}/${table}`;
     const writes: Promise<unknown>[] = [];
 
     for (const [columnChanged, rowChanges] of Object.entries(currentChanges)) {
       for (const [keyChanged, change] of Object.entries(rowChanges)) {
         const { primaryKey, oldValue, newValue } = change;
-        const url = `${baseUrl}?and=(${this.primaryKeyAsUrlParam(primaryKey)})`;
+        const url = `${baseUrl}?and=(${primaryKeyAsUrlParam(primaryKey)})`;
 
         if (change.delete === true) {
-          writes.push(this.submitDelete(url, keyChanged, change));
+          writes.push(submitDelete(url, keyChanged, change));
         } else if (asText(oldValue) !== asText(newValue)) {
           writes.push(
-            this.submitPatch(
+            submitPatch(
               url,
               columnChanged,
               keyChanged,
@@ -650,102 +965,17 @@ export default class DataTable extends Component<
           console.error(
             "Tell user that the change was not actually detected... and that they should submit a bug"
           );
-          this.flash("Change was not detected.", 2500);
+          flash("Change was not detected.", 2500);
         }
       }
     }
 
     if (writes.length > 0) {
       void Promise.allSettled(writes).then(() => {
-        this.props.refreshRows?.();
+        latest.current.refreshRows?.();
       });
     }
   };
-
-  private submitPatch(
-    url: string,
-    columnChanged: string,
-    keyChanged: string,
-    primaryKey: Record<string, JsonValue>,
-    oldValue: JsonValue | undefined,
-    newValue: JsonInput
-  ): Promise<unknown> {
-    return patchRows(
-      url,
-      { [columnChanged]: newValue },
-      { token: this.token() }
-    )
-      .then(() => {
-        // true => do not restore the original value; the new one is the truth now.
-        this.deleteChange(columnChanged, keyChanged, true);
-        return this.postReqToChangeLog(
-          this.props.dbIndex,
-          new Date(Date.now()).toISOString(),
-          this.state.table,
-          primaryKey,
-          columnChanged,
-          oldValue,
-          newValue,
-          ""
-        );
-      })
-      .catch((error: unknown) => {
-        const failure = failureOf(error);
-        console.error(`PATCH ERROR RESP:${String(error)}`);
-        this.setChangeError(
-          columnChanged,
-          keyChanged,
-          failure === null ? null : errorBodyOf(failure)
-        );
-        this.flash(
-          failure !== null
-            ? describeFailure(failure, "rows")
-            : "Database update failed."
-        );
-      });
-  }
-
-  private submitDelete(
-    url: string,
-    keyChanged: string,
-    change: PendingChange
-  ): Promise<unknown> {
-    const deletedRow = this.state.rows.find(
-      (row) => this.state.rowIds.get(row) === keyChanged
-    );
-
-    return deleteRows(url, { token: this.token() })
-      .then(() =>
-        this.postReqToChangeLog(
-          this.props.dbIndex,
-          new Date(Date.now()).toISOString(),
-          this.state.table,
-          change.primaryKey,
-          "ROW_DELETE",
-          deletedRow === undefined
-            ? "Error finding old row..."
-            : JSON.stringify(deletedRow),
-          "{}",
-          "ROW DELETED."
-        ).then(() => {
-          this.deleteChange(DELETE_COLUMN, keyChanged, "delete");
-        })
-      )
-      .catch((error: unknown) => {
-        const failure = failureOf(error);
-        console.error(`ERROR RESP: ${String(error)}`);
-        this.setChangeError(
-          DELETE_COLUMN,
-          keyChanged,
-          failure === null ? null : errorBodyOf(failure)
-        );
-        this.flash(
-          failure !== null
-            ? describeFailure(failure, "rows")
-            : "Row delete request failed."
-        );
-      });
-  }
 
   /**
    * Commits one edited cell.
@@ -757,363 +987,190 @@ export default class DataTable extends Component<
    * swapping in the copy would orphan the row's id -- including when the edited column is
    * part of the primary key.
    */
-  private processRowUpdate = (
+  const processRowUpdate = (
     updated: TableRow,
     previous: TableRow
   ): TableRow => {
-    const field = changedField(updated, previous);
-    if (field === null) {
+    const column = changedField(updated, previous);
+    if (column === null) {
       return previous;
     }
 
-    const oldCellValue = previous[field];
-    const newCellValue = coerceToOldType(updated[field], oldCellValue);
+    const oldValue = previous[column];
+    const newValue = coerceToOldType(updated[column], oldValue);
 
     // When the original value is NULL and the user does not change it, the editor still
     // reports "", which would otherwise be logged as NULL -> NULL.
     if (
-      asText(oldCellValue) === asText(newCellValue) ||
-      (asText(oldCellValue) === "null" && asText(newCellValue) === "")
+      asText(oldValue) === asText(newValue) ||
+      (asText(oldValue) === "null" && asText(newValue) === "")
     ) {
       return previous;
     }
 
-    const rowId = String(this.getRowId(previous));
-    const primaryKey = this.primaryKeyOf(previous);
-    previous[field] = newCellValue;
-
-    this.setState((prev) => {
-      const existing = changeAt(
-        prev.editFeatureChangesMade,
-        prev.table,
-        field,
-        rowId
-      );
-      // "Original" means the value in the database, so the first edit of a cell wins.
-      const originalValue =
-        existing === undefined ? oldCellValue : existing.oldValue;
-
-      const changes =
-        asText(originalValue) === asText(newCellValue)
-          ? // Edited back to where it started -- there is nothing left to submit.
-            withoutChange(prev.editFeatureChangesMade, prev.table, field, rowId)
-          : withChange(prev.editFeatureChangesMade, prev.table, field, rowId, {
-              oldValue: originalValue,
-              newValue: newCellValue,
-              primaryKey,
-              rowId,
-            });
-
-      return { rows: [...prev.rows], editFeatureChangesMade: changes };
+    const rowId = getRowId(previous);
+    const primaryKey = primaryKeyOf(previous, tablePrimaryKeys);
+    previous[column] = newValue;
+    dispatch({
+      type: "cellEdited",
+      table,
+      column,
+      rowId,
+      primaryKey,
+      oldValue,
+      newValue,
     });
-
     return previous;
   };
 
-  /**
-   * Marks and unmarks rows for deletion.
-   *
-   * The grid's checkbox column is the selection; the selection is the delete set. That is
-   * what makes the checkbox work at all: `react-table@6`'s selection HOC called its
-   * handler with the string `` `select-${row._id}` `` while `toggleSelection` opened with
-   * `primaryKey.join("")`, so every click died on `TypeError: e.join is not a function`
-   * before reaching any of the marking logic, and `deleteRows` was unreachable from the
-   * UI. See batch 4a, Finding 3a.
-   *
-   * The one deliberate asymmetry is inherited: the header checkbox clears the selection
-   * but never fills it. `toggleAll`'s comment -- "Intentionally removed the functionality
-   * to select all, can only unselect all" -- is a sensible restraint in a tool pointed at
-   * a database you do not own, so a bulk add is treated as a request to clear.
-   */
-  private handleSelectionChange = (model: GridRowSelectionModel): void => {
-    this.setState((prev) => {
-      const current = new Set(
-        Object.keys(
-          prev.editFeatureChangesMade[prev.table]?.[DELETE_COLUMN] ?? {}
-        )
-      );
-      const wanted =
-        model.type === "exclude"
-          ? // "everything except these" -- only the header checkbox produces it.
-            null
-          : new Set([...model.ids].map(String));
-
-      let changes = prev.editFeatureChangesMade;
-
-      if (
-        wanted === null ||
-        [...wanted].filter((id) => !current.has(id)).length > 1
-      ) {
-        for (const id of current) {
-          changes = withoutChange(changes, prev.table, DELETE_COLUMN, id);
-        }
-        return { editFeatureChangesMade: changes };
-      }
-
-      for (const id of current) {
-        if (!wanted.has(id)) {
-          changes = withoutChange(changes, prev.table, DELETE_COLUMN, id);
-        }
-      }
-      for (const id of wanted) {
-        if (!current.has(id)) {
-          const row = prev.rows.find(
-            (candidate) => prev.rowIds.get(candidate) === id
-          );
-          if (row !== undefined) {
-            changes = withChange(changes, prev.table, DELETE_COLUMN, id, {
-              primaryKey: this.primaryKeyOf(row),
-              rowId: id,
-              delete: true,
-            });
-          }
-        }
-      }
-      return { editFeatureChangesMade: changes };
-    });
-  };
-
   /** For the Snackbar close button. */
-  private handleRequestClose = (): void => {
-    this.setState({ snackBarVisibility: false });
+  const handleRequestClose = (): void => {
+    setSnackBar((current) => ({ ...current, visible: false }));
   };
 
+  const markedForDeletion = new Set<GridRowId>(
+    Object.keys(changes[table]?.[DELETE_COLUMN] ?? {})
+  );
+
   /**
-   * `config.json` decides what a column is called, whether it is shown, whether it can be
-   * edited and how wide it is. All four accessors are the ones the original used; what
-   * changed is the shape they are poured into.
+   * Row editing needs a session, and **logging out did not take it away.**
    *
-   * `flex: 1` where no width is configured reproduces `react-table@6`'s behaviour of
-   * sharing the container's width between the columns, with the same 100 px floor.
+   * Found by `e2e/login.spec.ts`. Logged out, the edit card does not render at all --
+   * not because anything checks the session, but because `DbSchema` does not ask for
+   * primary keys without a token, so `dbPkInfo` is empty and `tablePrimaryKeys` is
+   * `[]`. Log in and then out again and `dbPkInfo` stays: the card, its Submit button,
+   * its New Row dialog and the grid's checkbox column all remained, and the token was
+   * quietly `null`, so the next write went out as `anon` -- which holds SELECT only --
+   * and came back 401 with no hint that the reason was the session.
+   *
+   * The card's absence before login was therefore an accident of load order rather than
+   * a decision, and the `&& isLoggedIn` makes it the decision it looked like. The
+   * checkbox column is gated on the same fact, because the switch that turns it off
+   * leaves with the card.
    */
-  private buildColumns(): GridColDef<TableRow>[] {
-    const { dbIndex } = this.props;
-    const { table, columns, editFeatureEnabled } = this.state;
-    const defaultWidth = lib.getTableConfig(dbIndex, table, "defaultWidthPx");
+  const canEdit = tablePrimaryKeys.length > 0 && isLoggedIn === true;
 
-    return columns
-      .filter(
-        (name) => lib.getColumnConfig(dbIndex, table, name, "visible") !== false
-      )
-      .map((name) => {
-        const rename = lib.getColumnConfig(dbIndex, table, name, "rename");
-        const editable = lib.getColumnConfig(dbIndex, table, name, "editable");
-        const width = lib.getColumnConfig(dbIndex, table, name, "widthPx");
-        const minWidth = lib.getColumnConfig(
-          dbIndex,
-          table,
-          name,
-          "minWidthPx"
-        );
-        const maxWidth = lib.getColumnConfig(
-          dbIndex,
-          table,
-          name,
-          "maxWidthPx"
-        );
-        const fixedWidth = width ?? defaultWidth;
-
-        const column: GridColDef<TableRow> = {
-          field: name,
-          headerName: rename ?? name,
-          minWidth: minWidth ?? 100,
-          editable: editFeatureEnabled && editable !== false,
-          cellClassName:
-            editFeatureEnabled && editable !== false
-              ? "postgui-cell--editable"
+  return (
+    <>
+      <DataGrid<TableRow>
+        /*
+         * Remounted per table, and not only for tidiness.
+         *
+         * Selecting a different table replaces `columns`, replaces `rows` and flips
+         * `checkboxSelection` off (the edit feature resets) in a single render, and
+         * @mui/x-data-grid does not survive all three at once: its header list still
+         * holds the `__check__` column after the lookup has dropped it, and React logs
+         * `The prop colDef is marked as required in GridHeaderCheckbox, but its value
+         * is undefined`. A new key makes it a mount rather than an update, which is
+         * also the honest description of what happened -- and it drops the previous
+         * table's sort model and page number, which named columns the new table may
+         * not have.
+         */
+        key={table}
+        rows={rows}
+        columns={gridColumnsFor(dbIndex, table, columns, editFeatureEnabled)}
+        getRowId={getRowId}
+        autoHeight
+        density="compact"
+        disableColumnMenu
+        initialState={{
+          pagination: { paginationModel: { pageSize: 10, page: 0 } },
+        }}
+        pageSizeOptions={[10, 50, 100, 200, 500, 1000]}
+        checkboxSelection={editFeatureEnabled && canEdit}
+        disableRowSelectionOnClick
+        rowSelectionModel={{ type: "include", ids: markedForDeletion }}
+        onRowSelectionModelChange={(model) => {
+          dispatch({ type: "selectionChanged", table, model });
+        }}
+        processRowUpdate={processRowUpdate}
+        onProcessRowUpdateError={(error: unknown) => {
+          console.error(`CELL EDIT ERROR: ${String(error)}`);
+        }}
+        getRowClassName={(params) =>
+          [
+            params.indexRelativeToCurrentPage % 2 === 1
+              ? "postgui-row--odd"
               : "",
-          valueFormatter: displayValue,
-        };
-        if (fixedWidth !== null) {
-          column.width = fixedWidth;
-        } else {
-          column.flex = 1;
+            markedForDeletion.has(String(params.id))
+              ? "postgui-row--deleting"
+              : "",
+          ]
+            .filter(Boolean)
+            .join(" ")
         }
-        if (maxWidth !== null) {
-          column.maxWidth = maxWidth;
-        }
-        return column;
-      });
-  }
+        localeText={{ noRowsLabel: noDataText ?? "No rows found" }}
+        sx={styleSheet.grid}
+      />
 
-  render(): React.ReactNode {
-    const {
-      rows,
-      tablePrimaryKeys,
-      editFeatureEnabled,
-      editFeatureChangesMade,
-      table,
-    } = this.state;
-    const markedForDeletion = new Set<GridRowId>(
-      Object.keys(editFeatureChangesMade[table]?.[DELETE_COLUMN] ?? {})
-    );
-
-    /**
-     * Row editing needs a session, and **logging out did not take it away.**
-     *
-     * Found by `e2e/login.spec.ts`. Logged out, the edit card does not render at all --
-     * not because anything checks the session, but because `DbSchema` does not ask for
-     * primary keys without a token, so `dbPkInfo` is empty and `tablePrimaryKeys` is
-     * `[]`. Log in and then out again and `dbPkInfo` stays: the card, its Submit button,
-     * its New Row dialog and the grid's checkbox column all remained, and `token()`
-     * quietly returned `null`, so the next write went out as `anon` -- which holds SELECT
-     * only -- and came back 401 with no hint that the reason was the session.
-     *
-     * The card's absence before login was therefore an accident of load order rather than
-     * a decision, and the `&& isLoggedIn` makes it the decision it looked like. The
-     * checkbox column is gated on the same fact, because the switch that turns it off
-     * leaves with the card.
-     */
-    const canEdit =
-      tablePrimaryKeys.length > 0 && this.props.isLoggedIn === true;
-
-    return (
-      <>
-        <DataGrid<TableRow>
-          /*
-           * Remounted per table, and not only for tidiness.
-           *
-           * Selecting a different table replaces `columns`, replaces `rows` and flips
-           * `checkboxSelection` off (the edit feature resets) in a single render, and
-           * @mui/x-data-grid does not survive all three at once: its header list still
-           * holds the `__check__` column after the lookup has dropped it, and React logs
-           * `The prop colDef is marked as required in GridHeaderCheckbox, but its value
-           * is undefined`. A new key makes it a mount rather than an update, which is
-           * also the honest description of what happened -- and it drops the previous
-           * table's sort model and page number, which named columns the new table may
-           * not have.
-           */
-          key={table}
-          rows={rows}
-          columns={this.buildColumns()}
-          getRowId={this.getRowId}
-          autoHeight
-          density="compact"
-          disableColumnMenu
-          initialState={{
-            pagination: { paginationModel: { pageSize: 10, page: 0 } },
-          }}
-          pageSizeOptions={[10, 50, 100, 200, 500, 1000]}
-          checkboxSelection={editFeatureEnabled && canEdit}
-          disableRowSelectionOnClick
-          rowSelectionModel={{ type: "include", ids: markedForDeletion }}
-          onRowSelectionModelChange={this.handleSelectionChange}
-          processRowUpdate={this.processRowUpdate}
-          onProcessRowUpdateError={(error: unknown) => {
-            console.error(`CELL EDIT ERROR: ${String(error)}`);
-          }}
-          getRowClassName={(params) =>
-            [
-              params.indexRelativeToCurrentPage % 2 === 1
-                ? "postgui-row--odd"
-                : "",
-              markedForDeletion.has(String(params.id))
-                ? "postgui-row--deleting"
-                : "",
-            ]
-              .filter(Boolean)
-              .join(" ")
-          }
-          localeText={{ noRowsLabel: this.props.noDataText ?? "No rows found" }}
-          sx={styleSheet.grid}
-        />
-
-        <div style={styleSheet.cardGroups}>
-          <Grid
-            container
-            spacing={10}
-            direction={canEdit ? "row" : "row-reverse"}
-          >
-            {canEdit && (
-              <Grid size={{ sm: 12, md: 6 }}>
-                {/*
-                  Named props rather than `{...this.props}`. The spread was there
-                  because `EditCard.js` forwarded its whole prop object on to
-                  `NewRow.js`, and neither file was typed, so nobody had to say which
-                  of the fifteen props either actually read. Both are TypeScript now
-                  and both declare what they need -- `EditCard` reads eight of these
-                  and passes six down. `columns` and `url` are not among them.
-                */}
-                <EditCard
-                  dbIndex={this.props.dbIndex}
-                  table={this.state.table}
-                  dbPkInfo={this.props.dbPkInfo}
-                  columnFields={this.props.columnFields}
-                  isLoggedIn={this.props.isLoggedIn}
-                  token={this.props.token}
-                  insertNewRow={this.props.insertNewRow}
-                  featureEnabled={editFeatureEnabled}
-                  changesMade={editFeatureChangesMade}
-                  submitChanges={this.submitChanges}
-                  deleteChange={this.deleteChange}
-                  deleteTableChanges={this.deleteTableChanges}
-                  postReqToChangeLog={this.postReqToChangeLog}
-                  changeEditFeatureEnabled={this.changeEditFeatureEnabled}
-                />
-              </Grid>
-            )}
+      <div style={styleSheet.cardGroups}>
+        <Grid
+          container
+          spacing={10}
+          direction={canEdit ? "row" : "row-reverse"}
+        >
+          {canEdit && (
             <Grid size={{ sm: 12, md: 6 }}>
-              <Downloads
-                {...this.props}
-                table={this.state.table}
-                columns={this.state.columns}
-                data={rows}
-                url={this.state.url}
+              {/*
+                Named props rather than `{...props}`. The spread was there
+                because `EditCard.js` forwarded its whole prop object on to
+                `NewRow.js`, and neither file was typed, so nobody had to say which
+                of the fifteen props either actually read. Both are TypeScript now
+                and both declare what they need -- `EditCard` reads eight of these
+                and passes six down. `columns` and `url` are not among them.
+              */}
+              <EditCard
+                dbIndex={dbIndex}
+                table={table}
+                dbPkInfo={dbPkInfo}
+                columnFields={columnFields}
+                isLoggedIn={isLoggedIn}
+                token={token}
+                insertNewRow={insertNewRow}
+                featureEnabled={editFeatureEnabled}
+                changesMade={changes}
+                submitChanges={submitChanges}
+                deleteChange={deleteChange}
+                deleteTableChanges={deleteTableChanges}
+                postReqToChangeLog={postReqToChangeLog}
+                changeEditFeatureEnabled={changeEditFeatureEnabled}
               />
             </Grid>
+          )}
+          <Grid size={{ sm: 12, md: 6 }}>
+            <Downloads
+              {...props}
+              table={table}
+              columns={columns}
+              data={rows}
+              url={url}
+            />
           </Grid>
-        </div>
+        </Grid>
+      </div>
 
-        <Snackbar
-          anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
-          open={this.state.snackBarVisibility}
-          onClose={this.handleRequestClose}
-          message={<span id="message-id">{this.state.snackBarMessage}</span>}
-          action={[
-            <IconButton
-              key="close"
-              aria-label="Close"
-              color="secondary"
-              style={styleSheet.close}
-              onClick={this.handleRequestClose}
-              size="large"
-            >
-              {" "}
-              <CloseIcon />{" "}
-            </IconButton>,
-          ]}
-          slotProps={{ content: { "aria-describedby": "message-id" } }}
-        />
-      </>
-    );
-  }
-}
-
-/**
- * Puts a change's original value back into the row it came from.
- *
- * `oldValue !== undefined` rather than the original's truthiness test. That test skipped
- * the restore whenever the original value was `0`, `""`, `false` or `null` -- so removing
- * a pending change on such a cell left the *new* value on screen with nothing left to
- * submit it. Not one of this batch's three named defects, but a one-token repair in code
- * that was being rewritten anyway.
- */
-function restoreValue(
-  rows: TableRow[],
-  rowIds: Map<TableRow, string>,
-  rowId: string,
-  column: string,
-  change: PendingChange
-): TableRow[] {
-  if (change.oldValue === undefined) {
-    return rows;
-  }
-  const row = rows.find((candidate) => rowIds.get(candidate) === rowId);
-  if (row === undefined) {
-    return rows;
-  }
-  row[column] = change.oldValue;
-  return [...rows];
+      <Snackbar
+        anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
+        open={snackBar.visible}
+        onClose={handleRequestClose}
+        message={<span id="message-id">{snackBar.message}</span>}
+        action={[
+          <IconButton
+            key="close"
+            aria-label="Close"
+            color="secondary"
+            style={styleSheet.close}
+            onClick={handleRequestClose}
+            size="large"
+          >
+            {" "}
+            <CloseIcon />{" "}
+          </IconButton>,
+        ]}
+        slotProps={{ content: { "aria-describedby": "message-id" } }}
+      />
+    </>
+  );
 }
 
 const styleSheet = {

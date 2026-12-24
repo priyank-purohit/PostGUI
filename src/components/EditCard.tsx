@@ -90,11 +90,7 @@ export interface EditCardProps {
   token?: Nullable<string>;
   insertNewRow?: (rows: TableRow[]) => void;
   submitChanges: () => void;
-  deleteChange: (
-    column: string,
-    key: string,
-    noRestore: boolean | "delete"
-  ) => void;
+  deleteChange: (column: string, key: string, noRestore: boolean) => void;
   deleteTableChanges: () => void;
   changeEditFeatureEnabled: (featureEnabled: boolean) => void;
   postReqToChangeLog: (
