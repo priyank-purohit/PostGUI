@@ -92,13 +92,14 @@ export interface DataTableProps {
    */
   refreshRows?: () => void;
   /**
-   * The four props below are not read here -- they are forwarded to `EditCard`,
+   * The five props below are not read here -- they are forwarded to `EditCard`,
    * `Downloads` and `NewRow` at the bottom of the component. They are declared because `RightPane` became TypeScript in batch 7 and
    * passes them by name, which is excess-property-checked; before that it was `.js` and
    * nothing looked.
    */
   allColumns?: string[];
   totalRows?: Nullable<number>;
+  totalIsEstimate?: boolean;
   /** The columns the query builder describes. `NewRow` renders one input per entry. */
   columnFields?: QueryField[];
   insertNewRow?: (rows: TableRow[]) => void;

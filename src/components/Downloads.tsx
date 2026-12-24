@@ -22,10 +22,9 @@
  * ## Why this is a function component
  *
  * `componentDidUpdate` carried the `prevProps === this.props` identity guard batch 4
- * introduced and batch 7's `RightPane.tsx` header explains. It is gone for the reason
- * given there: an effect runs when a *named* value changes, so it cannot re-trigger
- * itself, and `react-hooks/exhaustive-deps` checks the list. There is exactly one effect
- * left, keyed on `[table, url]`.
+ * introduced and batch 7's `RightPane.tsx` header explains. There is no effect in its
+ * place. What a new table or query makes stale is reset while rendering, by comparing the
+ * two with the ones last seen; see `seen` below.
  *
  * That is also a small behaviour change, declared rather than smuggled: the guarded
  * lifecycle fired on every render of the parent grid, because React builds a fresh props
@@ -33,7 +32,7 @@
  * re-rendered for an unrelated reason -- a cell edit, a sort, a page change. Now it
  * survives until the query or the table actually changes.
  */
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 
 import Button from "@mui/material/Button";
 import Checkbox from "@mui/material/Checkbox";
@@ -62,7 +61,7 @@ import progressGif from "../resources/progress.gif";
 
 import { failureOf } from "../api/errors";
 import { describeFailure } from "../api/messages";
-import { isCancellation, queryRows } from "../api/queries";
+import { isCancellation, queryRowBatch } from "../api/queries";
 import type { TableRow } from "../api/schemas";
 import {
   blobFromChunks,
@@ -82,9 +81,10 @@ import {
 import * as lib from "../utils/library";
 
 /**
- * The ceiling a batch download raises `limit=` to before asking for a `Range` of it.
- * 2019's number, unchanged; PostgREST is the thing that decides how much it will
- * actually return.
+ * What a batch download raises `limit=` to before asking for a `Range` of it. 2019's
+ * number, unchanged. A batch that ends beyond it raises the limit further, because
+ * PostgREST answers a range that lies outside the limit with an error; how much it will
+ * actually return is its own decision.
  */
 const MAX_ROWS_IN_DOWNLOAD = 2_500_000;
 
@@ -107,6 +107,14 @@ function rowsPerBatch(size: BatchSize): number {
   return Number.parseInt(size.replace("K", ""), 10) * 1000;
 }
 
+/**
+ * Where the batch with the last row starts. 20,000 rows in batches of 10,000 end with the
+ * one at 10,000, not with an empty one at 20,000.
+ */
+function lastBatchStart(total: number, size: number): number {
+  return Math.max(Math.ceil(total / size) - 1, 0) * size;
+}
+
 /** `1234567` -> `1,234,567`, and anything that is not a number -> `unknown`. */
 function groupDigits(value: number | null): string {
   return value === null
@@ -122,13 +130,21 @@ export interface DownloadsProps {
   data: TableRow[];
   /** The composed PostgREST URL the rows came from. Also the basis of the file name. */
   url: string;
-  /**
-   * How many rows the query matches in total, which is an estimate unless "Get exact row
-   * count" was on. `null` before anything has been read and when nothing matched.
-   */
+  /** How many rows the query matches in total, or `null` when there is no telling. */
   totalRows?: Nullable<number>;
+  /**
+   * Whether `totalRows` is an estimate, which it is unless "Get exact row count" was on.
+   * Taken for one when nobody says, because an estimate is trusted with less.
+   */
+  totalIsEstimate?: boolean;
   isLoggedIn?: boolean;
   token?: Nullable<string>;
+}
+
+/** The total a batch reported, and the query it is the total of. Counted, not estimated. */
+interface BatchTotal {
+  url: string;
+  rows: number;
 }
 
 interface SnackBarMessage {
@@ -178,33 +194,86 @@ async function whileBusy(
 }
 
 export default function Downloads(props: DownloadsProps): React.JSX.Element {
-  const { columns, data, dbIndex, isLoggedIn, table, token, totalRows, url } =
-    props;
+  const {
+    columns,
+    data,
+    dbIndex,
+    isLoggedIn,
+    table,
+    token,
+    totalIsEstimate = true,
+    totalRows,
+    url,
+  } = props;
+
+  /**
+   * `NaN` must not get any further: it is not equal to itself, so the comparison with
+   * `seen` below would never settle. `RightPane` no longer sends one; this narrowing is
+   * why it would not matter.
+   */
+  const gridTotal: number | null =
+    typeof totalRows === "number" && Number.isFinite(totalRows)
+      ? totalRows
+      : null;
 
   const [format, setFormat] = useState<ExportFormat>("delimited");
   const [delimiterInput, setDelimiterInput] = useState<string>(",");
-  const [columnChosen, setColumnChosen] = useState<number>(0);
+  /** The column the user picked, by name, or `null` for whichever column is first. */
+  const [columnChosen, setColumnChosen] = useState<Nullable<string>>(null);
   const [includeHeader, setIncludeHeader] = useState<boolean>(true);
   const [batchDownload, setBatchDownload] = useState<boolean>(false);
   const [uniqueValuesOnly, setUniqueValuesOnly] = useState<boolean>(false);
   const [fileNameCustom, setFileNameCustom] = useState<string>("");
   const [batchSize, setBatchSize] = useState<BatchSize>("100K");
-  const [batchLower, setBatchLower] = useState<number>(0);
-  const [batchUpper, setBatchUpper] = useState<number>(100000);
+  const [batchStart, setBatchStart] = useState<number>(0);
+  const [batchTotal, setBatchTotal] = useState<Nullable<BatchTotal>>(null);
   const [columnMenuAnchor, setColumnMenuAnchor] =
     useState<Nullable<HTMLElement>>(null);
   const [busy, setBusy] = useState<boolean>(false);
   const [snackBar, setSnackBar] = useState<Nullable<SnackBarMessage>>(null);
 
   /**
-   * `NaN` must not reach the arithmetic below -- `Math.trunc(NaN / range) * range` is
-   * `NaN`, and the 2019 code displayed the result. `RightPane` no longer sends one; this
-   * narrowing is why it would not matter.
+   * The total to count batches against, if there is one to rely on. The one a batch
+   * reported comes first, because it is a count and newer than the grid's.
    */
-  const knownTotalRows: number | null =
-    typeof totalRows === "number" && Number.isFinite(totalRows)
-      ? totalRows
-      : null;
+  const exactTotal =
+    batchTotal?.url === url
+      ? batchTotal.rows
+      : totalIsEstimate
+        ? null
+        : gridTotal;
+  const batchRows = rowsPerBatch(batchSize);
+  const lastStart =
+    exactTotal === null ? Infinity : lastBatchStart(exactTotal, batchRows);
+
+  /**
+   * The table, the query and the total that the state above was last checked against.
+   *
+   * Another table or query starts again at the first batch, and invalidates a name the user
+   * typed for the old one, because the auto-generated name is derived from the URL. A new
+   * total for the same query means that the grid has read the rows again, so it replaces
+   * the one a batch reported.
+   *
+   * A window past the last row goes back to the last batch, whether `Next` put it there or
+   * a count that came in later did. An estimate moves nothing: the rows after it may exist.
+   */
+  const [seen, setSeen] = useState({ gridTotal, table, url });
+  const queryChanged = seen.table !== table || seen.url !== url;
+  if (queryChanged || seen.gridTotal !== gridTotal) {
+    setSeen({ gridTotal, table, url });
+    setBatchTotal(null);
+    if (queryChanged) {
+      setBatchStart(0);
+      setFileNameCustom("");
+    }
+  } else if (batchStart > lastStart) {
+    setBatchStart(lastStart);
+  }
+
+  const batchEnd = batchStart + batchRows;
+  const batchUpper =
+    exactTotal === null ? batchEnd : Math.min(batchEnd, exactTotal);
+  const batchLimit = Math.max(MAX_ROWS_IN_DOWNLOAD, batchEnd);
 
   /** `\t` typed into the delimiter box is two characters until it gets here. */
   const delimiter = delimiterInput.replace(/\\t/g, "\t");
@@ -221,32 +290,51 @@ export default function Downloads(props: DownloadsProps): React.JSX.Element {
   }, [columns]);
 
   /**
-   * Out-of-range rather than reset-on-change: selecting a narrower table leaves
-   * `columnChosen` pointing past the end of `columns`, and deriving the safe index is
-   * one line where an effect would be a second source of truth for the same number.
+   * Without a sequence column there is no FASTA to write, and the option is hidden. So the
+   * format goes back to the default, as if the user had picked it, and like every change of
+   * format that clears a name that was typed for the old one.
    */
-  const columnIndex = columnChosen < columns.length ? columnChosen : 0;
-  const chosenColumn = columns[columnIndex] ?? "";
-
-  const fileNameAuto = exportFileName({
-    url,
-    databaseUrl,
-    format,
-    delimiter,
-    header: includeHeader,
-    batchRange: batchDownload
-      ? { lower: batchLower, upper: batchUpper, cap: MAX_ROWS_IN_DOWNLOAD }
-      : null,
-  });
-  const fileName = fileNameCustom === "" ? fileNameAuto : fileNameCustom;
+  if (format === "fasta" && sequenceColumn === null) {
+    setFormat("delimited");
+    setFileNameCustom("");
+  }
 
   /**
-   * The only effect. A new query or a new table invalidates a name the user typed for
-   * the old one, because the auto-generated name is derived from the URL.
+   * A choice is forgotten as soon as its column is not on offer any more, because it was
+   * hidden or because another table was selected. It is not kept for when the column comes
+   * back: the picker has named the first column since, and a choice from some tables ago
+   * would replace it with nobody having touched it.
    */
-  useEffect(() => {
-    setFileNameCustom("");
-  }, [table, url]);
+  if (columnChosen !== null && !columns.includes(columnChosen)) {
+    setColumnChosen(null);
+  }
+  const chosenColumn = columnChosen ?? columns[0] ?? "";
+
+  const fileNameFor = useCallback(
+    (range: Nullable<{ lower: number; upper: number }>): string =>
+      fileNameCustom === ""
+        ? exportFileName({
+            url,
+            databaseUrl,
+            format,
+            delimiter,
+            header: includeHeader,
+            batchRange: range === null ? null : { ...range, cap: batchLimit },
+          })
+        : fileNameCustom,
+    [
+      batchLimit,
+      databaseUrl,
+      delimiter,
+      fileNameCustom,
+      format,
+      includeHeader,
+      url,
+    ]
+  );
+  const fileName = fileNameFor(
+    batchDownload ? { lower: batchStart, upper: batchUpper } : null
+  );
 
   const fail = useCallback((error: unknown): void => {
     const failure = failureOf(error);
@@ -315,42 +403,103 @@ export default function Downloads(props: DownloadsProps): React.JSX.Element {
   );
 
   /**
-   * The batched read. `limit=` is raised to the ceiling and a `Range` header asks for
-   * one window of it, with `count=exact` so the range arithmetic has a real total to
-   * work against.
+   * The rows to export and the name to save them under.
    *
-   * **`Range` only works on a GET.** PostgREST 11 made it RFC 9110-conformant, and
-   * `fetchRows` issues a GET; batch 4a verified the whole contract against v16.3. Do not
-   * move this onto a POST to carry a longer query.
+   * A batch is named after the rows that came back, because until then the pane may only
+   * have an estimate of where the last one ends. `null` means that the batch starts after
+   * the last row; the total that came with that answer has moved the window back by the
+   * time the message is up.
+   *
+   * `limit=` is raised in the address and a `Range` header asks for one window of it. Only
+   * the last `limit=` is the parameter: any other one is part of a value in the filter.
    */
-  const fetchBatch = useCallback(async (): Promise<TableRow[]> => {
-    const target = url.replace(
-      /limit=\d*/g,
-      `limit=${String(MAX_ROWS_IN_DOWNLOAD)}`
-    );
-    const result = await queryRows(target, {
-      token: isLoggedIn === true && token !== null ? token : null,
-      exactCount: true,
-      range: `${String(batchLower)}-${String(batchUpper - 1)}`,
-    });
-    return result.rows;
-  }, [batchLower, batchUpper, isLoggedIn, token, url]);
-
-  const handleDownloadClick = useCallback((): void => {
-    void whileBusy(
-      setBusy,
-      async () => {
-        const rows = batchDownload ? await fetchBatch() : data;
-        const { chunks, mimeType } = documentFor(rows);
-        saveBlob(await blobFromChunks(chunks, mimeType), fileName);
-      },
-      (error) => {
-        if (!isCancellation(error)) {
-          fail(error);
-        }
+  const rowsToSave = useCallback(async (): Promise<
+    Nullable<{ rows: TableRow[]; name: string }>
+  > => {
+    if (!batchDownload) {
+      return { rows: data, name: fileName };
+    }
+    const { rows, total } = await queryRowBatch(
+      url.replace(/limit=\d*$/, `limit=${String(batchLimit)}`),
+      {
+        start: batchStart,
+        size: batchRows,
+        token: isLoggedIn === true ? (token ?? null) : null,
       }
     );
-  }, [batchDownload, data, documentFor, fail, fetchBatch, fileName]);
+    if (total !== null) {
+      setBatchTotal({ url, rows: total });
+      if (batchStart > 0 && batchStart >= total) {
+        const last = lastBatchStart(total, batchRows);
+        setSnackBar({
+          text: `Nothing was saved, because this batch starts after the last row. ${table} has ${groupDigits(total)} matching rows, so its last batch is ${groupDigits(last)} to ${groupDigits(total)}.`,
+          durationMs: 8000,
+        });
+        return null;
+      }
+    }
+    return {
+      rows,
+      name: fileNameFor({
+        lower: batchStart,
+        upper: batchStart + rows.length,
+      }),
+    };
+  }, [
+    batchDownload,
+    batchLimit,
+    batchRows,
+    batchStart,
+    data,
+    fileName,
+    fileNameFor,
+    isLoggedIn,
+    table,
+    token,
+    url,
+  ]);
+
+  /**
+   * One export at a time: `Download` and `Copy` look disabled while one runs, and ignore
+   * being pressed. It keeps the options it was started with, so the rest of the form stays
+   * live.
+   *
+   * They are not `disabled`, because a browser takes the focus away from a button that is,
+   * and somebody using the keyboard would lose their place with every download.
+   */
+  const unavailableWhileBusy = {
+    "aria-disabled": busy,
+    className: busy ? "Mui-disabled" : "",
+  };
+
+  /**
+   * Being busy does not stop a double click: rows that are already on screen are saved
+   * before its second press arrives. That press is recognised by its `detail`, which counts
+   * the presses. A press from the keyboard has a `detail` of 0.
+   */
+  const handleDownloadClick = useCallback(
+    (event: React.MouseEvent): void => {
+      if (busy || event.detail > 1) {
+        return;
+      }
+      void whileBusy(
+        setBusy,
+        async () => {
+          const file = await rowsToSave();
+          if (file !== null) {
+            const { chunks, mimeType } = documentFor(file.rows);
+            saveBlob(await blobFromChunks(chunks, mimeType), file.name);
+          }
+        },
+        (error) => {
+          if (!isCancellation(error)) {
+            fail(error);
+          }
+        }
+      );
+    },
+    [busy, documentFor, fail, rowsToSave]
+  );
 
   /**
    * Copy goes through the same generators and then flattens them, because the clipboard
@@ -362,6 +511,9 @@ export default function Downloads(props: DownloadsProps): React.JSX.Element {
    * indicator spinning forever because `copyLoading` was only cleared on success.
    */
   const handleCopyClick = useCallback((): void => {
+    if (busy) {
+      return;
+    }
     void whileBusy(
       setBusy,
       async () => {
@@ -373,19 +525,18 @@ export default function Downloads(props: DownloadsProps): React.JSX.Element {
       },
       fail
     );
-  }, [data, documentFor, fail]);
+  }, [busy, data, documentFor, fail]);
 
   const handleResetClick = useCallback((): void => {
     setFormat("delimited");
     setDelimiterInput(",");
-    setColumnChosen(0);
+    setColumnChosen(null);
     setIncludeHeader(true);
     setBatchDownload(false);
     setUniqueValuesOnly(false);
     setFileNameCustom("");
     setBatchSize("100K");
-    setBatchLower(0);
-    setBatchUpper(100000);
+    setBatchStart(0);
   }, []);
 
   /**
@@ -422,42 +573,17 @@ export default function Downloads(props: DownloadsProps): React.JSX.Element {
 
   const handleBatchSizeClick = useCallback((size: BatchSize): void => {
     setBatchSize(size);
-    setBatchLower(0);
-    setBatchUpper(rowsPerBatch(size));
+    setBatchStart(0);
   }, []);
 
-  /**
-   * Step the window back. The last branch is what makes the first click land on
-   * `0 .. size` from wherever the window happens to be.
-   */
   const handlePreviousBatch = useCallback((): void => {
-    const range = rowsPerBatch(batchSize);
-    if (knownTotalRows !== null && batchLower - range > knownTotalRows) {
-      setBatchLower(Math.trunc(knownTotalRows / range) * range);
-      setBatchUpper(knownTotalRows);
-    } else if (batchLower > 0 && batchLower - range >= 0) {
-      setBatchUpper(batchLower);
-      setBatchLower(batchLower - range);
-    } else {
-      setBatchLower(0);
-      setBatchUpper(range);
-    }
-  }, [batchLower, batchSize, knownTotalRows]);
+    setBatchStart((start) => Math.max(start - batchRows, 0));
+  }, [batchRows]);
 
-  /** Step the window forward, clamping the last one to the real row count. */
+  /** `lastStart` above is what keeps this from going past the end. */
   const handleNextBatch = useCallback((): void => {
-    const range = rowsPerBatch(batchSize);
-    if (
-      knownTotalRows !== null &&
-      batchLower + range + range > knownTotalRows
-    ) {
-      setBatchLower(Math.trunc(knownTotalRows / range) * range);
-      setBatchUpper(knownTotalRows);
-    } else {
-      setBatchLower(batchLower + range);
-      setBatchUpper(batchLower + range + range);
-    }
-  }, [batchLower, batchSize, knownTotalRows]);
+    setBatchStart((start) => start + batchRows);
+  }, [batchRows]);
 
   const batchOptionsHidden = !batchDownload || format === "delimitedColumn";
 
@@ -558,11 +684,11 @@ export default function Downloads(props: DownloadsProps): React.JSX.Element {
               id="columnMenu"
               anchorEl={columnMenuAnchor}
             >
-              {columns.map((option, index) => (
+              {columns.map((option) => (
                 <MenuItem
-                  selected={index === columnIndex}
+                  selected={option === chosenColumn}
                   onClick={() => {
-                    setColumnChosen(index);
+                    setColumnChosen(option);
                     setColumnMenuAnchor(null);
                   }}
                   key={option}
@@ -614,7 +740,11 @@ export default function Downloads(props: DownloadsProps): React.JSX.Element {
             }
           >
             <div
-              style={knownTotalRows === null ? undefined : styleSheet.hidden}
+              style={
+                exactTotal === null && gridTotal === null
+                  ? undefined
+                  : styleSheet.hidden
+              }
             >
               <Typography variant="body2" style={styleSheet.inlineTextField1}>
                 Re-run query with "Get exact row count" option selected
@@ -636,8 +766,9 @@ export default function Downloads(props: DownloadsProps): React.JSX.Element {
             </>
             <div style={styleSheet.inlineTextField}>
               <Typography variant="body1" style={styleSheet.inlineTextField}>
-                {groupDigits(batchLower)} to {groupDigits(batchUpper)} of{" "}
-                {groupDigits(knownTotalRows)} rows
+                {groupDigits(batchStart)} to {groupDigits(batchUpper)} of{" "}
+                {exactTotal === null && gridTotal !== null ? "~" : ""}
+                {groupDigits(exactTotal ?? gridTotal)} rows
               </Typography>
             </div>
             <div style={styleSheet.inlineTextField3}>
@@ -706,6 +837,7 @@ export default function Downloads(props: DownloadsProps): React.JSX.Element {
           style={styleSheet.button}
           onClick={handleDownloadClick}
           disabled={format === "delimitedColumn"}
+          {...unavailableWhileBusy}
         >
           Download
         </Button>
@@ -716,6 +848,7 @@ export default function Downloads(props: DownloadsProps): React.JSX.Element {
             format !== "json" &&
             format !== "xml"
           }
+          {...unavailableWhileBusy}
           style={styleSheet.button}
           onClick={handleCopyClick}
         >

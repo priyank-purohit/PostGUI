@@ -24,9 +24,10 @@
  */
 import { CancelledError, QueryClient } from "@tanstack/react-query";
 
-import { isAborted } from "./errors";
+import { failureOf, isAborted } from "./errors";
 
 import { fetchRows, type FetchRowsOptions, type RowsResult } from "./client";
+import type { TableRow } from "./schemas";
 
 /**
  * `retry: false` is deliberate. The default three retries with backoff would turn
@@ -48,6 +49,8 @@ export const queryClient = new QueryClient({
 
 type TokenKey = string | null;
 
+type RowOptions = Omit<FetchRowsOptions, "signal">;
+
 function token(value: string | null | undefined): TokenKey {
   return value === undefined || value === "" ? null : value;
 }
@@ -62,7 +65,16 @@ export const postgrestKeys = {
     ["postgrest", baseUrl, "foreign_keys", token(jwt)] as const,
   primaryKeys: (baseUrl: string, jwt: string | null | undefined) =>
     ["postgrest", baseUrl, "primary_keys", token(jwt)] as const,
-  rows: (url: string) => ["postgrest", "rows", url] as const,
+  /** Everything that can change the answer, not the address alone. See `queryRows`. */
+  rows: (url: string, options: RowOptions = {}) =>
+    [
+      "postgrest",
+      "rows",
+      url,
+      token(options.token),
+      options.exactCount === true ? "exact" : "estimated",
+      options.range ?? null,
+    ] as const,
 };
 
 /*
@@ -76,17 +88,77 @@ export const postgrestKeys = {
 /**
  * Rows are `staleTime: 0`: pressing Submit twice must ask the server twice, because the
  * point of the query builder is to see what is in the database *now*. The cache entry
- * still exists, which is what makes `cancelRowQuery` able to abort an in-flight request.
+ * still exists, which is what makes `cancelRowQueries` able to abort an in-flight request.
+ *
+ * It is also what a second, identical request joins while the first is in flight, so
+ * everything that makes two requests different is in the key. It was the address alone
+ * until two batches of one table, which differ in their `Range` header only, turned out to
+ * share an answer: the second was saved under its own name with the first one's rows.
+ *
+ * A batch is dropped as soon as it has been handed over. Each has an entry of its own, up
+ * to 250,000 rows long, and nothing reads it again.
  */
 export function queryRows(
   url: string,
-  options: Omit<FetchRowsOptions, "signal"> = {}
+  options: RowOptions = {}
 ): Promise<RowsResult> {
   return queryClient.query({
-    queryKey: postgrestKeys.rows(url),
+    queryKey: postgrestKeys.rows(url, options),
     queryFn: ({ signal }) => fetchRows(url, { ...options, signal }),
     staleTime: 0,
+    ...(typeof options.range === "string" ? { gcTime: 0 } : {}),
   });
+}
+
+/** What follows the slash in `Content-Range` (`0-9/200`), or `null` if it is no number. */
+function totalIn(contentRange: string | null): number | null {
+  const total = /\/(\d+)$/.exec(contentRange ?? "")?.[1];
+  return total === undefined ? null : Number(total);
+}
+
+export interface RowBatch {
+  rows: TableRow[];
+  /** How many rows the query matches, counted. `null` if the server did not say. */
+  total: number | null;
+}
+
+/**
+ * `size` rows of a query, starting at row `start`, for a batch download.
+ *
+ * It always asks for a whole batch and lets the server stop at the last row. Whoever calls
+ * this may know a total, but that can be an estimate or a minute old, and a range cut short
+ * to fit it leaves rows out without saying so.
+ *
+ * A batch that starts after the last row is an answer and not a failure: no rows, and the
+ * real total, which PostgREST sends along with its 416.
+ *
+ * **`Range` only works on a GET.** PostgREST 11 made it RFC 9110-conformant, and `fetchRows`
+ * issues a GET; batch 4a verified the whole contract against v16.3. Do not move this onto a
+ * POST to carry a longer query.
+ */
+export async function queryRowBatch(
+  url: string,
+  batch: { start: number; size: number; token: string | null }
+): Promise<RowBatch> {
+  const { start, size, token: jwt } = batch;
+  try {
+    const { rows, contentRange } = await queryRows(url, {
+      token: jwt,
+      exactCount: true,
+      range: `${String(start)}-${String(start + size - 1)}`,
+    });
+    return { rows, total: totalIn(contentRange) };
+  } catch (error) {
+    const failure = failureOf(error);
+    const total =
+      failure?.kind === "http" && failure.status === 416
+        ? totalIn(failure.contentRange)
+        : null;
+    if (total === null || total > start) {
+      throw error;
+    }
+    return { rows: [], total };
+  }
 }
 
 /**

@@ -519,7 +519,7 @@ export function RightPane(props: RightPaneProps): React.ReactElement {
   /**
    * Re-reads the rows on screen. `DataTable` calls it once every write in a Submit has
    * settled -- batch 4a's Finding 3b, which is why invalidating comes first: the cache
-   * key is the URL, so without it the re-read could be served the entry the write just
+   * key is the request, so without it the re-read could be served the entry the write just
    * made wrong.
    */
   const refreshRows = useCallback(() => {
@@ -714,7 +714,11 @@ export function RightPane(props: RightPaneProps): React.ReactElement {
               data={shownRows}
               columnFields={fields}
               url={url}
-              totalRows={view.table === table ? view.total : null}
+              // The batch download counts on these. An empty answer is a count too, of 0.
+              totalRows={
+                view.table !== table ? null : view.shown === 0 ? 0 : view.total
+              }
+              totalIsEstimate={view.totalIsEstimate && view.shown !== 0}
               insertNewRow={insertNewRow}
               refreshRows={refreshRows}
               noDataText={noDataText}
