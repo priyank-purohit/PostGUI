@@ -1,4 +1,5 @@
-import React, { Component, createRef } from "react";
+import type React from "react";
+import { Children, cloneElement, useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
 import Circles from "./Circles";
@@ -34,10 +35,11 @@ import Circles from "./Circles";
  *
  * Batch 10 typed it and dropped `propTypes`. React 19 removed `propTypes` checking from
  * the runtime, so the block that used to sit at the bottom of this file documented a
- * contract nothing enforced; `FeatureDiscoveryPromptProps` enforces it. Still a class:
- * it owns a portal container, two refs and an imperative call into a child, and the
- * `componentDidUpdate` below is a side effect on a child instance rather than derived
- * state.
+ * contract nothing enforced; `FeatureDiscoveryPromptProps` enforces it.
+ *
+ * Batch 16 made it a function component. The class held a ref to the `Circles` instance
+ * and called `open()` and `close()` on it from `componentDidUpdate`. `open` is an
+ * ordinary prop of `Circles` now, and `Circles` decides what a change of it means.
  */
 
 /**
@@ -54,9 +56,12 @@ type FeaturedChild = React.ReactElement<{
 }>;
 
 export interface FeatureDiscoveryPromptProps {
-  /** Defines if the prompt is visible. */
+  /**
+   * Defines if the prompt is visible. Only a *change* opens it: a prompt mounted with
+   * `open` already true stays closed. See `Circles`.
+   */
   open: boolean;
-  /** Fired when the prompt is visible and clicked. */
+  /** Fired on Escape while the prompt is open, and on any mousedown outside it. */
   onClose: () => void;
   /** The node which will be featured. */
   children: FeaturedChild;
@@ -72,105 +77,86 @@ export interface FeatureDiscoveryPromptProps {
   customPaddingLeft?: number;
 }
 
-interface FeatureDiscoveryPromptState {
-  /**
-   * `null` until the portal container exists. The container can only be created in
-   * `componentDidMount`, and `createPortal` needs it at render time, so the first
-   * render draws the child alone and the second adds the circles.
-   */
-  portalContainer: Nullable<HTMLDivElement>;
+/** The container a prompt's portal renders into, not yet in the document. */
+function createPortalContainer(): HTMLDivElement {
+  const portal = document.createElement("div");
+  portal.style.position = "fixed";
+  portal.style.zIndex = "1";
+  portal.style.top = "0";
+  portal.style.left = "0";
+  return portal;
 }
 
-export default class FeatureDiscoveryPrompt extends Component<
-  FeatureDiscoveryPromptProps,
-  FeatureDiscoveryPromptState
-> {
-  /** The DOM node of the child being featured; `Circles` measures it. */
-  private anchorRef = createRef<HTMLElement>();
-  /** The `Circles` instance, for the imperative open()/close() below. */
-  private circlesRef = createRef<Circles>();
-  /** The detached container this component's portal renders into. */
-  private portal: Nullable<HTMLDivElement> = null;
-
-  state: FeatureDiscoveryPromptState = { portalContainer: null };
-
-  componentDidMount(): void {
-    const portal = document.createElement("div");
-    portal.style.position = "fixed";
-    portal.style.zIndex = "1";
-    portal.style.top = "0";
-    portal.style.left = "0";
-    document.body.appendChild(portal);
-    this.portal = portal;
-    this.setState({ portalContainer: portal });
-  }
-
-  componentWillUnmount(): void {
-    if (this.portal !== null) {
-      this.portal.remove();
-      this.portal = null;
-    }
-  }
+export default function FeatureDiscoveryPrompt(
+  props: FeatureDiscoveryPromptProps
+): React.ReactElement {
+  const {
+    backgroundColor,
+    children,
+    customPaddingLeft,
+    description,
+    onClose,
+    opacity,
+    open,
+    subtractFromTopPos,
+    title,
+  } = props;
 
   /**
-   * Was `componentWillReceiveProps`. The work here is a side effect on a child instance,
-   * not derived state, so `componentDidUpdate` is the correct home for it: React's own
-   * migration guidance sends `getDerivedStateFromProps` only the cases that compute
-   * state, and this computes none.
+   * The DOM node of the child being featured; `Circles` measures it.
    *
-   * `prevProps.open` replaces the old `this.props.open`, and `this.props.open` replaces
-   * `nextProps.open` -- the same comparison read from the other side of the render.
+   * State, and the setter is the callback ref. A ref object cannot be handed to
+   * `cloneElement` from a render body: `react-hooks/refs` reports that the call may read
+   * it, and it reports a callback that writes one the same way. It is a fair complaint,
+   * because nothing would render again when the node arrived.
    */
-  componentDidUpdate(prevProps: FeatureDiscoveryPromptProps): void {
-    const circles = this.circlesRef.current;
-    if (circles === null) {
-      return;
-    }
-    if (this.props.open && !prevProps.open) {
-      circles.open();
-    } else if (!this.props.open && prevProps.open) {
-      circles.close();
-    }
-  }
+  const [anchor, setAnchor] = useState<Nullable<HTMLElement>>(null);
 
-  render(): React.ReactElement {
-    const child = React.Children.only(this.props.children);
-    const { portalContainer } = this.state;
-    const childStyle = child.props.style;
+  /**
+   * Created once, and attached by the effect. StrictMode calls the initialiser twice and
+   * discards one result, which costs nothing because neither is in the document yet; the
+   * effect's cleanup is what keeps StrictMode's second mount from leaving a second one.
+   */
+  const [portalContainer] = useState(createPortalContainer);
+  useLayoutEffect(() => {
+    document.body.appendChild(portalContainer);
+    return () => {
+      portalContainer.remove();
+    };
+  }, [portalContainer]);
 
-    const featured = React.cloneElement(child, {
-      // Replaces `findDOMNode(this.props.element)` inside Circles, which React 18
-      // reported twice over and React 19 removed altogether.
-      ref: this.anchorRef,
-      style: {
-        ...childStyle,
-        position:
-          childStyle?.position != null && childStyle.position !== "static"
-            ? childStyle.position
-            : "relative",
-        zIndex: this.props.open ? 2 : 1,
-      },
-    });
+  const child = Children.only(children);
+  const childStyle = child.props.style;
 
-    return (
-      <>
-        {featured}
-        {portalContainer !== null &&
-          createPortal(
-            <Circles
-              anchorRef={this.anchorRef}
-              backgroundColor={this.props.backgroundColor}
-              customPaddingLeft={this.props.customPaddingLeft}
-              description={this.props.description}
-              onClose={this.props.onClose}
-              opacity={this.props.opacity}
-              ref={this.circlesRef}
-              subtractFromTopPos={this.props.subtractFromTopPos}
-              title={this.props.title}
-            />,
-            portalContainer
-          )}
-      </>
-    );
-  }
+  const featured = cloneElement(child, {
+    ref: setAnchor,
+    style: {
+      ...childStyle,
+      position:
+        childStyle?.position != null && childStyle.position !== "static"
+          ? childStyle.position
+          : "relative",
+      zIndex: open ? 2 : 1,
+    },
+  });
+
+  return (
+    <>
+      {featured}
+      {createPortal(
+        <Circles
+          anchor={anchor}
+          backgroundColor={backgroundColor}
+          customPaddingLeft={customPaddingLeft}
+          description={description}
+          onClose={onClose}
+          opacity={opacity}
+          open={open}
+          subtractFromTopPos={subtractFromTopPos}
+          title={title}
+        />,
+        portalContainer
+      )}
+    </>
+  );
 }
