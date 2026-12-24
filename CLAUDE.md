@@ -1,6 +1,6 @@
 # PostGUI
 
-React 19 single-page app (Vite 7, pnpm, MUI 7, TypeScript throughout) that front-ends any PostgreSQL
+React 19 single-page app (Vite 7, pnpm, MUI 9, TypeScript throughout) that front-ends any PostgreSQL
 database via a PostgREST API. Dormant since ~2019; now being revived.
 
 ## Branch policy
@@ -107,6 +107,16 @@ It runs in CI ahead of lint, test and build. Run it yourself whenever you touch 
 (This replaces a worse situation. CRA 3.x ran `fork-ts-checker-webpack-plugin` in a worker
 that died on modern Node, so the build parked at `Files successfully emitted, waiting for
 typecheck results...` forever and type errors were silently never reported at all.)
+
+**In a worktree under `.claude/worktrees/`, a clean typecheck does not prove an import
+exists.** Node module resolution walks up, so a package this checkout does not have is found
+in the main checkout's `node_modules` instead. Batch 15 hit it: MUI 9 had removed an icon,
+the build failed, and `tsc` said nothing because it was reading MUI 7 from next door. After
+changing a dependency, this has to print nothing:
+
+```bash
+pnpm exec tsc --noEmit --listFiles | grep '^/' | grep -v "^$(pwd)/"
+```
 
 `tsconfig.json` is `strict` with `noUncheckedIndexedAccess`. `allowJs` and `checkJs` are
 gone — batch 10 converted the last eleven `.js` files, so there is no unchecked JavaScript
@@ -216,7 +226,7 @@ pnpm test               # vitest run
 pnpm test:watch         # vitest
 ```
 
-Vitest with jsdom, configured in the `test` block of `vite.config.ts`. **22 files, 268
+Vitest with jsdom, configured in the `test` block of `vite.config.ts`. **22 files, 271
 tests** -- and a separate Playwright suite, `pnpm test:e2e`, which is described further down.
 The Vitest suite needs no backend and the Playwright one needs nothing else:
 render smoke tests for `App`, `LeftPane`, `RightPane` and `LoginDialog`, batch 6's
@@ -588,10 +598,10 @@ be linked to.
   protection was a `try/catch` that swallowed the quota error, so a long-lived install
   stopped recording and never said so.
 
-## MUI 7, and the theme that exists only to pin v4's defaults
+## MUI 9, and the theme that exists only to pin old defaults
 
-Batch 5 replaced Material-UI v4 with `@mui/material` 7 on emotion. Three things about the
-result are easy to misread:
+Batch 5 replaced Material-UI v4 with `@mui/material` 7 on emotion, and batch 15 moved it to
+9 (there is no 8). Three things about the result are easy to misread:
 
 - **There is no JSS, and there never was any application JSS.** The batch brief expected a
   `makeStyles`/`withStyles` → `sx`/`styled` conversion; the tree contains neither, and
@@ -622,9 +632,22 @@ documented upstream behaviour:
   to the dialog paper after mount and defeated it, so the login dialog's email field and
   the New Row dialog's Submit button have both started focusing on open.
 
-MUI's `latest` is 9.x. This project is deliberately on 7, which is what ADR 0001 names and
-what `@mui/x-data-grid` accepts (`^7.3.0 || ^9.0.0`). v7 → v9 is a small follow-up; v4 → v7
-was not.
+**A MUI upgrade can change the appearance without failing anything.** v9 did it twice, and
+both are pinned in the theme and read back as computed style by `src/App.test.tsx`:
+
+- v9 removed the `styleOverrides` keys `outlinedSecondary` and `textSecondary`, which
+  carried batch 11's contrast fix. MUI ignores a key it does not know, and `pnpm build` does
+  not type-check, so the build passed with the fix gone. The overrides are `root.variants`
+  now, matching on the props. The codemods do not touch theme keys.
+- v9 narrowed `ListItemIcon` from 56px to 36px, which moves the whole schema tree.
+  `MuiListItemIcon` pins 56.
+
+**The browsers MUI supports are now Chrome 117, Edge 121, Firefox 121 and Safari 17**, and
+that is this application's floor too (MUI 7's was Chrome 109, Firefox 115 and Safari 15.4).
+Nothing checks it and nothing refuses an older browser. Vite's own target is lower
+(Safari 16, Chrome 107), so do not read the floor off the build.
+
+`@mui/material` and `@mui/icons-material` move together: the icons peer on the same version.
 
 ## Backend: offline by default, or run it locally
 
@@ -664,16 +687,17 @@ captured on `origin/v2` in 2021, not this stack. Details in the `backend-dev` sk
 
 Batch 11 split the bundle and put a budget in the build so it cannot silently grow back.
 
-- **Two `lazy()` boundaries, both in `RightPane.tsx`**: `./DataTable` (the grid, 545 kB of
+- **Two `lazy()` boundaries, both in `RightPane.tsx`**: `./DataTable` (the grid, 546 kB of
   chunk) and `./QueryBuilderPane` (the builder, 130 kB plus a 23 kB stylesheet). They are
   where the weight is. A route-level split would buy nothing -- every address in
   `router.tsx` resolves to the same three-pane shell and this pane is inside all of them.
 - **`ChunkPlaceholder.tsx` is the `<Suspense>` fallback.** It reserves the height its call
   site passes so the card does not collapse and jump, and it is a `role="status"`
   `aria-live` region so the swap is not silent to a screen reader.
-- **The numbers.** Initial load (what `dist/index.html` references) is **828.16 kB raw /
-  260.04 kB gzipped**; total shipped is 1,534.83 kB / 471.69 kB. Batch 10 shipped 1,574.76
-  kB / 483.92 kB in a single chunk, all of it blocking first paint.
+- **The numbers.** Initial load (what `dist/index.html` references) is **842.57 kB raw /
+  267.08 kB gzipped**; total shipped is 1,552.41 kB / 479.70 kB. MUI 9 added 7.04 and
+  8.01 kB gzipped to the two. Batch 10 shipped 1,574.76 kB / 483.92 kB in a single chunk,
+  all of it blocking first paint.
 - **The budget is a Vite plugin**, `BUNDLE_BUDGET` in `vite.config.ts`, enforced in
   `closeBundle`. It measures the *initial load* the way a browser experiences it, not the
   size of `dist/` -- counting a lazily-imported chunk would make a split look like a

@@ -206,6 +206,10 @@ a JWT minted by the target database's own `login()` function and every request g
 → PostgREST, so there is nothing for a server of ours to do. See
 [ADR 0002](docs/adr/0002-deployment.md) for the reasoning and the alternatives.
 
+Your visitors need Chrome 117, Edge 121, Firefox 121 or Safari 17, or anything newer. Those
+are the oldest browsers the component library supports. An older one is not turned away, but
+nobody has tested it.
+
 ### The supported way: the Docker image
 
 ```bash

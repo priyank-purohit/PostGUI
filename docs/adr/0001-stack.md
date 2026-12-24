@@ -81,6 +81,10 @@ taking the grid from the same vendor collapses two migrations into one and remov
 dependency rather than swapping it. The MIT tier covers what PostGUI actually uses:
 sorting, filtering, column visibility, pagination, and cell editing.
 
+> **Update, 2026-12-23 (batch 15).** MUI moved from 7 to 9. The decision stands; only the
+> version changed. It raises the supported browsers to Chrome 117, Edge 121, Firefox 121 and
+> Safari 17.
+
 Also retired here: jQuery-QueryBuilder, replaced by `react-querybuilder` with the
 `@react-querybuilder/material` adapter. It is currently loaded from a CDN `<script>` in
 `public/index.html` and reached through `window.$`, which means the app is not importable

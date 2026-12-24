@@ -192,7 +192,7 @@ def main() -> int:
         <div><b>Repository</b> ~/Code/github/PostGUI</div>
         <div><b>Branch</b> modernization</div>
         <div><b>Generated</b> {today}</div>
-        <div><b>Scope</b> Create React App 3.4.1 / React 16 / Material-UI v4 &rarr; Vite / React 19 / MUI v7</div>
+        <div><b>Scope</b> Create React App 3.4.1 / React 16 / Material-UI v4 &rarr; Vite / React 19 / MUI v9</div>
       </div>
     </div>
     <h1>Programme overview</h1>
