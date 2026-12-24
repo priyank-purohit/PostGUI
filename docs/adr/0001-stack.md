@@ -126,6 +126,15 @@ correctness; Biome for formatting, where speed is the whole point and type infor
 irrelevant. We accept running two tools rather than one. The decision is revisitable if
 Biome ships type-aware linting.
 
+> **Update, 2026-12-24 (batch 20).** `pnpm typecheck` now runs on TypeScript 7. ESLint still
+> runs on TypeScript 6, because typescript-eslint supports nothing above 6.0. Both are
+> installed, the way the TypeScript team documents: `@typescript/native` is TypeScript 7 and
+> provides `tsc`, and `typescript` is `@typescript/typescript6`, which provides the 6.0 API and
+> `tsc6`. Go back to one version when typescript-eslint's stable releases accept TypeScript 7
+> ([#10940](https://github.com/typescript-eslint/typescript-eslint/issues/10940)). Its current
+> TypeScript 7 backend is experimental and rejects `allowDefaultProject`, which
+> `eslint.config.js` uses.
+
 ### 6. Ban `as` type assertions, with a machine-enforced escape hatch.
 
 A type assertion is a `any` by another name: it silences the checker at exactly the
