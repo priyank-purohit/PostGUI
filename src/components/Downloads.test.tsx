@@ -495,6 +495,79 @@ describe("Copy", () => {
   });
 });
 
+const nameField = (): string =>
+  screen.getByRole<HTMLInputElement>("textbox", { name: /File name/ }).value;
+
+/** The value of the format that is selected, whether or not its button is visible. */
+const formatChosen = (): string | undefined =>
+  screen
+    .getAllByRole<HTMLInputElement>("radio", { hidden: true })
+    .find((radio) => radio.checked)?.value;
+
+/**
+ * FASTA needs a sequence column, and `config.json` names `seq` as one. Without it the pane
+ * used to stay on a format that was not on offer any more, and saved the text `undefined`
+ * for every sequence.
+ */
+describe("FASTA", () => {
+  const GENES: Partial<DownloadsProps> = {
+    table: "gene",
+    columns: ["gene_id", "seq"],
+    data: [{ gene_id: 1, seq: "ACGT" }],
+    url: `${API_URL}/gene?limit=10`,
+  };
+  const FASTA_NOTE = "Note: FASTA header is composed from visible columns";
+
+  it("saves the sequence column", async () => {
+    renderPane(GENES);
+    choose("FASTA File");
+    expect(screen.getByText(FASTA_NOTE)).toBeDefined();
+    press("Download");
+    await waitFor(() => {
+      expect(saved).toHaveLength(1);
+    });
+    expect(saved[0]?.name).toBe("gene-limit-10.fasta");
+    expect(await readBlob(saved[0]?.blob ?? new Blob())).toBe(">1\nACGT\n");
+  });
+
+  it.each<[string, Partial<DownloadsProps>, string, string]>([
+    [
+      "the sequence column is hidden",
+      { ...GENES, columns: ["gene_id"] },
+      "gene-limit-10-header.csv",
+      '"gene_id"\n1',
+    ],
+    [
+      "a table without one is selected",
+      {},
+      "actor-limit-10-header.csv",
+      '"actor_id","first_name","last_name"\n1,"PENELOPE","GUINESS"\n2,"NICK",',
+    ],
+  ])("goes back to the default format when %s", async (_, next, name, text) => {
+    const show = renderPane(GENES);
+    choose("FASTA File");
+    fireEvent.change(screen.getByRole("textbox", { name: /File name/ }), {
+      target: { value: "genes.fasta" },
+    });
+
+    show(next);
+
+    expect(formatChosen()).toBe("delimited");
+    expect(screen.queryByText(FASTA_NOTE)).toBeNull();
+    expect(nameField()).toBe(name);
+    press("Download");
+    await waitFor(() => {
+      expect(saved).toHaveLength(1);
+    });
+    expect(saved[0]?.name).toBe(name);
+    expect(await readBlob(saved[0]?.blob ?? new Blob())).toBe(text);
+
+    // And it does not come back by itself with the column.
+    show(GENES);
+    expect(formatChosen()).toBe("delimited");
+  });
+});
+
 /** The column the picker names. */
 const columnPicked = (): string | null | undefined =>
   screen.getByText("Choose a column").nextElementSibling?.textContent;

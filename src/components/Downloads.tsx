@@ -222,6 +222,16 @@ export default function Downloads(props: DownloadsProps): React.JSX.Element {
   }, [columns]);
 
   /**
+   * Without a sequence column there is no FASTA to write, and the option is hidden. So the
+   * format goes back to the default, as if the user had picked it, and like every change of
+   * format that clears a name that was typed for the old one.
+   */
+  if (format === "fasta" && sequenceColumn === null) {
+    setFormat("delimited");
+    setFileNameCustom("");
+  }
+
+  /**
    * A choice is forgotten as soon as its column is not on offer any more, because it was
    * hidden or because another table was selected. It is not kept for when the column comes
    * back: the picker has named the first column since, and a choice from some tables ago
