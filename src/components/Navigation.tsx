@@ -20,7 +20,7 @@
  * lint rules name `purity`, and the reason a component can be called twice under
  * StrictMode without anybody noticing that it does.
  */
-import HelpIcon from "@mui/icons-material/HelpOutline";
+import HelpIcon from "@mui/icons-material/HelpOutlineOutlined";
 import HistoryIcon from "@mui/icons-material/History";
 import MenuIcon from "@mui/icons-material/Menu";
 import SearchIcon from "@mui/icons-material/Search";
@@ -209,8 +209,8 @@ export default function Navigation(props: NavigationProps): React.ReactElement {
         <Typography
           variant="h6"
           component="h1"
-          color="inherit"
           style={styleSheet.dbTitleFlex}
+          sx={{ color: "inherit" }}
         >
           {dbTitle}
         </Typography>
@@ -322,7 +322,7 @@ export default function Navigation(props: NavigationProps): React.ReactElement {
             variant="contained"
             style={styleSheet.rightIconsFlex}
             /*
-              ...and the comment above is only three quarters true on MUI 7. v4's
+              ...and the comment above is only three quarters true since MUI 7. v4's
               `default` was grey[300] with *dark* contrast text; MUI 7's `colorInherit`
               resolves the foreground to `inherit`, which inside an AppBar is white. So
               this button has been rendering white-on-#e0e0e0 -- 1.32:1, the worst

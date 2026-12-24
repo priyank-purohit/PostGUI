@@ -1,4 +1,5 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
 
 // Was `import App from "./App"` -- a path that has never existed. The file is
 // `src/components/App.tsx`, so this test threw "Cannot find module" on every run
@@ -66,4 +67,54 @@ it("names no component in React's legacy-lifecycle warning", async () => {
   );
   expect(offendingComponents()).toEqual(["CanaryComponent"]);
   resetLifecycleWarnings();
+});
+
+/**
+ * What the theme in `App.tsx` pins, read back as computed style.
+ *
+ * An upgrade can undo any of these without a word. MUI ignores a `styleOverrides` key it no
+ * longer has, Vite does not type-check, and a changed default is not an error anywhere. MUI
+ * 9 did both: it dropped the two keys behind the colours and narrowed the icon column. The
+ * colours are also covered by `e2e/a11y.spec.ts`, which needs a database; the icon column
+ * is covered by nothing else.
+ *
+ * jsdom applies emotion's stylesheet, so these read what the cascade resolved to rather
+ * than what the theme object says.
+ */
+describe("the theme still reaches the components it pins", () => {
+  /** `pink.A700`, 5.79:1 on white. MUI's own choice, `pink.A400`, is 4.18:1 and fails AA. */
+  const SECONDARY_DARK = "rgb(197, 17, 98)";
+
+  it("draws an outlined secondary Chip in secondary.dark", async () => {
+    await renderApp();
+
+    const label = await screen.findByText(/^Displaying /);
+    const chip = label.closest(".MuiChip-root");
+    if (chip === null) {
+      throw new Error("The row count is not in a Chip any more.");
+    }
+    expect(getComputedStyle(chip).color).toBe(SECONDARY_DARK);
+  });
+
+  it("draws a secondary text Button in secondary.dark", async () => {
+    await renderApp();
+    fireEvent.click(screen.getByRole("button", { name: "Login" }));
+
+    const submit = within(await screen.findByRole("dialog")).getByRole(
+      "button",
+      { name: "Login" }
+    );
+    expect(getComputedStyle(submit).color).toBe(SECONDARY_DARK);
+  });
+
+  it("keeps the schema tree's icon column 56px wide", async () => {
+    const { container } = await renderApp();
+    await screen.findAllByText("actor");
+
+    const widths = [...container.querySelectorAll(".MuiListItemIcon-root")].map(
+      (icon) => getComputedStyle(icon).minWidth
+    );
+    expect(widths.length).toBeGreaterThan(0);
+    expect(new Set(widths)).toEqual(new Set(["56px"]));
+  });
 });

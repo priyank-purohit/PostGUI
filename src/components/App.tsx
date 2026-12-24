@@ -114,20 +114,44 @@ const theme = createTheme({
      * same pink. Changing `secondary.main` itself was the alternative and is rejected:
      * it would repaint the FAB and stop matching `Navigation.tsx`'s hardcoded `pink[500]`
      * overlays, which is the exact trap the comment above this block is about.
+     *
+     * Both used to be one key each, `outlinedSecondary` and `textSecondary`. MUI 9 removed
+     * those. A `styleOverrides` key it does not know is a type error and nothing more: the
+     * build passes and the text goes back to 4.18:1. `root.variants` matches the same two
+     * props, and `src/App.test.tsx` reads the resulting colours back.
      */
     MuiChip: {
       styleOverrides: {
-        outlinedSecondary: ({ theme: t }) => ({
-          color: t.palette.secondary.dark,
-        }),
+        root: {
+          variants: [
+            {
+              props: { variant: "outlined", color: "secondary" },
+              style: ({ theme: t }) => ({ color: t.palette.secondary.dark }),
+            },
+          ],
+        },
       },
     },
     MuiButton: {
       defaultProps: { color: "inherit" },
       styleOverrides: {
-        textSecondary: ({ theme: t }) => ({ color: t.palette.secondary.dark }),
+        root: {
+          variants: [
+            {
+              props: { variant: "text", color: "secondary" },
+              style: ({ theme: t }) => ({ color: t.palette.secondary.dark }),
+            },
+          ],
+        },
       },
     },
+    /**
+     * The icon column of the schema tree. MUI 9 narrowed `ListItemIcon` from 56px, which it
+     * had been since v4, to 36px, and that moves every row of the left pane 20px sideways.
+     * Pinned for the same reason as the rest of this object: a dependency upgrade should
+     * not be what restyles the application. Delete it when somebody means to.
+     */
+    MuiListItemIcon: { styleOverrides: { root: { minWidth: 56 } } },
   },
 });
 

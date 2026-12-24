@@ -623,7 +623,7 @@ export function RightPane(props: RightPaneProps): React.ReactElement {
           Options
         </Typography>
 
-        <Grid container spacing={10} alignItems="center">
+        <Grid container spacing={10} sx={{ alignItems: "center" }}>
           <Grid size={{ sm: 10, md: 5 }}>
             <Tooltip
               title="Max limit is 250,000 rows. Use Batch Download option for more."

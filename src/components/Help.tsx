@@ -80,7 +80,11 @@ export default function Help(props: HelpProps): React.ReactElement {
             AppBar's own `color: black` below, so `inherit` reproduces the old result
             exactly.
           */}
-          <Typography variant="h6" color="inherit" style={styleSheet.flex}>
+          <Typography
+            variant="h6"
+            style={styleSheet.flex}
+            sx={{ color: "inherit" }}
+          >
             Help
           </Typography>
         </Toolbar>
