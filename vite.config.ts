@@ -227,6 +227,16 @@ function listAssets(dist: string): string[] {
     .map((name) => `assets/${name}`);
 }
 
+/**
+ * The port for both the dev server and `preview`: 8771 unless `POSTGUI_PORT` says
+ * otherwise. `playwright.config.ts` reads the same variable with the same three lines, so
+ * the suite cannot look for a server where this did not put one.
+ */
+const port = Number(process.env["POSTGUI_PORT"] ?? "8771");
+if (!Number.isInteger(port) || port < 1 || port > 65535) {
+  throw new Error("POSTGUI_PORT must be a port number between 1 and 65535.");
+}
+
 export default defineConfig({
   plugins: [
     react({
@@ -314,20 +324,21 @@ export default defineConfig({
    */
 
   server: {
-    // 8771 is the port every tool in this repo assumes: .claude/scripts/devserver.sh,
-    // the browser-test skill, and the screenshots in report/. strictPort makes a clash
-    // fail loudly instead of silently moving to 8772 and leaving the tooling pointed at
-    // a dead address.
+    // 8771 is the default every tool in this repo assumes: .claude/scripts/devserver.sh,
+    // the browser-test skill, and the screenshots in report/. A second worktree that needs
+    // a server of its own sets POSTGUI_PORT. strictPort makes a clash fail loudly instead
+    // of silently moving to the next port and leaving the tooling pointed at somebody
+    // else's server.
     // 127.0.0.1 explicitly: Vite's default host resolves to ::1 first, and every URL in
     // this repo's tooling and screenshots is written as http://127.0.0.1:8771.
     host: "127.0.0.1",
-    port: 8771,
+    port,
     strictPort: true,
   },
 
   preview: {
     host: "127.0.0.1",
-    port: 8771,
+    port,
     strictPort: true,
   },
 
