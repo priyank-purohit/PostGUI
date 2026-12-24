@@ -291,6 +291,52 @@ describe("xmlChunks", () => {
     );
   });
 
+  it("escapes the > of ]]>, which is the one place it is not allowed", () => {
+    expect(text(xmlChunks([{ v: "a]]>b > c ]] >" }], "e"))).toContain(
+      "<v>a]]&gt;b > c ]] ></v>"
+    );
+  });
+
+  it("writes a carriage return as &#13;, so that a parser gives it back", () => {
+    const xml = text(xmlChunks([{ v: "one\r\ntwo\tthree" }], "e"));
+    expect(xml).toContain("<v>one&#13;\ntwo\tthree</v>");
+    const parsed = new DOMParser().parseFromString(xml, "application/xml");
+    expect(parsed.querySelector("v")?.textContent).toBe("one\r\ntwo\tthree");
+  });
+
+  it.each([
+    ["U+0000", "\u0000"],
+    ["U+0001", "\u0001"],
+    ["U+000B", "\u000b"],
+    ["U+001F", "\u001f"],
+    ["U+D83D", "\ud83d"],
+    ["U+DE00", "\ude00"],
+    ["U+FFFE", "\ufffe"],
+    ["U+FFFF", "\uffff"],
+  ])("refuses %s, naming the column that holds it", (code, character) => {
+    const rows: TableRow[] = [{ id: 1, notes: `a${character}b` }];
+    expect(() => text(xmlChunks(rows, "t"))).toThrow(ExportError);
+    expect(() => text(xmlChunks(rows, "t"))).toThrow(
+      `The column "notes" holds a character that XML cannot represent (${code}), so this table cannot be exported as XML.`
+    );
+  });
+
+  it("names the column when the character is inside an array or an object", () => {
+    expect(() => text(xmlChunks([{ tags: ["a", "\u0001"] }], "t"))).toThrow(
+      'The column "tags" holds'
+    );
+    expect(() =>
+      text(xmlChunks([{ doc: { note: { by: "\u0001" } } }], "t"))
+    ).toThrow('The column "doc" holds');
+  });
+
+  it("leaves every character XML does allow as it is", () => {
+    const allowed = "\t\n ~\u007f\u0085\u2028\ud7ff\ue000\ufffd😀\u{10ffff}";
+    expect(text(xmlChunks([{ v: allowed }], "e"))).toContain(
+      `<v>${allowed}</v>`
+    );
+  });
+
   it("writes no trailing newline", () => {
     expect(text(xmlChunks(actors, "actor")).endsWith("</actor>")).toBe(true);
   });
@@ -359,6 +405,27 @@ describe("columnValues", () => {
     expect(columnValues(rows, "v", true)).toBe(
       'PENELOPE,"NICK WAHLBERG",42,null,'
     );
+  });
+
+  it("deduplicates arrays by what they copy as, not by identity", () => {
+    const lists: TableRow[] = [
+      { v: ["Trailers", "Commentaries"] },
+      { v: ["Trailers"] },
+      { v: ["Trailers", "Commentaries"] },
+      { v: ["Commentaries", "Trailers"] },
+      { v: null },
+      { v: ["Trailers"] },
+      { v: null },
+    ];
+    expect(columnValues(lists, "v", true)).toBe(
+      '"Trailers,Commentaries",Trailers,"Commentaries,Trailers",null'
+    );
+    expect(columnValues(lists, "v", false).match(/Trailers/g)).toHaveLength(5);
+  });
+
+  it("keeps one of two values that copy as the same word", () => {
+    const rowsOfBoth: TableRow[] = [{ v: "null" }, { v: null }, { v: "NULL" }];
+    expect(columnValues(rowsOfBoth, "v", true)).toBe("null,NULL");
   });
 
   /**
@@ -445,6 +512,51 @@ describe("exportFileName", () => {
         batchRange: { lower: 100000, upper: 200000, cap: 2500000 },
       })
     ).toBe("rental-limit-2500000-range-100000-200000-header.csv");
+  });
+
+  const csvName = (
+    url: string,
+    batchRange: { lower: number; upper: number; cap: number } | null = null
+  ): string =>
+    exportFileName({
+      url: `${databaseUrl}/${url}`,
+      databaseUrl,
+      format: "delimited",
+      delimiter: ",",
+      header: false,
+      batchRange,
+    });
+
+  it("reads the same whether or not the filter had to be encoded", () => {
+    // Thirteen characters as typed and fifteen encoded, which would collapse to (vals).
+    expect(csvName('city?and=(city.eq."A%26B")&limit=10')).toBe(
+      'city-and-(city.eq."A-B")-limit-10.csv'
+    );
+    expect(csvName('t?and=(v.eq."%2B %23%3D")&limit=10')).toBe(
+      't-and-(v.eq."+ #-")-limit-10.csv'
+    );
+    expect(csvName('t?and=(v.eq."9%2525")&limit=10')).toBe(
+      't-and-(v.eq."9%25")-limit-10.csv'
+    );
+  });
+
+  it("does not fail on a percent sign that is not an escape", () => {
+    expect(csvName("100%?and=(v.eq.%26)&limit=10")).toBe(
+      "100%-and-(v.eq.-)-limit-10.csv"
+    );
+    expect(csvName("t?and=(v.eq.%FF)&limit=10")).toBe(
+      "t-and-(v.eq.%FF)-limit-10.csv"
+    );
+  });
+
+  it("puts the batch range on the row limit and not on a filter that mentions one", () => {
+    expect(
+      csvName('t?and=(v.eq."limit%3D5")&limit=25000', {
+        lower: 0,
+        upper: 100000,
+        cap: 2500000,
+      })
+    ).toBe('t-and-(v.eq."limit-5")-limit-2500000-range-0-100000.csv');
   });
 
   it("names the copy-a-column format .txt", () => {

@@ -97,13 +97,15 @@ export const EMPTY_QUERY: Query = { combinator: "and", not: false, rules: [] };
  * How a rule's value is spelled in a PostgREST filter.
  *
  * - `none` -- the operator takes no value; the filter ends in the literal `null`.
- * - `plain` -- the value goes in as typed.
+ * - `plain` -- the value goes in as typed, and is wrapped in `"` only when PostgREST would
+ *   otherwise stop reading before the end of it.
  * - `quoted` -- as typed, wrapped in `"` when it contains a non-word character, which is
  *   how PostgREST is told that a comma or a parenthesis is data rather than syntax.
  * - `wildcards` -- `ilike`'s `*value*`, unless the user has placed a `*` themselves.
  *   Also quoted.
- * - `list` -- `in`'s parenthesised list: `(a,b,c)`.
- * - `set` -- a PostgreSQL array literal: `{a,b,c}`. The array operators take one.
+ * - `list` -- `in`'s parenthesised list: `(a,b,c)`. The user does any quoting.
+ * - `set` -- a PostgreSQL array literal: `{a,b,c}`. The array operators take one, and
+ *   the user does any quoting here too.
  */
 type ValueShape = "none" | "plain" | "quoted" | "wildcards" | "list" | "set";
 
@@ -465,8 +467,33 @@ export function isCompleteQuery(query: Query): boolean {
 /** PostgREST reads `,` `(` `)` and `.` as syntax, so a value carrying one is quoted. */
 const NON_WORD = /\W/;
 
-function quote(text: string): string {
-  return NON_WORD.test(text) ? '"' : "";
+/**
+ * Inside quotes, PostgREST takes the character after a `\` literally. Without the escape a
+ * `"` ends the value early, which makes PostgREST search for the quotes as well, and a `\`
+ * disappears. Both are silent: the answer is a 200 with the wrong rows.
+ */
+function quoted(text: string): string {
+  return `"${text.replace(/["\\]/g, "\\$&")}"`;
+}
+
+/** A whole value the user has quoted already: `"Smith, John"`. */
+const QUOTED_BY_HAND = /^"(?:[^"\\]|\\.)*"$/s;
+
+/**
+ * An unquoted value ends at the first `,` or `)`, and one that starts with `{` ends at the
+ * `}`. Everything else reads correctly as typed, so it is left as it is.
+ */
+function plain(text: string): string {
+  return /^\{|[,)]/.test(text) && !QUOTED_BY_HAND.test(text)
+    ? quoted(text)
+    : text;
+}
+
+/** The column names PostgREST reads without quotes. Its letters are Unicode's. */
+const BARE_NAME = /^[\p{L}\d_$]+(?:[ -][\p{L}\d_$]+)*$/u;
+
+function columnName(name: string): string {
+  return BARE_NAME.test(name) ? name : quoted(name);
 }
 
 function braced(text: string): string {
@@ -475,7 +502,7 @@ function braced(text: string): string {
 
 function ruleFilter(rule: QueryRule): string {
   const spec = specOf(rule.operator);
-  const prefix = `${rule.field}.${spec.postgrest}.`;
+  const prefix = `${columnName(rule.field)}.${spec.postgrest}.`;
   const text = valueText(rule.value);
 
   switch (spec.value) {
@@ -483,33 +510,58 @@ function ruleFilter(rule: QueryRule): string {
       return `${prefix}null`;
     case "list":
       return `${prefix}(${text})`;
-    case "set":
-      return `${prefix}${braced(text)}`;
+    case "set": {
+      const literal = braced(text);
+      // PostgREST reads `{a,b}` whole, commas included, unless there is a brace inside.
+      const nested = /[{}]/.test(literal.slice(1, -1));
+      return `${prefix}${nested ? quoted(literal) : literal}`;
+    }
     case "wildcards": {
       // One `*` on each side, unless the user has placed one -- verbatim from the 2019
       // code, and the reason `contains` can be used as a full `ilike` pattern.
       const star = text.includes("*") ? "" : "*";
-      const q = quote(text);
-      return `${prefix}${q}${star}${text}${star}${q}`;
+      // `\` is LIKE's own escape character, so finding one takes two.
+      const pattern = `${star}${text.replaceAll("\\", "\\\\")}${star}`;
+      return `${prefix}${NON_WORD.test(text) ? quoted(pattern) : pattern}`;
     }
-    case "quoted": {
-      const q = quote(text);
-      return `${prefix}${q}${text}${q}`;
-    }
+    case "quoted":
+      return `${prefix}${NON_WORD.test(text) ? quoted(text) : text}`;
     case "plain":
-      return `${prefix}${text}`;
+      return `${prefix}${plain(text)}`;
   }
 }
 
-function groupFilter(group: Query, top: boolean): string {
-  const not = group.not === true ? "not." : "";
-  // The outermost group is a query *parameter* (`and=(...)`); a nested one is a function
-  // call inside the parameter's value (`or(...)`). One `=` is the whole difference.
-  const head = `${not}${group.combinator}${top ? "=" : ""}`;
-  const parts = group.rules.map((node) =>
-    isGroup(node) ? groupFilter(node, false) : ruleFilter(node)
+/**
+ * The characters a query string cannot carry as themselves.
+ *
+ * `&`, `;` and `#` end the parameter -- PostgREST splits on `;` too -- `+` arrives as a
+ * space, `%` starts an escape, and `fetch` drops a tab or a line break. `=` would arrive
+ * intact; it is here so that the row limit is the only `limit=` in the URL, which is how
+ * the batch download finds it.
+ *
+ * Everything else is left to `fetch`, which encodes spaces, quotes and other alphabets by
+ * itself. So an ordinary filter still reads the way it always has, and a long pasted `in`
+ * list is not made longer by a `%2C` for every comma.
+ */
+const UNSAFE_IN_QUERY_STRING = /[%&;#+=\t\n\r]/g;
+
+function encoded(text: string): string {
+  return text.replace(UNSAFE_IN_QUERY_STRING, (character) =>
+    encodeURIComponent(character)
   );
-  return `${head}(${parts.join(",")})`;
+}
+
+function groupFilter(group: Query, top: boolean): string {
+  const head = `${group.not === true ? "not." : ""}${group.combinator}`;
+  const parts = group.rules
+    .map((node) =>
+      isGroup(node) ? groupFilter(node, false) : ruleFilter(node)
+    )
+    .join(",");
+  // The outermost group is a query *parameter* (`and=(...)`); a nested one is a function
+  // call inside the parameter's value (`or(...)`). So only the outermost is encoded, which
+  // is also what keeps anything from being encoded twice.
+  return top ? `${head}=${encoded(`(${parts})`)}` : `${head}(${parts})`;
 }
 
 /**
@@ -519,10 +571,13 @@ function groupFilter(group: Query, top: boolean): string {
  * and=(first_name.ilike.*PE*,or(last_name.eq.GUINESS,actor_id.gt.150))
  * ```
  *
- * This is `RightPane.recursiveRulesExtraction` moved out of the component, kept
- * character-for-character compatible with it, and given a type. Every URL the old code
- * produced for a given set of rules, this produces too -- which is checkable, because the
- * history pane is full of them.
+ * This is `RightPane.recursiveRulesExtraction` moved out of the component and given a
+ * type. An ordinary filter is still, character for character, the one the old code
+ * produced, and the tests pin it. The old code did not encode or escape anything, so a
+ * value with one of the characters named above did not reach the database as typed.
+ *
+ * The result is ready to go into a URL. Do not encode it again. `exportFileName` decodes
+ * it, because the URL is where a file's name comes from.
  */
 export function buildFilterParam(query: Query): Nullable<string> {
   return isCompleteQuery(query) ? groupFilter(query, true) : null;
