@@ -291,6 +291,52 @@ describe("xmlChunks", () => {
     );
   });
 
+  it("escapes the > of ]]>, which is the one place it is not allowed", () => {
+    expect(text(xmlChunks([{ v: "a]]>b > c ]] >" }], "e"))).toContain(
+      "<v>a]]&gt;b > c ]] ></v>"
+    );
+  });
+
+  it("writes a carriage return as &#13;, so that a parser gives it back", () => {
+    const xml = text(xmlChunks([{ v: "one\r\ntwo\tthree" }], "e"));
+    expect(xml).toContain("<v>one&#13;\ntwo\tthree</v>");
+    const parsed = new DOMParser().parseFromString(xml, "application/xml");
+    expect(parsed.querySelector("v")?.textContent).toBe("one\r\ntwo\tthree");
+  });
+
+  it.each([
+    ["U+0000", "\u0000"],
+    ["U+0001", "\u0001"],
+    ["U+000B", "\u000b"],
+    ["U+001F", "\u001f"],
+    ["U+D83D", "\ud83d"],
+    ["U+DE00", "\ude00"],
+    ["U+FFFE", "\ufffe"],
+    ["U+FFFF", "\uffff"],
+  ])("refuses %s, naming the column that holds it", (code, character) => {
+    const rows: TableRow[] = [{ id: 1, notes: `a${character}b` }];
+    expect(() => text(xmlChunks(rows, "t"))).toThrow(ExportError);
+    expect(() => text(xmlChunks(rows, "t"))).toThrow(
+      `The column "notes" holds a character that XML cannot represent (${code}), so this table cannot be exported as XML.`
+    );
+  });
+
+  it("names the column when the character is inside an array or an object", () => {
+    expect(() => text(xmlChunks([{ tags: ["a", "\u0001"] }], "t"))).toThrow(
+      'The column "tags" holds'
+    );
+    expect(() =>
+      text(xmlChunks([{ doc: { note: { by: "\u0001" } } }], "t"))
+    ).toThrow('The column "doc" holds');
+  });
+
+  it("leaves every character XML does allow as it is", () => {
+    const allowed = "\t\n ~\u007f\u0085\u2028\ud7ff\ue000\ufffd😀\u{10ffff}";
+    expect(text(xmlChunks([{ v: allowed }], "e"))).toContain(
+      `<v>${allowed}</v>`
+    );
+  });
+
   it("writes no trailing newline", () => {
     expect(text(xmlChunks(actors, "actor")).endsWith("</actor>")).toBe(true);
   });

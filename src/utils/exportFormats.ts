@@ -21,9 +21,11 @@
  * These functions reproduce the 2019 output exactly, quirks included, because a person
  * with a saved spreadsheet should not find that a column's quoting changed under them.
  * `exportFormats.test.ts` pins each quirk against a fixture captured from the real
- * libraries. Where the output deliberately differs it is named in the test and in
- * `report/batches/08-exports.md`; there are three such places and they are all failure
- * paths that used to produce nothing at all.
+ * libraries. Batch 8 differed from them in three places, all failure paths that used to
+ * produce nothing at all, and names them in the test and in `report/batches/08-exports.md`.
+ *
+ * XML differs in one more way: text that no parser could open, or that a parser would
+ * change, is escaped or refused. See `escapeXmlText` and `requireXmlText`.
  */
 import type { JsonValue, TableRow } from "../api/schemas";
 
@@ -155,13 +157,28 @@ export function* jsonChunks(rows: readonly TableRow[]): Generator<string> {
 const XML_INDENT = "    ";
 
 /**
- * `js2xmlparser` escapes exactly two characters in a text node, and `>` is not one of
- * them -- `&lt;BOB>` is what it wrote. That is legal XML (a bare `>` is only forbidden
- * inside `]]>`), so it is reproduced rather than "fixed", and the test pins it.
+ * `js2xmlparser` escaped exactly two characters in a text node, and `>` was not one of
+ * them -- `&lt;BOB>` is what it wrote. That is legal XML, so it is reproduced rather than
+ * "fixed", and the test pins it.
+ *
+ * The two it should have escaped and did not: the `>` of `]]>`, the one place a bare `>` is
+ * forbidden, and a carriage return, which a parser reads back as a line feed unless it is
+ * written as a character reference.
  */
 function escapeXmlText(text: string): string {
-  return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;");
+  return text
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll("]]>", "]]&gt;")
+    .replaceAll("\r", "&#13;");
 }
+
+/**
+ * Anything outside XML 1.0's `Char`: most control characters, half of a surrogate pair,
+ * U+FFFE and U+FFFF. A character reference to one is as illegal as the character itself.
+ */
+const NOT_XML_TEXT =
+  /[^\t\n\r\u{20}-\u{D7FF}\u{E000}-\u{FFFD}\u{10000}-\u{10FFFF}]/u;
 
 /**
  * The XML Name production, near enough: enough of it to reject the names that made
@@ -177,14 +194,31 @@ export class ExportError extends Error {
 }
 
 /**
+ * Refuses text XML has no way to hold, rather than writing a file that will not open or
+ * leaving the character out without a word.
+ */
+function requireXmlText(text: string, column: string): void {
+  const code = NOT_XML_TEXT.exec(text)?.[0].codePointAt(0);
+  if (code !== undefined) {
+    const name = `U+${code.toString(16).toUpperCase().padStart(4, "0")}`;
+    throw new ExportError(
+      `The column "${column}" holds a character that XML cannot represent (${name}), so this table cannot be exported as XML.`
+    );
+  }
+}
+
+/**
  * `null` becomes the text `null`, exactly as `js2xmlparser` rendered it -- not an empty
  * element, and not an omitted one. `String` is the right formatter rather than a
  * coincidence: the writer underneath did `"" + value`, and the two agree everywhere.
  */
 function xmlScalarText(
-  value: string | number | boolean | null | undefined
+  value: string | number | boolean | null | undefined,
+  column: string
 ): string {
-  return escapeXmlText(String(value));
+  const text = String(value);
+  requireXmlText(text, column);
+  return escapeXmlText(text);
 }
 
 /**
@@ -192,17 +226,21 @@ function xmlScalarText(
  * an array as repeated sibling elements under the parent's key, so `special_features`
  * with two entries becomes two `<special_features>` elements and an empty array becomes
  * no element at all.
+ *
+ * `column` is the column this value is in, or `null` for the row itself. Inside a `jsonb`
+ * value `name` is one of its keys, and an error has to name what the user can see.
  */
 function* xmlElement(
   name: string,
   value: JsonValue | undefined,
-  depth: number
+  depth: number,
+  column: string | null = null
 ): Generator<string> {
   const pad = XML_INDENT.repeat(depth);
 
   if (Array.isArray(value)) {
     for (const item of value) {
-      yield* xmlElement(name, item, depth);
+      yield* xmlElement(name, item, depth, column);
     }
     return;
   }
@@ -216,13 +254,13 @@ function* xmlElement(
     yield `${pad}<${name}>\n`;
     for (const [key, child] of entries) {
       requireXmlName(key);
-      yield* xmlElement(key, child, depth + 1);
+      yield* xmlElement(key, child, depth + 1, column ?? key);
     }
     yield `${pad}</${name}>\n`;
     return;
   }
 
-  const text = xmlScalarText(value);
+  const text = xmlScalarText(value, column ?? name);
   // `useSelfClosingTagIfEmpty` was on, so an empty string is `<f/>`, not `<f></f>`.
   yield text === ""
     ? `${pad}<${name}/>\n`
@@ -244,7 +282,7 @@ function requireXmlName(name: string): void {
  * `js2xmlparser`, used single quotes; the indent is four spaces for the same reason.
  * There is no trailing newline. An empty row set is `<table/>`.
  *
- * **The one deliberate behaviour change in this module is here.** `js2xmlparser`
+ * **Batch 8's one deliberate behaviour change in this module is here.** `js2xmlparser`
  * *threw* on a column name that is not a valid XML name, and `Downloads.js` caught the
  * throw in a `catch (err) { console.error(err) }` -- so the Download button did
  * nothing at all, with no message, for any table with such a column. The throw is kept,
