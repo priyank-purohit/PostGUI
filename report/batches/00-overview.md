@@ -13,9 +13,9 @@ configuration.
 
 ## Target stack, and what was delivered
 
-Every row was reached. Batches 1 to 11 were the programme; batches 12 to 19 are the follow-up
+Every row was reached. Batches 1 to 11 were the programme; batches 12 to 20 are the follow-up
 that closed most of what batch 11 left open. The versions below are the ones installed after
-batch 19.
+batch 20.
 
 | Concern | From (2019) | Planned | Delivered | Batch |
 | --- | --- | --- | --- | --- |
@@ -28,7 +28,7 @@ batch 19.
 | Data fetching | axios + axios-cancel | fetch + TanStack Query | **`fetch` + `AbortController` + TanStack Query 5.108.9** | 3, 4 |
 | Validation | none | Zod at the boundary | **Zod 4.6.7** — the PostgREST boundary, saved queries, the URL, `localStorage`, and the deployment config | 3, 7, 9, 11 |
 | Routing / state | ad-hoc state in `App.tsx` | TanStack Router, URL-as-state | **TanStack Router 1.171.0**, every view addressable | 9 |
-| Language | TypeScript 3.9, mixed with JS | strict, no `any`, no `as` | **TypeScript 6.0.3**, `strict` + `noUncheckedIndexedAccess`, no `.js` left in `src/`, zero `any`, zero `as` | 10, 14 |
+| Language | TypeScript 3.9, mixed with JS | strict, no `any`, no `as` | **TypeScript 7.1.2**, with 6.0.3 kept for the linter only, `strict` + `noUncheckedIndexedAccess`, no `.js` left in `src/`, zero `any`, zero `as` | 10, 14, 20 |
 | Unit tests | jest (one file that never ran) | Vitest | **Vitest 5.1.2 — 30 files, 352 tests** | 1–18 |
 | End-to-end | none | Playwright | **Playwright 1.66.1 — 33 tests against real PostgreSQL + PostgREST** | 11, 13, 17, 18 |
 | Lint | none (ESLint present but inert) | ESLint 9 + `strictTypeChecked` | **ESLint 10.17.0, `--max-warnings 0`**, one rule off with a written reason | 2, 10, 14 |
@@ -232,8 +232,10 @@ tree-wide Biome reformat was done just before them. What is left:
   feature videos, and left as it is by decision.
 - **Small faults kept as they were**, listed at the end of batch 16. They mostly concern a
   deployment with two databases.
-- **Upgrades held back on purpose:** Vite 8, `@vitejs/plugin-react` 6, TypeScript 7 and newer
+- **Upgrades held back on purpose:** Vite 8, `@vitejs/plugin-react` 6 and newer
   `react-querybuilder` releases. Batch 14 gives the reasons.
+- **ESLint still runs on TypeScript 6**, because typescript-eslint supports nothing newer. Type
+  checking moved to TypeScript 7 in batch 20.
 - **`zod`**, about 27 kB gzipped of the entry chunk.
 
 Nothing has been pushed.
