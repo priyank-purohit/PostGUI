@@ -13,9 +13,9 @@ configuration.
 
 ## Target stack, and what was delivered
 
-Every row was reached. Batches 1 to 11 were the programme; batches 12 to 21 are the follow-up
+Every row was reached. Batches 1 to 11 were the programme; batches 12 to 22 are the follow-up
 that closed most of what batch 11 left open. The versions below are the ones installed after
-batch 21.
+batch 22.
 
 | Concern | From (2019) | Planned | Delivered | Batch |
 | --- | --- | --- | --- | --- |
@@ -114,8 +114,9 @@ because nothing ran it.
 | --- | --- | --- |
 | before | 1 | 1 (broken) |
 | after batch 11, Vitest | 21 | 258 |
-| after batch 18, Vitest | 30 | **352** |
-| after, Playwright | 6 | **33** |
+| after batch 18, Vitest | 30 | 352 |
+| after batch 22, Vitest | 31 | **428** |
+| after batch 22, Playwright | 8 | **44** |
 
 Six of the unit tests are regression pins rather than coverage — they exist because a
 specific bug was found and must not come back. `App.test.tsx` reads React's captured
@@ -126,7 +127,7 @@ test run that never returned); `library.test.ts` pins the column-type mapping wh
 a white screen. The Playwright suite is the other half: a real browser, a real database, and
 the whole user path.
 
-Most of the 94 tests added since batch 11 pin what the last four class components did, and were
+Most of the 94 tests added between batches 11 and 18 pin what the last four class components did, and were
 passing against the classes before those were converted.
 
 ### Bundle: up for six batches, then down 46%
@@ -218,6 +219,9 @@ Batches 12 to 16 closed the dependency updates (30 security advisories before, n
 MUI 9, the component the React Compiler could not compile, and the class components. The
 tree-wide Biome reformat was done just before them. What is left:
 
+- **An edit or a delete can reach the wrong row** when the table's key is text with characters such
+  as `+` or `)`, or a whole number too large for a browser. There is no error. Batch 22 has the
+  proof. Fix this one before merging.
 - **Accessibility, in states the automated scan does not open.** The field for editing a grid
   cell has no label, which axe rates critical. The Help dialog has no name, the Downloads list
   has a button directly inside a `<ul>`, and an open menu sits outside every landmark. There has
@@ -226,7 +230,7 @@ tree-wide Biome reformat was done just before them. What is left:
   24 and 26; the first push is its first real run.
 - **No browser but Chromium has been tested.** MUI 9 supports Chrome 117, Edge 121, Firefox 121
   and Safari 17, and nothing refuses an older one.
-- **The eight `set-state-in-effect` sites**, a design change to how the address decides what is
+- **The seven `set-state-in-effect` sites**, a design change to how the address decides what is
   on screen rather than a cleanup. Batch 16 lists five reducer dispatches the rule cannot see.
 - **"Incomplete query" also appears when there are no filters at all.** Seen while recording the
   feature videos, and left as it is by decision.

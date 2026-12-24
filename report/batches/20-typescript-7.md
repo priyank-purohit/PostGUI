@@ -122,4 +122,4 @@ before. CI does that.
 - **No editor was opened.** `.vscode/settings.json` names no TypeScript version, so VS Code uses its
   own. `node_modules/typescript` no longer contains `tsserver.js`, so choosing the workspace's
   version there may not work.
-- **`CLAUDE.md` still describes the old hold.** The new wording is waiting for the owner's approval.
+- **`CLAUDE.md` still described the old hold** when this batch ended. Batch 22 corrected it.
