@@ -63,6 +63,13 @@ port and `strictPort` live in `vite.config.ts`, so `pnpm dev` and `devserver.sh`
 drift apart. `devserver.sh` exists for detached, scripted use — it writes a pid and a log
 under `.claude/.run/` and knows how to wait for a rebuild.
 
+**Several worktrees of this repository run on one machine, and the tooling assumes it**
+(batch 13). `POSTGUI_PORT` moves the dev server, `preview`, `devserver.sh` and the Playwright
+suite together; the default is 8771. `devserver.sh` only touches the server its own checkout
+started: `start` fails and names the holder when anything else has the port, and `stop`
+leaves that process alone. Before batch 13 `stop` killed whatever was on the port and `start`
+reported somebody else's server as its own.
+
 `pnpm build` writes `dist/`; `pnpm preview` serves it on the same port. `pnpm build` also
 enforces the bundle budget -- see "Code splitting" below -- so it fails when the initial load
 grows.
@@ -645,6 +652,13 @@ sample database, in Docker:
 Postgres is published on **5434**, not 5432, because this machine's d1g1t stacks bind
 5432. PostgREST must stay on 3001 — `src/data/config.json` hardcodes it.
 
+**There is one backend per machine, shared by every worktree.** `up` is safe from any of
+them, because it passes `--no-recreate`. The compose file bind-mounts `sql/`, whose path is
+different in every checkout, so without that flag an `up` from a second worktree recreates
+the database container under whoever is using it. The price is that `up` does not apply an
+edit to `docker-compose.yml`; `restart` does. `down`, `restart` and `reset` act on
+everybody's stack, so do not run them while other work is in progress.
+
 The stack runs **PostgREST v16.3 against PostgreSQL 18**, pinned in
 `.claude/backend/docker-compose.yml`. Batch 4a raised it from v12.2.3 and re-verified the
 whole contract — see `report/batches/04a-verification.md`.
@@ -692,19 +706,35 @@ Batch 11 split the bundle and put a budget in the build so it cannot silently gr
 
 ```bash
 .claude/scripts/backend.sh up     # PostgreSQL + PostgREST + pagila
-pnpm test:e2e                     # = pnpm build && playwright test
+.claude/scripts/e2e-gate.sh       # build, then the suite: one run at a time, no retries
+pnpm test:e2e                     # = pnpm build && playwright test, without the lock
 pnpm test:e2e:ui                  # the interactive runner
 ```
 
 29 tests in `e2e/`, added by batch 11 and wired into CI as a second job (the four gates run
 without a database; this one needs one).
 
+- **`e2e-gate.sh` is the run to trust.** Every checkout writes to the same database, and
+  `edit.spec.ts` inserts and deletes the same row in it, so two runs at once break each other
+  whatever ports they use. The script takes a machine-wide lock, waits up to 15 minutes for
+  it, and exits 75 if it never comes free. It also switches off the retry CI mode adds, so
+  an intermittent failure shows. Arguments go to Playwright: add `--repeat-each=5` for a
+  change to effects, lifecycles or request ordering, because batch 11's race between two row
+  requests appeared about one run in six.
+- **A run never uses a server it did not start.** If the port is taken it fails at once with
+  "already used". Until batch 13 it quietly tested whatever was there, which could be another
+  worktree's build. Stop the other server, or set `POSTGUI_PORT`.
 - **Against the production build, not the dev server.** `webServer` runs `pnpm preview` over
   `dist/`, which is the only way to exercise the `lazy()` chunks as Rollup emitted them.
   `pnpm test:e2e` builds first.
-- **`e2e/globalSetup.ts` checks the preconditions it cannot create** -- PostgREST answering
-  and `change_log` existing -- and fails with the command to run rather than letting a
-  missing backend surface as a selector timeout inside the first spec.
+- **`e2e/globalSetup.ts` checks the preconditions it cannot create** -- PostgREST answering,
+  `change_log` existing, and the first ten `actor` rows being 1 to 10 -- and fails with the
+  command to run rather than letting a missing backend surface as a selector timeout inside
+  the first spec. The third exists because the application asks for a preview with no
+  `order`: PostgreSQL answers in storage order, any `UPDATE` moves the row, and
+  `export.spec.ts` compares those ten rows byte for byte. So **do not edit pagila's own
+  `actor` rows on the shared database**, even to put the value back; insert a row of your own
+  and delete it.
 - **Serial, one worker.** `e2e/edit.spec.ts` writes to the shared database.
 - **`e2e/helpers.ts` navigates rather than clicks**, because batch 9 gave every view an
   address. The builder is driven by hand only in `query.spec.ts`, where it is what is under
@@ -719,6 +749,17 @@ without a database; this one needs one).
 - **Playwright's own bundled Chromium.** Never `channel: "chrome"` -- see the browser note
   at the bottom of this file. Each Playwright release wants its own build of it, so a bump
   needs `pnpm exec playwright install chromium` or every test fails at launch.
+
+## CI
+
+`.github/workflows/ci.yml` runs typecheck, lint, test and build on Node 24 and 26, and the
+end-to-end suite on Node 24.
+
+**It has never run on GitHub.** This branch is not pushed, so the first push is the first real
+run. What stands in for one is `report/batches/13-e2e-gate.md`: both jobs, on both Node
+versions, in clean containers of the Ubuntu release `ubuntu-latest` names, with pnpm and Node
+installed by the setup actions' own code. That report also lists what a container cannot
+show. When you change the workflow, run `actionlint` on it.
 
 ## Accessibility
 

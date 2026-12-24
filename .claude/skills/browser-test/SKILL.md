@@ -27,7 +27,16 @@ check could not run. Do not silently skip it.
 ### 1. Start the dev server
 
 ```bash
-.claude/scripts/devserver.sh start     # idempotent; returns once the server answers
+.claude/scripts/devserver.sh start     # returns once the server answers; safe to repeat
+```
+
+If another worktree has port 8771, `start` says so and exits 1. It never hands you that
+server, because you would be photographing somebody else's code. Take a port of your own, and
+use it in every URL below:
+
+```bash
+export POSTGUI_PORT=8772
+.claude/scripts/devserver.sh start     # -> http://127.0.0.1:8772
 ```
 
 Vite has no build step to wait for at startup — it transforms each module when the browser
@@ -117,11 +126,14 @@ Flag any new errors the change introduced.
 ## Expected offline noise — not regressions
 
 No PostgREST backend runs at `http://localhost:3001` by default, so a clean baseline still
-shows an empty schema tree, a `Foreign keys function does not exist in database` toast, and
+shows an empty schema tree, a `Cannot reach the database at http://localhost:3001/` toast, and
 failed XHRs to `localhost:3001`. Only report console/network errors that are *new* relative
 to the before shot.
 
 ## Housekeeping
+
+Run `.claude/scripts/devserver.sh stop` when you are done: a server left on 8771 makes the
+next end-to-end run refuse to start. `stop` only ever stops this checkout's own server.
 
 `.claude/screenshots/` and `.claude/.run/` are gitignored. Keep a task's before/after pair
 until the work is reviewed; delete stale slugs when starting unrelated work.

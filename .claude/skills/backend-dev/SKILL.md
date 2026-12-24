@@ -6,7 +6,7 @@ description: Start, stop, reset and inspect the local PostGUI backend — Postgr
 # Local backend (PostgreSQL + PostgREST)
 
 PostGUI is only a front end. Without a backend the UI loads but the schema tree is empty
-and a "Foreign keys function does not exist in database" toast appears. That is the
+and a "Cannot reach the database at http://localhost:3001/" toast appears. That is the
 expected *offline* state — not a bug. Start this stack whenever you need real data.
 
 ## Commands
@@ -14,7 +14,8 @@ expected *offline* state — not a bug. Start this stack whenever you need real 
 ```bash
 .claude/scripts/backend.sh up        # start (auto-starts Docker Desktop, fetches pagila)
 .claude/scripts/backend.sh status    # container state + endpoint probes
-.claude/scripts/backend.sh down      # stop, keep data
+.claude/scripts/backend.sh down      # remove the containers, keep the data
+.claude/scripts/backend.sh restart   # down, then up: applies an edit to docker-compose.yml
 .claude/scripts/backend.sh reset     # DROP the volume and re-run all init SQL
 .claude/scripts/backend.sh logs      # compose logs (add -f to follow)
 .claude/scripts/backend.sh psql      # interactive psql
@@ -24,6 +25,11 @@ expected *offline* state — not a bug. Start this stack whenever you need real 
 `up` is idempotent. **First run takes a few minutes** — it pulls two images, runs initdb,
 and loads ~3MB of pagila data. Later runs take seconds. `up` does not return until
 PostgREST answers, so it is safe to chain.
+
+**One stack per machine, shared by every worktree.** The container names, the ports and the
+volume are fixed, so a worktree does not get a backend of its own. `up` never recreates a
+container and is safe at any time, from any checkout. `down`, `restart` and `reset` take the
+stack away from everybody: check that no other work is using it first.
 
 ## What you get
 
@@ -164,6 +170,10 @@ rather than forgotten.
 - **Schema tree still empty** — confirm `config.json` `url` is `http://localhost:3001`.
 - **Edited a file in `sql/` and nothing changed** — initdb only runs on an empty volume.
   Use `reset`.
+- **Edited `docker-compose.yml` and nothing changed** — `up` leaves existing containers as
+  they are. Use `restart`.
+- **The end-to-end suite says the first ten `actor` rows are not 1 to 10** — somebody updated
+  one of them, which moves it. Run the `CLUSTER` command in the message.
 - **Login fails** — `reset`. The JWT secret is written at init; changing `JWT_SECRET`
   afterwards desynchronises Postgres and PostgREST.
 

@@ -5,8 +5,9 @@ description: Run the whole PostGUI stack locally — PostgreSQL, PostgREST and t
 
 # Run the full stack
 
-Three tiers, two scripts. Run them in this order; both are idempotent, so an already-running
-stack just re-verifies.
+Three tiers, two scripts. Run them in this order; both can be repeated, so an already-running
+stack just re-verifies. If `devserver.sh start` says another process has port 8771, that is
+usually another worktree: leave it alone and prefix the command with `POSTGUI_PORT=8772`.
 
 ```bash
 .claude/scripts/backend.sh up        # PostgreSQL 5434 + PostgREST 3001 (starts Docker if needed)
@@ -43,7 +44,8 @@ this machine.
 
 ```bash
 .claude/scripts/devserver.sh stop
-.claude/scripts/backend.sh down      # keeps data; `reset` drops the volume
+.claude/scripts/backend.sh down      # keeps data; `reset` drops the volume. Every worktree
+                                     # shares this backend, so only when nobody else needs it
 ```
 
 ## Notes
