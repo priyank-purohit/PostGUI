@@ -4,7 +4,7 @@
  * The schema tree owns none of the application's state and decides most of it: which table
  * is open, which columns it has and which of them are visible all leave this component
  * through callbacks. Batch 16 wrote these tests against `DbSchemaView` while it was still a
- * class, and then converted it without editing this file.
+ * class, and all but one of them pass on it. That one says so.
  *
  * The configuration below has a second database, which `src/data/config.json` does not, so
  * the path that switches between them is covered here and nowhere else.
@@ -484,6 +484,23 @@ describe("switching database", () => {
     await screen.findByText(/Cannot reach the database/);
     expect(columnButton(FIRST, columnsOf(FIRST)[0] ?? "")).toBeDefined();
     expect(screen.queryAllByTitle(/^Foreign Key to/)).toEqual([]);
+  });
+
+  /** The one test in this file that fails on the class, which cleared them after reading. */
+  it("draws the foreign keys again on coming back to a database already read", async () => {
+    const props = propsFor();
+    const { rerender } = render(tree(props));
+    await loaded();
+    const drawn = async (): Promise<void> => {
+      await waitFor(() => {
+        expect(screen.queryAllByTitle(/^Foreign Key to/)).not.toEqual([]);
+      });
+    };
+    await drawn();
+    rerender(tree({ ...props, dbIndex: 1 }));
+    await drawn();
+    rerender(tree(props));
+    await drawn();
   });
 
   /**
