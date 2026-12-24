@@ -365,6 +365,27 @@ describe("marking rows for deletion", () => {
   });
 });
 
+describe("marking several rows at once", () => {
+  it("a shift-click across a range is a bulk add too, and clears", () => {
+    const { container } = render(
+      <DataTable
+        {...baseProps([
+          ...actorRows(),
+          { actor_id: 3, first_name: "ED", last_name: "CHASE" },
+        ])}
+      />
+    );
+    enableEditing();
+    tick(container, '["1"]');
+    expect(screen.getAllByText("Delete row")).toHaveLength(1);
+
+    fireEvent.click(within(row(container, '["3"]')).getByRole("checkbox"), {
+      shiftKey: true,
+    });
+    expect(screen.queryByText("Delete row")).toBeNull();
+  });
+});
+
 describe("submitting", () => {
   it("PATCHes each change once, clears it, audits it, and refreshes once", async () => {
     let refreshed = 0;
@@ -479,6 +500,19 @@ describe("submitting", () => {
 });
 
 describe("the session", () => {
+  it("re-keys the rows already on screen when the primary keys arrive, which is what logging in does", () => {
+    const props = baseProps(actorRows());
+    const { container, rerender } = render(
+      <DataTable {...props} dbPkInfo={null} isLoggedIn={false} token={null} />
+    );
+    expect(rowIds(container)).toEqual(["#0", "#1"]);
+    expect(screen.queryByText("Edit Table Contents")).toBeNull();
+
+    rerender(<DataTable {...props} />);
+    expect(rowIds(container)).toEqual(['["1"]', '["2"]']);
+    expect(screen.getByText("Edit Table Contents")).toBeDefined();
+  });
+
   it("takes the edit card and the checkbox column away on logout", () => {
     const props = baseProps(actorRows());
     const { container, rerender } = render(<DataTable {...props} />);
