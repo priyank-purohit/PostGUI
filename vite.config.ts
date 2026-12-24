@@ -5,37 +5,145 @@ import {
   readdirSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { gzipSync } from "node:zlib";
 
 import react from "@vitejs/plugin-react";
+import type { LoggerEvent } from "babel-plugin-react-compiler";
 import { defineConfig, type Plugin } from "vite";
 
 /**
- * The React Compiler's build log, when `REACT_COMPILER_LOG` names a file.
+ * The React Compiler's verdict on every component and hook, and the gate that reads it.
  *
  * The compiler is silent by default: a component it cannot compile is simply left alone,
  * and the build succeeds either way. That makes "is it on?" and "what did it skip?"
- * unanswerable from the build output, which is the likeliest way to ship a configuration that does
- * nothing. `logEvent` is the plugin's own hook and reports one record per function --
- * `CompileSuccess`, `CompileSkip` or `CompileError` -- so:
+ * unanswerable from the build output, which is the likeliest way to ship a configuration
+ * that does nothing. `logEvent` is the plugin's own hook and reports one record per
+ * function -- `CompileSuccess`, `CompileSkip` or `CompileError` -- and two things listen
+ * to it.
+ *
+ * **The inventory**, when `REACT_COMPILER_LOG` names a file:
  *
  *   REACT_COMPILER_LOG=/tmp/compiler.log pnpm build
  *
- * writes the inventory. `report/batches/10-close-types.md` quotes the run that produced
- * this repository's.
+ * `report/batches/10-close-types.md` quotes the run that produced this repository's.
+ *
+ * **The gate**, on every `pnpm build`: `compilerCoverage()` below prints one line -- how
+ * many functions compiled -- and fails the build when the compiler refused one. From
+ * batch 10 until `Downloads.tsx` stopped tripping it, one function component in this
+ * repository was not compiled at all, for a `finally` clause, and the only way to know
+ * was to run the command above and read the file. A refusal is never a build error on
+ * the compiler's side; this is what makes it one on ours.
+ *
+ * `COMPILER_EXCEPTIONS` is for a refusal that has been looked at and accepted -- the
+ * compiler's own unimplemented syntax (`category: "Todo"`) in code that is right as it
+ * is. Adding a path is a decision, exactly as raising the bundle budget is: write down
+ * what the compiler said and why the code stays. It is empty. An entry the compiler no
+ * longer refuses fails the build too, so the list cannot go stale.
+ *
+ * **What the gate cannot see.** Class components: the compiler does not look at them and
+ * logs nothing. And a `"use no memo"` directive on code that would have compiled: inside
+ * a function it is a `CompileSkip`, which is not a refusal; at the top of a file the
+ * compiler still logs `CompileSuccess` and then emits nothing, so the count includes
+ * functions that shipped uncompiled. The directive does not hide a refusal.
  */
+const COMPILER_EXCEPTIONS: ReadonlySet<string> = new Set<string>([]);
+
 const compilerLogPath = process.env["REACT_COMPILER_LOG"];
-const compilerLogger = compilerLogPath
-  ? {
-      logEvent(filename: string | null, event: { kind: string }) {
-        appendFileSync(
-          compilerLogPath,
-          `${event.kind}\t${filename ?? "?"}\t${JSON.stringify(event)}\n`
-        );
-      },
+
+interface CompilerRefusal {
+  file: string;
+  line: number | null;
+  reason: string;
+}
+
+const compilerVerdicts: { compiled: number; refused: CompilerRefusal[] } = {
+  compiled: 0,
+  refused: [],
+};
+
+const compilerLogger = {
+  logEvent(filename: string | null, event: LoggerEvent): void {
+    if (compilerLogPath !== undefined && compilerLogPath !== "") {
+      appendFileSync(
+        compilerLogPath,
+        `${event.kind}\t${filename ?? "?"}\t${JSON.stringify(event)}\n`
+      );
     }
-  : null;
+    const file = relative(process.cwd(), filename ?? "?");
+    if (event.kind === "CompileSuccess") {
+      compilerVerdicts.compiled += 1;
+    } else if (event.kind === "CompileError") {
+      const at = event.detail.primaryLocation();
+      compilerVerdicts.refused.push({
+        file,
+        line: typeof at === "symbol" ? null : (at?.start.line ?? null),
+        reason: `${event.detail.category}: ${event.detail.reason}`,
+      });
+    } else if (event.kind === "PipelineError") {
+      compilerVerdicts.refused.push({
+        file,
+        line: event.fnLoc?.start.line ?? null,
+        reason: `the compiler itself threw: ${event.data}`,
+      });
+    }
+  },
+};
+
+function compilerCoverage(): Plugin {
+  return {
+    name: "postgui:compiler-coverage",
+    apply: "build",
+    buildStart() {
+      compilerVerdicts.compiled = 0;
+      compilerVerdicts.refused = [];
+    },
+    buildEnd(error) {
+      if (error !== undefined) {
+        return;
+      }
+      const { compiled, refused } = compilerVerdicts;
+      const refusedFiles = new Set(refused.map((refusal) => refusal.file));
+      const unexpected = refused.filter(
+        (refusal) => !COMPILER_EXCEPTIONS.has(refusal.file)
+      );
+      const stale = [...COMPILER_EXCEPTIONS].filter(
+        (file) => !refusedFiles.has(file)
+      );
+
+      console.log(
+        `\nreact compiler: ${String(compiled)} functions compiled, files refused: ${String(refusedFiles.size)}`
+      );
+      if (compiled === 0) {
+        throw new Error(
+          "postgui:compiler-coverage saw no function compile. The React Compiler is not " +
+            "running; check the `babel` option of @vitejs/plugin-react in this file."
+        );
+      }
+      if (unexpected.length > 0) {
+        throw new Error(
+          "The React Compiler refused to compile:\n" +
+            unexpected
+              .map(
+                (refusal) =>
+                  `  ${refusal.file}${refusal.line === null ? "" : `:${String(refusal.line)}`}  ${refusal.reason}`
+              )
+              .join("\n") +
+            "\n\nThe component or hook around each of these ships uncompiled. Either " +
+            "fix what the compiler found, or -- when it is the compiler's own " +
+            "unimplemented syntax and the code is right -- name the file in " +
+            "COMPILER_EXCEPTIONS in vite.config.ts, with the reason."
+        );
+      }
+      if (stale.length > 0) {
+        throw new Error(
+          `COMPILER_EXCEPTIONS lists ${stale.join(", ")}, which the React Compiler no ` +
+            "longer refuses. Remove the entry from vite.config.ts."
+        );
+      }
+    },
+  };
+}
 
 /**
  * The performance budget, enforced by `pnpm build` -- which means by CI, because CI runs
@@ -124,7 +232,13 @@ function bundleBudget(): Plugin {
       outDir = config.build.outDir;
       root = config.root;
     },
-    closeBundle() {
+    closeBundle(error) {
+      // Rollup calls this after a failed build too, and hands it the failure. There is
+      // nothing to measure then, and measuring anyway hid the reason: with no `dist/`
+      // yet, which is every CI and Docker build, the ENOENT below replaced the error.
+      if (error !== undefined) {
+        return;
+      }
       const dist = join(root, outDir);
       const html = readFileSync(join(dist, "index.html"), "utf8");
 
@@ -251,12 +365,16 @@ export default defineConfig({
             "babel-plugin-react-compiler",
             {
               target: "19",
-              ...(compilerLogger ? { logger: compilerLogger } : {}),
+              logger: compilerLogger,
             },
           ],
         ],
       },
     }),
+
+    // Fails the build when the React Compiler refuses a component or a hook. See
+    // COMPILER_EXCEPTIONS above.
+    compilerCoverage(),
 
     // Fails the build when the bundle grows past what batch 11 left it at. See
     // BUNDLE_BUDGET above for what is measured and why.
