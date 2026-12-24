@@ -3,7 +3,7 @@ batch: 12
 name: The React Compiler, all of it
 phase: E — Follow-up
 status: complete
-commits: ac9fcca, 779fd93, b4d245f
+commits: ac9fcca, 779fd93, b4d245f, c288896
 ---
 
 ## Purpose
@@ -268,13 +268,26 @@ The second row is the common one when `RightPane` re-renders, because
 `DataTable.getDerivedStateFromProps` copies the rows. The first row is what `DataTable`'s
 own state changes produce.
 
+### End to end, in a real browser
+
+Run after the batch's own commits, at `c288896`, against the production build and the local
+PostgreSQL + PostgREST stack:
+
+```
+$ CI=1 pnpm test:e2e --retries=0
+Running 29 tests using 1 worker
+  ✓  18 [chromium] › e2e/export.spec.ts:160:1 › the CSV export writes the bytes, quirks and all (776ms)
+  ✓  19 [chromium] › e2e/export.spec.ts:177:1 › JSON and XML export whole rows, including the columns CSV was told to hide (1.0s)
+  ✓  20 [chromium] › e2e/export.spec.ts:209:1 › the export follows the query, not the table (741ms)
+  29 passed (29.5s)
+```
+
+The other 26 lines are omitted here; all passed.
+
 ### What has not been verified
 
-- **`e2e/export.spec.ts` has not been run against this change.** It is the one test that
-  downloads real files in a real browser, and it needs the backend, which this batch did not
-  have the use of. Run it before relying on this batch.
 - **No screenshots**, because no rendered markup or style changed. That is read from the
-  diff, not from a browser: no browser was opened.
+  diff; the end-to-end run above opened a browser but compared no pixels.
 - **One timing difference is known and assumed to be invisible.** `work` is one more `async`
   function, so the indicator comes down, and an error is reported, one microtask later than
   before. The request, the file and the clipboard write happen on the same microtask as
