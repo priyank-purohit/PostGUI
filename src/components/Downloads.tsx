@@ -336,21 +336,35 @@ export default function Downloads(props: DownloadsProps): React.JSX.Element {
     return result.rows;
   }, [batchLower, batchUpper, isLoggedIn, token, url]);
 
-  const handleDownloadClick = useCallback((): void => {
-    void whileBusy(
-      setBusy,
-      async () => {
-        const rows = batchDownload ? await fetchBatch() : data;
-        const { chunks, mimeType } = documentFor(rows);
-        saveBlob(await blobFromChunks(chunks, mimeType), fileName);
-      },
-      (error) => {
-        if (!isCancellation(error)) {
-          fail(error);
-        }
+  /**
+   * One export at a time: `Download` and `Copy` are disabled while one runs. It keeps the
+   * options it was started with, so the rest of the form stays live.
+   *
+   * Being disabled does not stop a double click. Rows that are already on screen are saved
+   * before its second press arrives, so that press is recognised by its `detail`, which
+   * counts the presses. A press from the keyboard has a `detail` of 0.
+   */
+  const handleDownloadClick = useCallback(
+    (event: React.MouseEvent): void => {
+      if (event.detail > 1) {
+        return;
       }
-    );
-  }, [batchDownload, data, documentFor, fail, fetchBatch, fileName]);
+      void whileBusy(
+        setBusy,
+        async () => {
+          const rows = batchDownload ? await fetchBatch() : data;
+          const { chunks, mimeType } = documentFor(rows);
+          saveBlob(await blobFromChunks(chunks, mimeType), fileName);
+        },
+        (error) => {
+          if (!isCancellation(error)) {
+            fail(error);
+          }
+        }
+      );
+    },
+    [batchDownload, data, documentFor, fail, fetchBatch, fileName]
+  );
 
   /**
    * Copy goes through the same generators and then flattens them, because the clipboard
@@ -705,16 +719,17 @@ export default function Downloads(props: DownloadsProps): React.JSX.Element {
           color="primary"
           style={styleSheet.button}
           onClick={handleDownloadClick}
-          disabled={format === "delimitedColumn"}
+          disabled={busy || format === "delimitedColumn"}
         >
           Download
         </Button>
         <Button
           color="primary"
           disabled={
-            format !== "delimitedColumn" &&
-            format !== "json" &&
-            format !== "xml"
+            busy ||
+            (format !== "delimitedColumn" &&
+              format !== "json" &&
+              format !== "xml")
           }
           style={styleSheet.button}
           onClick={handleCopyClick}

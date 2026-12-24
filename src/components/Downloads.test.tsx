@@ -126,12 +126,62 @@ function rows(data: TableRow[]): Response {
   });
 }
 
-function renderPane(overrides: Partial<DownloadsProps> = {}): void {
-  render(<Downloads {...props} {...overrides} />);
+/**
+ * The answer to a batch: ids `first` to `last`, out of `total` rows. The ids are how a test
+ * tells which batch a saved file holds.
+ */
+function batch(first: number, last: number, total: number): Response {
+  const data = Array.from({ length: last - first + 1 }, (_, index) => ({
+    actor_id: first + index,
+  }));
+  return new Response(JSON.stringify(data), {
+    status: 206,
+    headers: {
+      "Content-Type": "application/json",
+      "content-range": `${String(first - 1)}-${String(last - 1)}/${String(total)}`,
+    },
+  });
+}
+
+/** Renders the pane, and returns a function that hands it other props. */
+function renderPane(
+  overrides: Partial<DownloadsProps> = {}
+): (next: Partial<DownloadsProps>) => void {
+  const { rerender } = render(<Downloads {...props} {...overrides} />);
+  return (next) => {
+    rerender(<Downloads {...props} {...next} />);
+  };
 }
 
 function press(name: string): void {
   fireEvent.click(screen.getByRole("button", { name }));
+}
+
+/** Presses Download, and answers the batch it asks for. Returns the request. */
+async function downloadBatch(answer: Response): Promise<Pending> {
+  const before = pending.length;
+  press("Download");
+  await waitFor(() => {
+    expect(pending).toHaveLength(before + 1);
+  });
+  const request = pending[before];
+  if (request === undefined) {
+    throw new Error("no request");
+  }
+  request.respond(answer);
+  await waitFor(() => {
+    expect(indicator()).toBeNull();
+  });
+  return request;
+}
+
+/** The ids in a saved CSV whose first column is `actor_id`, without the header. */
+async function savedIds(file: Saved | undefined): Promise<number[]> {
+  const text = await readBlob(file?.blob ?? new Blob());
+  return text
+    .split("\n")
+    .slice(1)
+    .map((line) => Number(line.split(",")[0]));
 }
 
 function choose(label: string): void {
@@ -302,6 +352,98 @@ describe("Download", () => {
     });
     expect(indicator()).toBeNull();
     expect(saved).toHaveLength(0);
+  });
+});
+
+describe("one download at a time", () => {
+  it("saves one file, under the name of the batch it holds, whatever is pressed meanwhile", async () => {
+    holdRequests();
+    renderPane({ totalRows: 30_000 });
+    choose("Batch download");
+    press("10K");
+    press("Download");
+    press("Next batch");
+    press("Download");
+    await waitFor(() => {
+      expect(pending).toHaveLength(1);
+    });
+    expect(pending[0]?.headers["range"]).toBe("0-9999");
+
+    pending[0]?.respond(batch(1, 10_000, 30_000));
+    await waitFor(() => {
+      expect(indicator()).toBeNull();
+    });
+    expect(saved.map((file) => file.name)).toEqual([
+      "actor-limit-2500000-range-0-10000-header.csv",
+    ]);
+    expect((await savedIds(saved[0]))[0]).toBe(1);
+
+    // The window did move on, and the next press saves that batch.
+    const second = await downloadBatch(batch(10_001, 20_000, 30_000));
+    expect(second.headers["range"]).toBe("10000-19999");
+    expect(saved[1]?.name).toBe(
+      "actor-limit-2500000-range-10000-20000-header.csv"
+    );
+    expect((await savedIds(saved[1]))[0]).toBe(10_001);
+  });
+
+  it("saves in the format that was chosen when Download was pressed", async () => {
+    holdRequests();
+    renderPane();
+    choose("Batch download");
+    press("Download");
+    choose("JSON File");
+    choose("Include table headers");
+    await waitFor(() => {
+      expect(pending).toHaveLength(1);
+    });
+    pending[0]?.respond(batch(1, 2, 2));
+
+    await waitFor(() => {
+      expect(saved).toHaveLength(1);
+    });
+    expect(saved[0]?.name).toMatch(/-header\.csv$/);
+    expect(await readBlob(saved[0]?.blob ?? new Blob())).toBe(
+      '"actor_id","first_name","last_name"\n1,,\n2,,'
+    );
+  });
+
+  /**
+   * Rows that are already on screen are saved before a person can press twice, so the
+   * button is not disabled any more when the second press of a double click arrives.
+   */
+  it("takes a double click for one press", async () => {
+    renderPane();
+    const button = screen.getByRole("button", { name: "Download" });
+    fireEvent.click(button, { detail: 1 });
+    await waitFor(() => {
+      expect(saved).toHaveLength(1);
+      expect(indicator()).toBeNull();
+    });
+    fireEvent.click(button, { detail: 2 });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(saved).toHaveLength(1);
+  });
+
+  it("does not let Copy end the download it was pressed during", async () => {
+    holdRequests();
+    renderPane();
+    choose("Batch download");
+    choose("JSON File");
+    press("Download");
+    press("Copy");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(indicator()).not.toBeNull();
+    expect(writeText).not.toHaveBeenCalled();
+
+    pending[0]?.respond(batch(1, 2, 2));
+    await waitFor(() => {
+      expect(saved).toHaveLength(1);
+    });
+    press("Copy");
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalledTimes(1);
+    });
   });
 });
 
