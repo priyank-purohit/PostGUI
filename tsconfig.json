@@ -11,9 +11,9 @@
 
     // esbuild reads this from tsconfig, so it decides real emit semantics, not just what
     // tsc thinks. babel-preset-react-app compiled class properties in loose mode
-    // (assignment), so `false` is what keeps `handleLogoutClick = () => {}` in App.tsx
-    // behaving exactly as it did under Create React App. Do not flip it without checking
-    // every class-property initializer in src/components.
+    // (assignment), so `false` is what keeps a class property behaving exactly as it did
+    // under Create React App. There are no class components left, but `Auth`, `ApiError`
+    // and `ExportError` are classes: check their properties before flipping it.
     "useDefineForClassFields": false,
 
     "strict": true,

@@ -47,7 +47,8 @@ const typeChecked = [
  * The comment that used to sit here said they "fire in the hundreds on 2019 class
  * components". That was a guess and it was wrong by two orders of magnitude, in a way
  * worth writing down: these rules do not look at class components at all. Switched on
- * against this tree, the entire preset produces **eight** findings, all of one rule.
+ * against this tree, the entire preset produced **eight** findings, all of one rule. There
+ * have been no class components since batch 16, and it still produces the same eight.
  *
  * ## The one exception
  *
@@ -69,6 +70,10 @@ const typeChecked = [
  * `router.test.tsx`; re-expressing them is a design change, not a lint fix, and it is
  * not what a batch that also moved React two majors should be doing on the way past.
  * Batch 11 owns it.
+ *
+ * The rule recognises a `useState` setter and nothing else, so the count leaves out five
+ * places that `dispatch` to a reducer from an effect: three in `Circles.tsx`, which measures
+ * the DOM, and two in `DbSchema.tsx`, which are explained on `SchemaState.news` there.
  *
  * It is named here rather than disabled at the eight call sites deliberately: eight
  * `eslint-disable` comments would read as eight unrelated local decisions instead of one

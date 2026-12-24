@@ -91,10 +91,9 @@ describe("a shared link", () => {
   /**
    * The defect that cost this batch its first afternoon.
    *
-   * `DbSchema` re-asserts its selection once the schema arrives --
-   * `handleTableClick(this.state.table, true)` -- which was free when `changeTable` was
-   * a `setState`. It is a *navigation* now, and every navigation writes `search: {}`, so
-   * the first version of `selectTable` stripped the `?query=` off a shared link about a
+   * `DbSchema` re-asserts its selection once the schema arrives, which was free when
+   * `changeTable` was a `setState`. It is a *navigation* now, and every navigation writes
+   * `search: {}`, so the first version of `selectTable` stripped the `?query=` off a shared link about a
    * second after it had loaded: the right rows on screen, the wrong link in the address
    * bar. `selectTable` returns early for the table that is already selected.
    */

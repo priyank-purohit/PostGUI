@@ -133,8 +133,8 @@ in `include`; typescript-eslint reaches it through
 information rather than being the one unlinted file in the repository. One setting
 there is load-bearing at runtime: **`useDefineForClassFields: false`**. esbuild reads it
 from `tsconfig.json`, and it decides whether class property initializers compile to
-assignment (what babel-preset-react-app did) or `Object.defineProperty`. Every class
-component in `src/components` predates that distinction.
+assignment (what babel-preset-react-app did) or `Object.defineProperty`. No class component
+is left to care (batch 16), but `Auth`, `ApiError` and `ExportError` are still classes.
 
 ## Linting and formatting
 
@@ -180,8 +180,10 @@ Four things about it are worth knowing:
   not do it**, on the grounds that re-expressing those five as a `key` or as derived state
   is a design change to how this application decides what is on screen, not a lint fix --
   and batch 11 was already doing four other things. Re-measured at the end of batch 11:
-  still exactly eight, same five files. Whoever picks it up now has 29 end-to-end tests to
-  check against, which batch 11 did not.
+  still exactly eight, same five files, and the same again after batch 16. Whoever picks it up
+  now has 29 end-to-end tests to check against, which batch 11 did not. The rule does not
+  recognise a reducer's `dispatch`, so five more places are outside the count:
+  `eslint.config.js` names them.
 - **`as` is banned** (`consistent-type-assertions`, `assertionStyle: "never"`). `as const`
   is exempt -- the rule skips const assertions -- and `satisfies` is the preferred
   alternative. The escape hatch is an `eslint-disable` comment, and
@@ -233,7 +235,7 @@ pnpm test               # vitest run
 pnpm test:watch         # vitest
 ```
 
-Vitest with jsdom, configured in the `test` block of `vite.config.ts`. **22 files, 271
+Vitest with jsdom, configured in the `test` block of `vite.config.ts`. **29 files, 341
 tests** -- and a separate Playwright suite, `pnpm test:e2e`, which is described further down.
 The Vitest suite needs no backend and the Playwright one needs nothing else:
 render smoke tests for `App`, `LeftPane`, `RightPane` and `LoginDialog`, batch 6's
@@ -252,7 +254,14 @@ and batch 9's `src/router.test.tsx` (10, which render the whole application and 
 (22) and `src/components/HistoryPane.test.tsx` (11), and batch 11's `src/utils/debounce.test.ts` (4)
 and `src/data/models/configModel.test.ts` (5, the runtime-configuration precedence -- see
 "Deployment"), and batch 12's `src/components/Downloads.test.tsx` (9: every way a download
-or a copy can end, and the column picker's name).
+or a copy can end, and the column picker's name), and batch 16's seven files, written
+around the last four class components before they were converted: `DbSchema.parent.test.tsx`
+(21: what the schema tree tells its parent, and in what order), `DataTable.edit.test.tsx` (22:
+staging, discarding and submitting, through the real grid), `DataTable.races.test.tsx` (8: a
+table switch or a render while a write is in flight), `DataTable.strict.test.tsx` (3: one
+confirmed press is one write), `RightPane.edit.test.tsx` (1), `src/router.databases.test.tsx`
+(1: switching between two databases; `config.json` names only one) and
+`FeatureDiscoveryPrompt.test.tsx` (13).
 
 Six of them are regression pins worth knowing about before you touch a lifecycle,
 the grid, the query builder or the address bar:
@@ -314,10 +323,10 @@ a command, so `RightPane` wraps `queryRows` in a `useMutation` rather than a `us
 Going through `queryRows` rather than `fetchRows` is what keeps the request in TanStack's
 cache with a signal TanStack owns, so `cancelRowQueries()` can abort it.
 
-A class component cannot call a hook. The pattern used in `DbSchema.tsx` is a small
-function-component wrapper that calls the hooks and passes the results down as props to
-the class -- which is how a 950-line React 16 class got onto `useQuery` without being
-rewritten. Copy that shape rather than converting a whole component to hooks in passing.
+`DbSchema.tsx` is two components. `DbSchema` calls the three hooks and `DbSchemaView` gets
+the `Read<T>`s as props. Batch 4 split them because a class cannot call a hook, and batch 16
+kept the split after the class was gone: the wrapper decides what to ask the database, the
+view decides what the answers mean, and a test can hand the view an answer.
 
 `axios` and `axios-cancel` are gone. If you need a new endpoint, add it to `client.ts` with
 a schema; do not call `fetch` from a component.
@@ -373,10 +382,10 @@ curl -s http://127.0.0.1:8771/src/components/RightPaneChips.tsx | head -20
 ```
 
 The second command is the end-to-end proof: a compiled module opens with an import of
-`react/compiler-runtime` and `const $ = _c(30)`. Twenty-five functions compile and none is
+`react/compiler-runtime` and `const $ = _c(30)`. Twenty-nine functions compile and none is
 refused. `pnpm build` prints both counts and **fails when the compiler refuses a function**
 (`compilerCoverage` in `vite.config.ts`, batch 12); accepting a refusal means naming the
-file in `COMPILER_EXCEPTIONS` with the reason. Three things are worth knowing:
+file in `COMPILER_EXCEPTIONS` with the reason. Five things are worth knowing:
 
 - **A `finally` anywhere inside a component or hook drops the whole component.** The
   compiler cannot lower it (`category: "Todo"`, its own limitation), and as of December
@@ -387,48 +396,53 @@ file in `COMPILER_EXCEPTIONS` with the reason. Three things are worth knowing:
 - **The lint plugin and the build do not run the same compiler.**
   `eslint-plugin-react-hooks` bundles its own, newer copy. They agree on this tree and not
   in general, so a clean lint is not evidence that a component compiled. The build is.
-- **Class components are skipped entirely** and log nothing, so the gate cannot see them:
-  `DataTable`, `DbSchema`'s class half, `FeatureDiscoveryPrompt` and `Circles`.
+- **A class component is skipped entirely** and logs nothing, so the gate cannot see one.
+  There are none since batch 16. Do not add one.
+- **A `function` declared inside a component is not hoisted once it is compiled.** Calling
+  it above its declaration throws `Cannot access 'x' before initialization` at run time, and
+  `tsc` and ESLint say nothing. Declare it first, or move it out of the component.
+- **A compiled component re-reads nothing that is not a prop, state or context.** Reading
+  `window.innerWidth` while rendering keeps the first answer. `Circles` holds it in state.
 
 It also found one real rules-of-React violation, in `Screen.tsx`: the lazily-initialised
 ref batch 9 wrote (`authRef.current ??= new Auth(activeDb)`) reads a ref during render.
 It is `useState<Auth>(() => new Auth(activeDb))` now. Expect the compiler to be right
 about this class of thing; report what it finds rather than working around it.
 
-No application component uses `componentWillReceiveProps` any more. The two rules that
-made the conversions behaviour-preserving, both documented at each call site:
+**There are no class components.** Batch 16 converted the last four (`Circles`,
+`FeatureDiscoveryPrompt`, `DbSchemaView` and `DataTable`). What their lifecycles turned into
+is worth copying, because each one replaced something that had been got wrong here before:
 
-- `componentWillReceiveProps` fired **only when the parent re-rendered**;
-  `getDerivedStateFromProps` and `componentDidUpdate` also fire after the component's own
-  `setState`. React reuses the same props object for a self-inflicted re-render, so
-  `props === state.lastProps` (in `getDerivedStateFromProps`) or `prevProps === this.props`
-  (in `componentDidUpdate`) is the exact test for "did the parent send this?".
-- Inside the old lifecycle, `this.props` was the **old** props and `this.state` the
-  **pre-update** state -- but `this.props` inside a `setState` callback was already the
-  new one, because the callback runs after the commit.
+- **State that follows a prop is reconciled while rendering**, never in an effect: compare
+  the prop with the copy of it last acted on, and dispatch if they differ. An effect commits
+  one frame of the new prop beside the old state, which in `DataTable` is a grid with
+  duplicate row ids. Compare the *named* value. `getDerivedStateFromProps` could only ask
+  "did the parent render?", so a render that brought no new rows undid what a write had just
+  done to them.
+- **An effect that reacts to a change lists what changed**, and reads everything else through
+  `useEffectEvent`. `componentDidUpdate` also ran after a component's own `setState`, which
+  is how batch 4 got a loop that never ended. `react-hooks/exhaustive-deps` checks the list.
+  `RightPane.tsx` is the worked example, and `RightPane.test.tsx` pins it.
+- **What a promise reads when it settles is a choice.** `this.props` was always the newest and
+  a closure is always the oldest. `DataTable` keeps the table and database a write was made in,
+  and reads the session and the refresh from a ref called `latest`.
+- **Nothing happens inside a `setState` updater but arithmetic.** `StrictMode` runs one twice.
+  `EditCard`'s confirming buttons called their action from one, so in development every
+  confirmed Submit wrote everything twice, audit rows included.
 
-`RightPane.js`'s sixteen string refs became one `createRef()`; batch 7 deleted the whole
-component and the `<div>` they pointed at.
-
-**One class-component idiom survives, and its function-component equivalent is a
-dependency array.** `componentDidUpdate` fires after a component's own `setState`, so a
-component that calls `setState` from inside it loops forever -- invisibly, because no
-render is involved and React's update-depth guard never trips. `prevProps === this.props`
-is the identity test that says "the parent sent these". A `useEffect` does not need it: it
-runs when a *named* value changes, so a `setState` that does not touch that value cannot
-re-trigger it, and `react-hooks/exhaustive-deps` checks the list. `RightPane.tsx` is the
-worked example, and `RightPane.test.tsx` pins it -- which is more than the guard ever had.
+The four are pinned by tests that ran against the classes first. See
+`report/batches/16-class-components.md`.
 
 ## The data grid is `@mui/x-data-grid`, and three things about it are load-bearing
 
 Batch 6 replaced `react-table@6` with `@mui/x-data-grid` 9 (MIT tier) and converted
 `src/components/DataTable.js` to `DataTable.tsx`.
 
-- **`getDerivedStateFromProps` copies `props.data`.** `RightPane.insertNewRow` splices
-  into its own `state.rawData` **in place** and re-renders with the same array object, so
-  storing the reference hands the grid a `rows` prop whose identity has not changed and
-  the grid does not re-sync -- an inserted row simply never appears. The old `addPkAsId`
-  copied as a side effect of mapping.
+- **The rows are derived again when `data`, `dbPkInfo` or `table` is a new value, and always
+  into a new array.** The grid looks at its rows again only when it is handed one. Logging in
+  brings primary keys for rows that are already on screen, so `data` is the same array and
+  the rows still have to be keyed again. An owner that wants the grid to change has to send a
+  new array too, which is why `RightPane.insertNewRow` does not splice.
 - **`key={table}` on the `DataGrid` is not cosmetic.** Selecting a table replaces
   `columns`, replaces `rows` and flips `checkboxSelection` off in one render, and the grid
   logs `The prop colDef is marked as required in GridHeaderCheckbox, but its value is
@@ -437,11 +451,14 @@ Batch 6 replaced `react-table@6` with `@mui/x-data-grid` 9 (MIT tier) and conver
 - **Row ids come from `props.dbPkInfo` and `props.table`, keyed by row object.** Not by
   position: `processRowUpdate` edits the stored row in place, and the id must not move
   when a value does -- including when the edited column is part of the primary key. Tables
-  with no primary key fall back to `#<index>` and are read-only.
+  with no primary key fall back to `#<index>` and are read-only. An id is unique within its
+  table and no further, so a DELETE that answers after a table switch must not remove one.
 
 Two things it does **not** do, both deliberate: **multi-column sorting** is gone (the MIT
 tier forces `disableMultipleColumnsSorting`, so this is not a setting), and the grid is the
-heaviest thing in the tree -- 407 kB raw with its virtualizer and internals. Batch 11 made it
+heaviest thing in the tree -- 407 kB raw with its virtualizer and internals. (A column the
+user has dragged wider now stays that way until the columns change. It used to snap back on
+the next render, because the class built the column list again every time.) Batch 11 made it
 a lazy chunk; see "Code splitting" below. `RightPane` imports it through
 `lazy(() => import("./DataTable"))`, so **a test that touches the grid has to `await` it**
 (`RightPane.test.tsx` uses `findByText`, not `getByText`).
@@ -580,11 +597,21 @@ be linked to.
   free when `changeTable` was a `setState`; every navigation writes `search: {}`, so
   without the guard a shared link lost its `?query=` a second after loading -- right rows
   on screen, wrong link in the address bar. `src/router.test.tsx` pins it.
-- **`DbSchema.componentDidUpdate` compares `prevProps.table` with `props.table`**, not
-  `state.table` with `props.table`. A navigation resolves a microtask later than the
-  `changeColumns` beside it, so there is one render carrying the new columns and the old
-  table; the old condition read that as "somebody selected no table" and the application
+- **`DbSchemaView` compares `props.table` with the last `props.table`** (`state.tableProp`),
+  not with `state.table`. A navigation resolves a microtask later than the `changeColumns`
+  beside it, so there is one render carrying the new columns and the old table; comparing
+  with `state.table` read that as "somebody selected no table" and the application
   oscillated between `/` and `/db/0` forever.
+- **`DbSchemaView` tells its parent one commit after the change, on purpose.** `Screen` clears
+  its copy of the schema in an effect when the database changes. Coming back to a database
+  whose schema is cached, the news is ready in that same commit, and told then it would be
+  wiped: a table with no columns and no rows. `src/router.databases.test.tsx` pins it.
+- **And it tells it the definitions two commits before the columns.** `RightPane` and the grid
+  each empty themselves in an effect in between, and React folds each into the next of those
+  commits. Batch 16 first told both at once. Nothing looked different and every test passed,
+  but after a login the grid collapsed in a step of its own, and a click already on its way to
+  the edit card missed it in 19 tries of 20. `DbSchema.parent.test.tsx` pins it, and
+  `SchemaState.news` has the detail.
 - **Every navigation passes `resetScroll: false`.** A Submit that yanks the page to the
   top takes the results the user just asked for off screen. jsdom implements no scrolling
   at all, so `src/setupTests.ts` stubs `window.scrollTo` for the one call the router
@@ -701,17 +728,18 @@ captured on `origin/v2` in 2021, not this stack. Details in the `backend-dev` sk
 
 Batch 11 split the bundle and put a budget in the build so it cannot silently grow back.
 
-- **Two `lazy()` boundaries, both in `RightPane.tsx`**: `./DataTable` (the grid, 546 kB of
+- **Two `lazy()` boundaries, both in `RightPane.tsx`**: `./DataTable` (the grid, 549 kB of
   chunk) and `./QueryBuilderPane` (the builder, 130 kB plus a 23 kB stylesheet). They are
   where the weight is. A route-level split would buy nothing -- every address in
   `router.tsx` resolves to the same three-pane shell and this pane is inside all of them.
 - **`ChunkPlaceholder.tsx` is the `<Suspense>` fallback.** It reserves the height its call
   site passes so the card does not collapse and jump, and it is a `role="status"`
   `aria-live` region so the swap is not silent to a screen reader.
-- **The numbers.** Initial load (what `dist/index.html` references) is **842.57 kB raw /
-  267.08 kB gzipped**; total shipped is 1,552.41 kB / 479.70 kB. MUI 9 added 7.04 and
-  8.01 kB gzipped to the two. Batch 10 shipped 1,574.76 kB / 483.92 kB in a single chunk,
-  all of it blocking first paint.
+- **The numbers.** Initial load (what `dist/index.html` references) is **846.28 kB raw /
+  268.89 kB gzipped**; total shipped is 1,558.81 kB / 482.72 kB. MUI 9 added 7.04 and
+  8.01 kB gzipped to the two, and compiling the last four components (batch 16) 1.81 and
+  3.02. Batch 10 shipped 1,574.76 kB / 483.92 kB in a single chunk, all of it blocking first
+  paint.
 - **The budget is a Vite plugin**, `BUNDLE_BUDGET` in `vite.config.ts`, enforced in
   `closeBundle`. It measures the *initial load* the way a browser experiences it, not the
   size of `dist/` -- counting a lazily-imported chunk would make a split look like a
@@ -801,9 +829,11 @@ asserts **zero violations, with no suppression list**. Five things there are loa
   is *not* the fix -- an `<li role="button">` is not a list item, and axe flags both `list`
   and `aria-allowed-role`. Wrap in `<ListItem disablePadding>`. Same for `Divider`: wrap it
   in a bare `<li>`.
-- **`Circles` is a `role="dialog"` when open and `aria-hidden` when closed**, takes focus on
-  open, returns it on close, and Escape dismisses it. It is deliberately not `aria-modal`
-  and deliberately not focus-trapped; the reasoning is on `Circles.open()`.
+- **`Circles` is a `role="dialog"` when open and `aria-hidden` when closed**, and Escape
+  dismisses it. **Opening it does not move focus**, and never has, whatever this file said
+  until batch 16: the class called `focus()` on a node that had no `tabIndex` yet. Closing
+  gives focus back to where it was. It is deliberately not `aria-modal` and not
+  focus-trapped; the reasoning is in `Circles.tsx`.
 - **An `aria-label` replaces a button's text; it does not add to it.** Label icon-only
   buttons and nothing else. `DbPicker` and the column picker in `Downloads` both had one, so
   the selected database and the chosen column were visible and never announced.

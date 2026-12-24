@@ -225,14 +225,13 @@ function RouteScreen(): React.ReactElement {
       /*
        * Selecting the table that is already selected is not a navigation.
        *
-       * `DbSchema` re-asserts its selection once the schema has loaded --
-       * `handleTableClick(this.state.table, true)` from `parseDbSchema`'s callback, the
-       * branch for "there is a pre-selected table" -- which was free when `changeTable`
-       * was a `setState` with the same value. It is not free now: every navigation here
-       * writes `search: {}`, so re-asserting the table stripped the `?query=` off a
-       * shared link a moment after it had loaded. The first version of this batch showed
-       * the right 119 rows and then quietly rewrote the address to
-       * `/db/0/table/film`, which is the one thing a shareable link must never do.
+       * `DbSchema` re-asserts its selection once the schema has loaded -- the
+       * `firstSelection` case of its `tellParent`, when the address already named a table --
+       * which was free when `changeTable` was a `setState` with the same value. It is not
+       * free now: every navigation here writes `search: {}`, so re-asserting the table
+       * stripped the `?query=` off a shared link a moment after it had loaded. The first
+       * version of this batch showed the right 119 rows and then quietly rewrote the address
+       * to `/db/0/table/film`, which is the one thing a shareable link must never do.
        */
       if (next === table) {
         return;

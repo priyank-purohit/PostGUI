@@ -67,9 +67,9 @@ test("a new row is inserted, appears in the grid, and is written to the change l
     // the first press and commits on the second.
     await dialog.getByRole("button", { name: "Submit" }).click();
     await dialog.getByRole("button", { name: "Are you sure?" }).click();
-    // The inserted row is spliced into the grid's data in place, which is exactly the
-    // case batch 6's `getDerivedStateFromProps` copy exists for: store the reference and
-    // the `rows` prop's identity never changes and the row simply never appears.
+    // `RightPane.insertNewRow` puts the new row in a new array, which is what makes
+    // `DataTable` derive its rows again. Spliced into the old one, as it was until batch 7,
+    // the row would never appear.
     await expect(
       page.getByRole("gridcell", { name: "PLAYWRIGHT" })
     ).toBeVisible();

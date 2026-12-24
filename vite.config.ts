@@ -41,11 +41,12 @@ import { defineConfig, type Plugin } from "vite";
  * what the compiler said and why the code stays. It is empty. An entry the compiler no
  * longer refuses fails the build too, so the list cannot go stale.
  *
- * **What the gate cannot see.** Class components: the compiler does not look at them and
- * logs nothing. And a `"use no memo"` directive on code that would have compiled: inside
- * a function it is a `CompileSkip`, which is not a refusal; at the top of a file the
- * compiler still logs `CompileSuccess` and then emits nothing, so the count includes
- * functions that shipped uncompiled. The directive does not hide a refusal.
+ * **What the gate cannot see.** A class component: the compiler does not look at one and
+ * logs nothing. Batch 16 converted the last, so a new one would be the only thing in the
+ * tree this cannot report. And a `"use no memo"` directive on code that would have
+ * compiled: inside a function it is a `CompileSkip`, which is not a refusal; at the top of
+ * a file the compiler still logs `CompileSuccess` and then emits nothing, so the count
+ * includes functions that shipped uncompiled. The directive does not hide a refusal.
  */
 const COMPILER_EXCEPTIONS: ReadonlySet<string> = new Set<string>([]);
 
