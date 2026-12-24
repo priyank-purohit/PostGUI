@@ -391,6 +391,21 @@ function delimitedExtension(delimiter: string): string {
 }
 
 /**
+ * Undoes the encoding `buildFilterParam` puts into the URL, so that a filter on `R&D` names
+ * its file by what was typed. A `%` that does not start an escape stays as it is: a table
+ * may be called `100%`.
+ */
+function decoded(text: string): string {
+  return text.replace(/(?:%[\dA-F]{2})+/gi, (escapes) => {
+    try {
+      return decodeURIComponent(escapes);
+    } catch {
+      return escapes;
+    }
+  });
+}
+
+/**
  * The 2019 name generator, moved out of the component and made a pure function.
  *
  * The regexes are unchanged, and the comment that used to sit above them is worth
@@ -405,8 +420,7 @@ function delimitedExtension(delimiter: string): string {
 export function exportFileName(options: FileNameOptions): string {
   const { url, databaseUrl, format, delimiter, header, batchRange } = options;
 
-  let name = url
-    .replace(`${databaseUrl}/`, "")
+  let name = decoded(url.replace(`${databaseUrl}/`, ""))
     .replace("?", "-")
     .replace(/&/g, "-")
     .replace(/=/g, "-")
@@ -418,8 +432,9 @@ export function exportFileName(options: FileNameOptions): string {
     .replace(/[.]([\w,"\s]{30,})[,]/g, "(in-vals)");
 
   if (batchRange !== null) {
+    // Only at the end, where the row limit is. A filter can say `limit=5` as well.
     name = name.replace(
-      /limit-\d*/g,
+      /limit-\d*$/,
       `limit-${String(batchRange.cap)}-range-${String(batchRange.lower)}-${String(batchRange.upper)}`
     );
   }

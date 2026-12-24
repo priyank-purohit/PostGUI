@@ -447,6 +447,51 @@ describe("exportFileName", () => {
     ).toBe("rental-limit-2500000-range-100000-200000-header.csv");
   });
 
+  const csvName = (
+    url: string,
+    batchRange: { lower: number; upper: number; cap: number } | null = null
+  ): string =>
+    exportFileName({
+      url: `${databaseUrl}/${url}`,
+      databaseUrl,
+      format: "delimited",
+      delimiter: ",",
+      header: false,
+      batchRange,
+    });
+
+  it("reads the same whether or not the filter had to be encoded", () => {
+    // Thirteen characters as typed and fifteen encoded, which would collapse to (vals).
+    expect(csvName('city?and=(city.eq."A%26B")&limit=10')).toBe(
+      'city-and-(city.eq."A-B")-limit-10.csv'
+    );
+    expect(csvName('t?and=(v.eq."%2B %23%3D")&limit=10')).toBe(
+      't-and-(v.eq."+ #-")-limit-10.csv'
+    );
+    expect(csvName('t?and=(v.eq."9%2525")&limit=10')).toBe(
+      't-and-(v.eq."9%25")-limit-10.csv'
+    );
+  });
+
+  it("does not fail on a percent sign that is not an escape", () => {
+    expect(csvName("100%?and=(v.eq.%26)&limit=10")).toBe(
+      "100%-and-(v.eq.-)-limit-10.csv"
+    );
+    expect(csvName("t?and=(v.eq.%FF)&limit=10")).toBe(
+      "t-and-(v.eq.%FF)-limit-10.csv"
+    );
+  });
+
+  it("puts the batch range on the row limit and not on a filter that mentions one", () => {
+    expect(
+      csvName('t?and=(v.eq."limit%3D5")&limit=25000', {
+        lower: 0,
+        upper: 100000,
+        cap: 2500000,
+      })
+    ).toBe('t-and-(v.eq."limit-5")-limit-2500000-range-0-100000.csv');
+  });
+
   it("names the copy-a-column format .txt", () => {
     expect(
       exportFileName({
