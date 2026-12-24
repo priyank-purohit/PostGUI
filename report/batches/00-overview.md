@@ -13,9 +13,9 @@ configuration.
 
 ## Target stack, and what was delivered
 
-Every row was reached. Batches 1 to 11 were the programme; batches 12 to 16 are the follow-up
+Every row was reached. Batches 1 to 11 were the programme; batches 12 to 17 are the follow-up
 that closed most of what batch 11 left open. The versions below are the ones installed after
-batch 16.
+batch 17.
 
 | Concern | From (2019) | Planned | Delivered | Batch |
 | --- | --- | --- | --- | --- |
@@ -29,11 +29,11 @@ batch 16.
 | Validation | none | Zod at the boundary | **Zod 4.6.7** — the PostgREST boundary, saved queries, the URL, `localStorage`, and the deployment config | 3, 7, 9, 11 |
 | Routing / state | ad-hoc state in `App.tsx` | TanStack Router, URL-as-state | **TanStack Router 1.171.0**, every view addressable | 9 |
 | Language | TypeScript 3.9, mixed with JS | strict, no `any`, no `as` | **TypeScript 6.0.3**, `strict` + `noUncheckedIndexedAccess`, no `.js` left in `src/`, zero `any`, zero `as` | 10, 14 |
-| Unit tests | jest (one file that never ran) | Vitest | **Vitest 5.1.2 — 29 files, 341 tests** | 1–16 |
-| End-to-end | none | Playwright | **Playwright 1.66.1 — 29 tests against real PostgreSQL + PostgREST** | 11, 13 |
+| Unit tests | jest (one file that never ran) | Vitest | **Vitest 5.1.2 — 30 files, 351 tests** | 1–17 |
+| End-to-end | none | Playwright | **Playwright 1.66.1 — 32 tests against real PostgreSQL + PostgREST** | 11, 13, 17 |
 | Lint | none (ESLint present but inert) | ESLint 9 + `strictTypeChecked` | **ESLint 10.17.0, `--max-warnings 0`**, one rule off with a written reason | 2, 10, 14 |
 | Export path | `json2csv`, `js2xmlparser`, `downloadjs` | — | **owned in-tree**, byte-identical output, streamed | 8 |
-| Accessibility | never audited | — | **axe-core in CI, zero violations across five states** | 11 |
+| Accessibility | never audited | — | **axe-core in CI, zero violations across six states** | 11, 17 |
 | Deployment | a sample nginx config with four `// TODO`s | — | **a Docker image, runtime-configurable** (ADR 0002) | 11 |
 
 ## Sequencing
@@ -97,14 +97,14 @@ it is a fair summary of what each batch actually did:
 | 9 | 434 | `HistoryPane.tsx` (117), `App.tsx`'s class (35) |
 | 10 | **0** | the last eleven `.js` files, and both grace lists deleted |
 | 11 | **0** | — and the `e2e/` suite added under the same rules |
-| 12–16 | **0** | — |
+| 12–17 | **0** | — |
 
 There is one rule set, it applies to every file, and every finding is an error. **One rule
 is switched off rather than obeyed** — `react-hooks/set-state-in-effect`, eight sites, named
 in `eslint.config.js` with all eight listed, deliberately not done in batch 11 and explained
 there. No `any`, no `as`, and no `eslint-disable` for either.
 
-### Tests: 1 that never ran → 341 unit + 29 end-to-end
+### Tests: 1 that never ran → 351 unit + 32 end-to-end
 
 `src/App.test.js` imported `./App`; the component is at `src/components/App.tsx`. The single
 test failed with `Cannot find module './App'` on every invocation and nothing noticed,
@@ -114,8 +114,8 @@ because nothing ran it.
 | --- | --- | --- |
 | before | 1 | 1 (broken) |
 | after batch 11, Vitest | 21 | 258 |
-| after batch 16, Vitest | 29 | **341** |
-| after, Playwright | 6 | **29** |
+| after batch 17, Vitest | 30 | **351** |
+| after, Playwright | 6 | **32** |
 
 Six of the unit tests are regression pins rather than coverage — they exist because a
 specific bug was found and must not come back. `App.test.tsx` reads React's captured
@@ -126,7 +126,7 @@ test run that never returned); `library.test.ts` pins the column-type mapping wh
 a white screen. The Playwright suite is the other half: a real browser, a real database, and
 the whole user path.
 
-Most of the 83 tests added since batch 11 pin what the last four class components did, and were
+Most of the 93 tests added since batch 11 pin what the last four class components did, and were
 passing against the classes before those were converted.
 
 ### Bundle: up for six batches, then down 46%
@@ -147,7 +147,8 @@ passing against the classes before those were converted.
 | 12, initial / total | 828.15 / 1,507.51 kB | 259.68 / 462.52 kB | `Downloads.tsx` compiled |
 | 14, initial / total | 828.16 / 1,534.83 kB | 260.04 / 471.69 kB | dependency updates, mostly the grid |
 | 15, initial / total | 842.57 / 1,552.41 kB | 267.08 / 479.70 kB | MUI 9 |
-| **16, initial / total** | **846.28 / 1,558.81 kB** | **268.89 / 482.72 kB** | the last four classes compiled |
+| 16, initial / total | 846.28 / 1,558.81 kB | 268.89 / 482.72 kB | the last four classes compiled |
+| **17, initial / total** | **846.99 / 1,559.51 kB** | **269.14 / 482.98 kB** | four display fixes |
 
 The figures to batch 10 are one chunk, which is also the initial load; from batch 11 the initial
 load is what `dist/index.html` actually references. Batch 13 changed no application code.
@@ -198,7 +199,7 @@ unit test had ever been in, and which batch 11's `e2e/edit.spec.ts` now enters o
 Never audited before batch 11. Seven axe violation types on the landing route, plus two
 things axe cannot see — 36 duplicate DOM ids that cost the login form its field labels, and
 a feature-discovery overlay with no role, no keyboard dismissal and captions a screen reader
-read whether or not they were on screen. All fixed; `e2e/a11y.spec.ts` scans five states in
+read whether or not they were on screen. All fixed; `e2e/a11y.spec.ts` scans six states in
 CI with no suppression list. What was *not* done is written down in batch 11: no
 screen-reader run, and the data grid's own keyboard model is unaudited beyond axe finding
 nothing in it.
@@ -226,6 +227,8 @@ tree-wide Biome reformat was done just before them. What is left:
   and Safari 17, and nothing refuses an older one.
 - **The eight `set-state-in-effect` sites**, a design change to how the address decides what is
   on screen rather than a cleanup. Batch 16 lists five reducer dispatches the rule cannot see.
+- **"Incomplete query" also appears when there are no filters at all.** Seen while recording the
+  feature videos, and left as it is by decision.
 - **Small faults kept as they were**, listed at the end of batch 16. They mostly concern a
   deployment with two databases.
 - **Upgrades held back on purpose:** Vite 8, `@vitejs/plugin-react` 6, TypeScript 7 and newer

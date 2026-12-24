@@ -181,7 +181,7 @@ Four things about it are worth knowing:
   is a design change to how this application decides what is on screen, not a lint fix --
   and batch 11 was already doing four other things. Re-measured at the end of batch 11:
   still exactly eight, same five files, and the same again after batch 16. Whoever picks it up
-  now has 29 end-to-end tests to check against, which batch 11 did not. The rule does not
+  now has 32 end-to-end tests to check against, which batch 11 did not. The rule does not
   recognise a reducer's `dispatch`, so five more places are outside the count:
   `eslint.config.js` names them.
 - **`as` is banned** (`consistent-type-assertions`, `assertionStyle: "never"`). `as const`
@@ -235,7 +235,7 @@ pnpm test               # vitest run
 pnpm test:watch         # vitest
 ```
 
-Vitest with jsdom, configured in the `test` block of `vite.config.ts`. **29 files, 341
+Vitest with jsdom, configured in the `test` block of `vite.config.ts`. **30 files, 351
 tests** -- and a separate Playwright suite, `pnpm test:e2e`, which is described further down.
 The Vitest suite needs no backend and the Playwright one needs nothing else:
 render smoke tests for `App`, `LeftPane`, `RightPane` and `LoginDialog`, batch 6's
@@ -261,7 +261,8 @@ staging, discarding and submitting, through the real grid), `DataTable.races.tes
 table switch or a render while a write is in flight), `DataTable.strict.test.tsx` (3: one
 confirmed press is one write), `RightPane.edit.test.tsx` (1), `src/router.databases.test.tsx`
 (1: switching between two databases; `config.json` names only one) and
-`FeatureDiscoveryPrompt.test.tsx` (13).
+`FeatureDiscoveryPrompt.test.tsx` (13), and batch 17's `Navigation.test.tsx` (5: the search
+field's colour, and what empties it).
 
 Six of them are regression pins worth knowing about before you touch a lifecycle,
 the grid, the query builder or the address bar:
@@ -587,6 +588,9 @@ be linked to.
   batch 11 a late-landing preview could replace a query's results **while the address still
   said the query** -- about one run in six. `onSuccess` and `onError` drop anything whose
   URL is not the current one. `RowsView.table` guards the analogous mistake one level up.
+- **The total above the grid is an estimate unless "Get exact row count" is on**, and is
+  written `~43` when it is (batch 17). PostgREST's estimate is never below 1, so an empty
+  answer says `*/1`, and `viewOf` ignores the total when no rows came back.
 - **Sort order and page number are deliberately *not* in the URL.** `DataGrid` is keyed
   on `table` (see above) so a table change remounts it and discards uncontrolled grid
   state by design; making sort and page survive that would undo the reset. And route
@@ -735,8 +739,8 @@ Batch 11 split the bundle and put a budget in the build so it cannot silently gr
 - **`ChunkPlaceholder.tsx` is the `<Suspense>` fallback.** It reserves the height its call
   site passes so the card does not collapse and jump, and it is a `role="status"`
   `aria-live` region so the swap is not silent to a screen reader.
-- **The numbers.** Initial load (what `dist/index.html` references) is **846.28 kB raw /
-  268.89 kB gzipped**; total shipped is 1,558.81 kB / 482.72 kB. MUI 9 added 7.04 and
+- **The numbers.** Initial load (what `dist/index.html` references) is **846.99 kB raw /
+  269.14 kB gzipped**; total shipped is 1,559.51 kB / 482.98 kB. MUI 9 added 7.04 and
   8.01 kB gzipped to the two, and compiling the last four components (batch 16) 1.81 and
   3.02. Batch 10 shipped 1,574.76 kB / 483.92 kB in a single chunk, all of it blocking first
   paint.
@@ -763,7 +767,7 @@ pnpm test:e2e                     # = pnpm build && playwright test, without the
 pnpm test:e2e:ui                  # the interactive runner
 ```
 
-29 tests in `e2e/`, added by batch 11 and wired into CI as a second job (the four gates run
+32 tests in `e2e/`, added by batch 11 and wired into CI as a second job (the four gates run
 without a database; this one needs one).
 
 - **`e2e-gate.sh` is the run to trust.** Every checkout writes to the same database, and
@@ -815,7 +819,7 @@ show. When you change the workflow, run `actionlint` on it.
 
 ## Accessibility
 
-Audited in batch 11 with `@axe-core/playwright`; `e2e/a11y.spec.ts` scans five states and
+Audited in batch 11 with `@axe-core/playwright`; `e2e/a11y.spec.ts` scans six states and
 asserts **zero violations, with no suppression list**. Five things there are load-bearing:
 
 - **`LeftPane` renders `<nav>` and `RightPane` renders `<main>`.** Both are block-level, so
