@@ -13,9 +13,9 @@ configuration.
 
 ## Target stack, and what was delivered
 
-Every row was reached. Batches 1 to 11 were the programme; batches 12 to 18 are the follow-up
+Every row was reached. Batches 1 to 11 were the programme; batches 12 to 19 are the follow-up
 that closed most of what batch 11 left open. The versions below are the ones installed after
-batch 18.
+batch 19.
 
 | Concern | From (2019) | Planned | Delivered | Batch |
 | --- | --- | --- | --- | --- |
