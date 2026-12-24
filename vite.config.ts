@@ -26,7 +26,7 @@ import { defineConfig, type Plugin } from "vite";
  *
  *   REACT_COMPILER_LOG=/tmp/compiler.log pnpm build
  *
- * `report/batches/10-close-types.md` quotes the run that produced this repository's.
+ * `report/batches/12-react-compiler.md` quotes the run that produced this repository's.
  *
  * **The gate**, on every `pnpm build`: `compilerCoverage()` below prints one line -- how
  * many functions compiled -- and fails the build when the compiler refused one. From
@@ -401,7 +401,7 @@ export default defineConfig({
      * Rollup's own size warning, raised above the largest deferred chunk.
      *
      * Its advice -- "use dynamic import() to code-split" -- is advice this build has now
-     * taken: `DataTable` is 511.92 kB precisely *because* it is a separate chunk that the
+     * taken: `DataTable` is 517.22 kB precisely *because* it is a separate chunk that the
      * initial load does not pay for. Leaving the warning at its 500 kB default would make
      * every successful build print a suggestion it has already acted on, and a build that
      * always prints a warning is a build whose output nobody reads. The budget above is

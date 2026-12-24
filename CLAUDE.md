@@ -204,7 +204,7 @@ pnpm test               # vitest run
 pnpm test:watch         # vitest
 ```
 
-Vitest with jsdom, configured in the `test` block of `vite.config.ts`. **21 files, 258
+Vitest with jsdom, configured in the `test` block of `vite.config.ts`. **22 files, 266
 tests** -- and a separate Playwright suite, `pnpm test:e2e`, which is described further down.
 The Vitest suite needs no backend and the Playwright one needs nothing else:
 render smoke tests for `App`, `LeftPane`, `RightPane` and `LoginDialog`, batch 6's
@@ -222,7 +222,8 @@ and batch 9's `src/router.test.tsx` (10, which render the whole application and 
 `window.location`), `src/utils/appSearch.test.ts` (18), `src/utils/queryHistory.test.ts`
 (22) and `src/components/HistoryPane.test.tsx` (11), and batch 11's `src/utils/debounce.test.ts` (4)
 and `src/data/models/configModel.test.ts` (5, the runtime-configuration precedence -- see
-"Deployment").
+"Deployment"), and batch 12's `src/components/Downloads.test.tsx` (8, every way a download or
+a copy can end).
 
 Six of them are regression pins worth knowing about before you touch a lifecycle,
 the grid, the query builder or the address bar:
@@ -343,15 +344,22 @@ curl -s http://127.0.0.1:8771/src/components/RightPaneChips.tsx | head -20
 ```
 
 The second command is the end-to-end proof: a compiled module opens with an import of
-`react/compiler-runtime` and `const $ = _c(30)`. Twenty functions compile. Two things do
-not, and both are worth knowing before you wonder why:
+`react/compiler-runtime` and `const $ = _c(30)`. Twenty-five functions compile and none is
+refused. `pnpm build` prints both counts and **fails when the compiler refuses a function**
+(`compilerCoverage` in `vite.config.ts`, batch 12); accepting a refusal means naming the
+file in `COMPILER_EXCEPTIONS` with the reason. Three things are worth knowing:
 
-- **`Downloads.tsx` is not compiled at all**, because two handlers use `try/catch/finally`
-  and the compiler cannot lower a `finally` clause yet (it reports `category: "Todo"` --
-  its own limitation, not a rule violation). Batch 8 hand-memoised that component, so the
-  loss is small; contorting `finally` into a flag-and-rethrow to win it back would not be.
-- **Class components are skipped entirely** and log nothing: `DataTable`, `DbSchema`'s
-  class half, `FeatureDiscoveryPrompt` and `Circles`.
+- **A `finally` anywhere inside a component or hook drops the whole component.** The
+  compiler cannot lower it (`category: "Todo"`, its own limitation), and as of December
+  2026 no published build can. `Downloads.tsx` went uncompiled from batch 10 for exactly
+  this. The answer is `whileBusy` in that file: a plain module-level function holds the
+  `try/catch/finally` and the handlers pass it the work. Do not swap `finally` for a
+  trailing statement instead -- 1.0.0 also refuses a conditional inside a `try` block.
+- **The lint plugin and the build do not run the same compiler.**
+  `eslint-plugin-react-hooks` bundles its own, newer copy. They agree on this tree and not
+  in general, so a clean lint is not evidence that a component compiled. The build is.
+- **Class components are skipped entirely** and log nothing, so the gate cannot see them:
+  `DataTable`, `DbSchema`'s class half, `FeatureDiscoveryPrompt` and `Circles`.
 
 It also found one real rules-of-React violation, in `Screen.tsx`: the lazily-initialised
 ref batch 9 wrote (`authRef.current ??= new Auth(activeDb)`) reads a ref during render.
@@ -644,7 +652,7 @@ captured on `origin/v2` in 2021, not this stack. Details in the `backend-dev` sk
 
 Batch 11 split the bundle and put a budget in the build so it cannot silently grow back.
 
-- **Two `lazy()` boundaries, both in `RightPane.tsx`**: `./DataTable` (the grid, 512 kB of
+- **Two `lazy()` boundaries, both in `RightPane.tsx`**: `./DataTable` (the grid, 517 kB of
   chunk) and `./QueryBuilderPane` (the builder, 130 kB plus a 23 kB stylesheet). They are
   where the weight is. A route-level split would buy nothing -- every address in
   `router.tsx` resolves to the same three-pane shell and this pane is inside all of them.
@@ -652,7 +660,7 @@ Batch 11 split the bundle and put a budget in the build so it cannot silently gr
   site passes so the card does not collapse and jump, and it is a `role="status"`
   `aria-live` region so the swap is not silent to a screen reader.
 - **The numbers.** Initial load (what `dist/index.html` references) is **828.15 kB raw /
-  259.68 kB gzipped**; total shipped is 1,502.24 kB / 460.22 kB. Batch 10 shipped 1,574.76
+  259.68 kB gzipped**; total shipped is 1,507.51 kB / 462.52 kB. Batch 10 shipped 1,574.76
   kB / 483.92 kB in a single chunk, all of it blocking first paint.
 - **The budget is a Vite plugin**, `BUNDLE_BUDGET` in `vite.config.ts`, enforced in
   `closeBundle`. It measures the *initial load* the way a browser experiences it, not the
