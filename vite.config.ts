@@ -229,8 +229,8 @@ function listAssets(dist: string): string[] {
 
 /**
  * The port for both the dev server and `preview`: 8771 unless `POSTGUI_PORT` says
- * otherwise. `playwright.config.ts` reads the same variable with the same three lines, so
- * the suite cannot look for a server where this did not put one.
+ * otherwise. `playwright.config.ts` reads the same variable with the same three lines, and
+ * `.claude/scripts/devserver.sh` exports it, so none of them can disagree.
  */
 const port = Number(process.env["POSTGUI_PORT"] ?? "8771");
 if (!Number.isInteger(port) || port < 1 || port > 65535) {

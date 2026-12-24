@@ -39,7 +39,7 @@ import { defineConfig, devices } from "@playwright/test";
  * `vite.config.ts` reads the same variable with the same three lines, and `webServer`
  * below passes this process's environment on to `pnpm preview`, so the two cannot
  * disagree. Two worktrees can therefore each have a server up. They still share one
- * database, so end-to-end runs have to take turns.
+ * database, so end-to-end runs have to take turns: `.claude/scripts/e2e-gate.sh`.
  */
 const port = Number(process.env["POSTGUI_PORT"] ?? "8771");
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
