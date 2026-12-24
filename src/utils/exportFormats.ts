@@ -346,19 +346,21 @@ const NEEDS_QUOTING = /[\W|\s]/;
  * between two commas, and a quote inside a value is **not** escaped -- the wrapping is
  * `"` + value + `"` and always was. Fixing that would silently change what pastes into
  * a filter someone has saved.
+ *
+ * "Unique" compares what would be copied, and keeps the first of each. The values
+ * themselves will not do: every array is a different object, so two rows holding the same
+ * list both survived. It also means a null and the text `null` are one entry, because they
+ * paste as the same word.
  */
 export function columnValues(
   rows: readonly TableRow[],
   column: string,
   uniqueOnly: boolean
 ): string {
-  const source: Iterable<JsonValue | undefined> = uniqueOnly
-    ? new Set(rows.map((row) => row[column]))
-    : rows.map((row) => row[column]);
+  const texts = rows.map((row) => concatText(row[column]));
 
   let output = "";
-  for (const value of source) {
-    const text = concatText(value);
+  for (const text of uniqueOnly ? new Set(texts) : texts) {
     output +=
       text !== "" && NEEDS_QUOTING.test(text) ? `"${text}",` : `${text},`;
   }

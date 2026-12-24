@@ -361,6 +361,27 @@ describe("columnValues", () => {
     );
   });
 
+  it("deduplicates arrays by what they copy as, not by identity", () => {
+    const lists: TableRow[] = [
+      { v: ["Trailers", "Commentaries"] },
+      { v: ["Trailers"] },
+      { v: ["Trailers", "Commentaries"] },
+      { v: ["Commentaries", "Trailers"] },
+      { v: null },
+      { v: ["Trailers"] },
+      { v: null },
+    ];
+    expect(columnValues(lists, "v", true)).toBe(
+      '"Trailers,Commentaries",Trailers,"Commentaries,Trailers",null'
+    );
+    expect(columnValues(lists, "v", false).match(/Trailers/g)).toHaveLength(5);
+  });
+
+  it("keeps one of two values that copy as the same word", () => {
+    const rowsOfBoth: TableRow[] = [{ v: "null" }, { v: null }, { v: "NULL" }];
+    expect(columnValues(rowsOfBoth, "v", true)).toBe("null,NULL");
+  });
+
   /**
    * Two quirks kept on purpose, because the output is pasted into the query builder's
    * `in` operator and changing it would change queries people have saved: `null`
