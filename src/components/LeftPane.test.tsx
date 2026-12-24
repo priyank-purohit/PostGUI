@@ -1,6 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
-import React from "react";
 
 import { queryClient } from "../api/queries";
 import { LeftPane } from "./LeftPane";

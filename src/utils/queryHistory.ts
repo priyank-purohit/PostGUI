@@ -135,7 +135,7 @@ export function sameEntry(a: HistoryEntry, b: HistoryEntry): boolean {
 }
 
 function readKey(key: string): unknown {
-  let raw: Nullable<string> = null;
+  let raw: Nullable<string>;
   try {
     raw = localStorage.getItem(key);
   } catch {

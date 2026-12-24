@@ -1,5 +1,4 @@
 import { render, screen } from "@testing-library/react";
-import React from "react";
 
 import type { PrimaryKeyEntry, TableRow } from "../api/schemas";
 import { ACTOR_ROWS, PRIMARY_KEYS } from "../testUtils/postgrest";

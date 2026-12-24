@@ -50,7 +50,7 @@ async function loginToken(): Promise<string> {
 }
 
 export default async function globalSetup(): Promise<void> {
-  let ok = false;
+  let ok: boolean;
   try {
     const probe = await fetch(`${POSTGREST_URL}/`, {
       signal: AbortSignal.timeout(5_000),

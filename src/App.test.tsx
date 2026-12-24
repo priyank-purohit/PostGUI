@@ -1,5 +1,4 @@
 import { render, screen } from "@testing-library/react";
-import React from "react";
 
 // Was `import App from "./App"` -- a path that has never existed. The file is
 // `src/components/App.tsx`, so this test threw "Cannot find module" on every run
