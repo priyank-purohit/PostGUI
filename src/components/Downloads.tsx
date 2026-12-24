@@ -183,7 +183,8 @@ export default function Downloads(props: DownloadsProps): React.JSX.Element {
 
   const [format, setFormat] = useState<ExportFormat>("delimited");
   const [delimiterInput, setDelimiterInput] = useState<string>(",");
-  const [columnChosen, setColumnChosen] = useState<number>(0);
+  /** The column the user picked, by name, or `null` for whichever column is first. */
+  const [columnChosen, setColumnChosen] = useState<Nullable<string>>(null);
   const [includeHeader, setIncludeHeader] = useState<boolean>(true);
   const [batchDownload, setBatchDownload] = useState<boolean>(false);
   const [uniqueValuesOnly, setUniqueValuesOnly] = useState<boolean>(false);
@@ -221,12 +222,15 @@ export default function Downloads(props: DownloadsProps): React.JSX.Element {
   }, [columns]);
 
   /**
-   * Out-of-range rather than reset-on-change: selecting a narrower table leaves
-   * `columnChosen` pointing past the end of `columns`, and deriving the safe index is
-   * one line where an effect would be a second source of truth for the same number.
+   * A choice is forgotten as soon as its column is not on offer any more, because it was
+   * hidden or because another table was selected. It is not kept for when the column comes
+   * back: the picker has named the first column since, and a choice from some tables ago
+   * would replace it with nobody having touched it.
    */
-  const columnIndex = columnChosen < columns.length ? columnChosen : 0;
-  const chosenColumn = columns[columnIndex] ?? "";
+  if (columnChosen !== null && !columns.includes(columnChosen)) {
+    setColumnChosen(null);
+  }
+  const chosenColumn = columnChosen ?? columns[0] ?? "";
 
   const fileNameAuto = exportFileName({
     url,
@@ -392,7 +396,7 @@ export default function Downloads(props: DownloadsProps): React.JSX.Element {
   const handleResetClick = useCallback((): void => {
     setFormat("delimited");
     setDelimiterInput(",");
-    setColumnChosen(0);
+    setColumnChosen(null);
     setIncludeHeader(true);
     setBatchDownload(false);
     setUniqueValuesOnly(false);
@@ -572,11 +576,11 @@ export default function Downloads(props: DownloadsProps): React.JSX.Element {
               id="columnMenu"
               anchorEl={columnMenuAnchor}
             >
-              {columns.map((option, index) => (
+              {columns.map((option) => (
                 <MenuItem
-                  selected={index === columnIndex}
+                  selected={option === chosenColumn}
                   onClick={() => {
-                    setColumnChosen(index);
+                    setColumnChosen(option);
                     setColumnMenuAnchor(null);
                   }}
                   key={option}

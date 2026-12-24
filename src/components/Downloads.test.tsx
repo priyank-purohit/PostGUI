@@ -495,6 +495,15 @@ describe("Copy", () => {
   });
 });
 
+/** The column the picker names. */
+const columnPicked = (): string | null | undefined =>
+  screen.getByText("Choose a column").nextElementSibling?.textContent;
+
+function pick(column: string): void {
+  fireEvent.click(screen.getByText("Choose a column"));
+  fireEvent.click(screen.getByRole("menuitem", { name: column }));
+}
+
 describe("the column picker", () => {
   /**
    * Its name is the text on it, not an `aria-label`: a label replaces the text inside a
@@ -517,5 +526,57 @@ describe("the column picker", () => {
         hidden: true,
       })
     ).toBeDefined();
+  });
+
+  /** It used to remember a position, and hiding an earlier column moved it to the next one. */
+  it("keeps the chosen column when an earlier one is hidden", async () => {
+    const show = renderPane();
+    choose("Copy single column values");
+    pick("first_name");
+
+    show({ columns: ["first_name", "last_name"] });
+
+    expect(columnPicked()).toBe("first_name");
+    press("Copy");
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalledWith("PENELOPE,NICK");
+    });
+  });
+
+  it("goes back to the first column when the chosen one is hidden, and stays there", () => {
+    const show = renderPane();
+    choose("Copy single column values");
+    pick("first_name");
+
+    show({ columns: ["actor_id", "last_name"] });
+    expect(columnPicked()).toBe("actor_id");
+
+    show({});
+    expect(columnPicked()).toBe("actor_id");
+  });
+
+  it("goes back to the first column in a table that does not have the chosen one", () => {
+    const show = renderPane();
+    choose("Copy single column values");
+    pick("first_name");
+
+    show({ table: "film", columns: ["film_id", "title", "description"] });
+    expect(columnPicked()).toBe("film_id");
+
+    // Coming back does not bring the choice back.
+    show({});
+    expect(columnPicked()).toBe("actor_id");
+  });
+
+  it("keeps the chosen column in a table that has it too", () => {
+    const show = renderPane();
+    choose("Copy single column values");
+    pick("first_name");
+
+    show({
+      table: "customer",
+      columns: ["customer_id", "store_id", "first_name"],
+    });
+    expect(columnPicked()).toBe("first_name");
   });
 });
