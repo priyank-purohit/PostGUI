@@ -1,6 +1,17 @@
 #!/usr/bin/env bash
 # Local dev backend for PostGUI: PostgreSQL + PostgREST + pagila sample data.
 # Usage: .claude/scripts/backend.sh {up|down|restart|reset|status|wait|logs|psql|creds}
+#
+# There is one stack per machine, not one per checkout: the project name, the container
+# names and the ports are all fixed, so every worktree of this repository talks to the same
+# PostgreSQL and PostgREST.
+#
+#   up       starts the stack, or leaves a running one exactly as it is. It never recreates
+#            a container, so it is safe while somebody else's tests are running.
+#   down     removes the containers, for everybody. The data stays.
+#   restart  down, then up. This is how an edit to docker-compose.yml takes effect, and how
+#            to recover when the checkout that created the containers has been deleted.
+#   reset    restart, and the data is dropped and rebuilt from sql/.
 set -euo pipefail
 
 script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
@@ -45,6 +56,12 @@ fetch_pagila() {
   echo "  schema: $(wc -c <"$schema" | tr -d ' ') bytes, data: $(wc -c <"$data" | tr -d ' ') bytes"
 }
 
+# The compose directory the existing containers were created from; empty when there are none.
+stack_owner() {
+  docker inspect postgui-db \
+    --format '{{index .Config.Labels "com.docker.compose.project.working_dir"}}' 2>/dev/null || true
+}
+
 api_ready() { curl -fsS -o /dev/null --max-time 3 "$API_URL/" 2>/dev/null; }
 
 wait_api() {
@@ -59,8 +76,17 @@ wait_api() {
 
 case "${1:-}" in
   up)
-    need_docker; fetch_pagila
-    dc up -d
+    need_docker
+    owner=$(stack_owner)
+    if [[ -z $owner ]]; then
+      fetch_pagila
+    elif [[ $owner != "$backend_dir" ]]; then
+      echo "Using the existing stack, which was created from $owner"
+    fi
+    # --no-recreate: the compose file bind-mounts ./sql, so that directory's absolute path
+    # is part of the hash Compose compares. From a second worktree a plain `up -d` sees a
+    # changed service and recreates the database container, dropping every open connection.
+    dc up -d --no-recreate
     # First boot runs initdb + loads pagila; that is the slow path.
     wait_api 240
     "$self" status

@@ -10,15 +10,23 @@
 # refuses). Vite needs neither.
 #
 # Port, host and strictPort live in vite.config.ts, not here, so `pnpm dev` and this
-# script cannot drift apart.
+# script cannot drift apart. POSTGUI_PORT overrides the port for both; it is exported below
+# so that Vite binds the port this script then probes:
+#
+#   POSTGUI_PORT=8772 .claude/scripts/devserver.sh start
+#
+# Several checkouts of this repository run on one machine, so this script only ever touches
+# the server it started itself. `start` will not hand you somebody else's server, and
+# `stop` will not kill one.
 set -euo pipefail
 
 script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 self="$script_dir/$(basename -- "${BASH_SOURCE[0]}")"   # absolute: $0 breaks after the cd
-repo_root=$(cd -- "$script_dir/../.." && pwd)
+repo_root=$(cd -- "$script_dir/../.." && pwd -P)       # physical: compared with lsof's
 cd "$repo_root"
 
-PORT=${PORT:-8771}
+export POSTGUI_PORT=${POSTGUI_PORT:-8771}
+PORT=$POSTGUI_PORT
 URL="http://127.0.0.1:${PORT}"
 run_dir="$repo_root/.claude/.run"
 pid_file="$run_dir/devserver.pid"
@@ -28,10 +36,39 @@ mkdir -p "$run_dir"
 
 is_up() { curl -fsS -o /dev/null --max-time 3 "$URL" 2>/dev/null; }
 
+# The working directory of a process, which is what says whose server it is.
+cwd_of() { lsof -a -p "$1" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p' || true; }
+
+# The pid of this checkout's dev server, or nothing. The pid file outlives a reboot and pids
+# are reused, so a live process only counts when it is running in this checkout.
+own_pid() {
+  local pid
+  pid=$(cat "$pid_file" 2>/dev/null) || return 0
+  if [[ -n $pid && $(cwd_of "$pid") == "$repo_root" ]]; then echo "$pid"; fi
+}
+
+# Is this pid the one listening on the port?
+owns_port() { lsof -nP -a -p "$1" -i "tcp:${PORT}" -sTCP:LISTEN >/dev/null 2>&1; }
+
+# Describes whoever is listening on the port, or prints nothing when it is free.
+port_holder() {
+  local pid
+  pid=$(lsof -nP -t -i "tcp:${PORT}" -sTCP:LISTEN 2>/dev/null | head -1) || true
+  if [[ -n $pid ]]; then
+    echo "pid $pid, running in $(cwd_of "$pid")"
+  elif is_up; then
+    echo "a process lsof cannot see"
+  fi
+}
+
 wait_up() {
   local deadline=$(( SECONDS + ${1:-180} ))
   while (( SECONDS < deadline )); do
-    is_up && return 0
+    # With a pid file, only that process answering counts: somebody else can take the port
+    # between `start` finding it free and Vite binding it.
+    if is_up && { [[ ! -f $pid_file ]] || owns_port "$(cat "$pid_file")"; }; then
+      return 0
+    fi
     # Bail out early if the server died instead of burning the whole timeout.
     if [[ -f $pid_file ]] && ! kill -0 "$(cat "$pid_file")" 2>/dev/null; then
       echo "dev server process exited; last 30 log lines:" >&2
@@ -90,9 +127,22 @@ wait_compile() {
 
 case "${1:-start}" in
   start)
-    if is_up; then
-      echo "already running at $URL"
-      exit 0
+    own=$(own_pid)
+    if [[ -n $own ]]; then
+      if owns_port "$own"; then
+        echo "already running at $URL (pid $own)"
+        exit 0
+      fi
+      echo "this checkout already has a dev server (pid $own), but not on port $PORT." >&2
+      echo "Stop it first: $self stop" >&2
+      exit 1
+    fi
+    holder=$(port_holder)
+    if [[ -n $holder ]]; then
+      echo "port $PORT is in use by $holder" >&2
+      echo "This script did not start it, so it will neither use it nor stop it." >&2
+      echo "For a second server: POSTGUI_PORT=<free port> $self start" >&2
+      exit 1
     fi
     [[ -d node_modules ]] || { echo "node_modules missing - run: pnpm install" >&2; exit 1; }
 
@@ -108,13 +158,22 @@ case "${1:-start}" in
     ;;
 
   stop)
-    if [[ -f $pid_file ]]; then
-      kill "$(cat "$pid_file")" 2>/dev/null || true
-      rm -f "$pid_file"
+    own=$(own_pid)
+    if [[ -n $own ]]; then
+      kill "$own" 2>/dev/null || true
+      # Wait for it to go, or the `start` in `restart` finds the port still taken.
+      for _ in $(seq 1 50); do kill -0 "$own" 2>/dev/null || break; sleep 0.2; done
+      if kill -0 "$own" 2>/dev/null; then
+        echo "pid $own did not exit within 10s of SIGTERM" >&2
+        exit 1
+      fi
+      echo "stopped (pid $own)"
+    else
+      echo "nothing to stop: this checkout has no dev server running"
     fi
-    # Make sure nothing is left holding the port.
-    while read -r pid; do kill "$pid" 2>/dev/null || true; done < <(lsof -ti "tcp:${PORT}" 2>/dev/null)
-    echo "stopped"
+    rm -f "$pid_file"
+    holder=$(port_holder)
+    if [[ -n $holder ]]; then echo "port $PORT is still in use by $holder; left alone"; fi
     ;;
 
   restart)
@@ -123,7 +182,15 @@ case "${1:-start}" in
     ;;
 
   status)
-    if is_up; then echo "up   $URL"; else echo "down $URL"; fi
+    own=$(own_pid)
+    holder=$(port_holder)
+    if [[ -n $own ]] && owns_port "$own"; then
+      echo "up   $URL (pid $own)"
+    elif [[ -n $holder ]]; then
+      echo "down $URL (the port is in use by $holder)"
+    else
+      echo "down $URL"
+    fi
     ;;
 
   wait)

@@ -33,8 +33,19 @@
  */
 import { defineConfig, devices } from "@playwright/test";
 
-/** Where `vite.config.ts` puts both the dev server and `preview`. */
-export const BASE_URL = "http://127.0.0.1:8771";
+/**
+ * Where `vite.config.ts` puts `preview`: 8771 unless `POSTGUI_PORT` says otherwise.
+ *
+ * `vite.config.ts` reads the same variable with the same three lines, and `webServer`
+ * below passes this process's environment on to `pnpm preview`, so the two cannot
+ * disagree. Two worktrees can therefore each have a server up. They still share one
+ * database, so end-to-end runs have to take turns: `.claude/scripts/e2e-gate.sh`.
+ */
+const port = Number(process.env["POSTGUI_PORT"] ?? "8771");
+if (!Number.isInteger(port) || port < 1 || port > 65535) {
+  throw new Error("POSTGUI_PORT must be a port number between 1 and 65535.");
+}
+export const BASE_URL = `http://127.0.0.1:${String(port)}`;
 
 /** What `src/data/config.json` points at, and what `backend.sh up` brings up. */
 export const POSTGREST_URL = "http://localhost:3001";
@@ -46,8 +57,12 @@ export default defineConfig({
   workers: 1,
   forbidOnly: process.env["CI"] !== undefined,
   retries: process.env["CI"] !== undefined ? 1 : 0,
+  // `html` writes the `playwright-report/` directory that ci.yml uploads. It only opens a
+  // browser on a developer's terminal, never when `CI` is set.
   reporter:
-    process.env["CI"] !== undefined ? [["github"], ["list"]] : [["list"]],
+    process.env["CI"] !== undefined
+      ? [["github"], ["list"], ["html"]]
+      : [["list"]],
   timeout: 60_000,
   expect: { timeout: 15_000 },
 
@@ -74,7 +89,11 @@ export default defineConfig({
   webServer: {
     command: "pnpm preview",
     url: BASE_URL,
-    reuseExistingServer: process.env["CI"] === undefined,
+    // Never adopt a server this run did not start. Anything already on the port may be
+    // another worktree's build, or a dev server rather than `dist/`, and a green result
+    // for somebody else's code looks exactly like a green result for this one. The cost
+    // is having to stop your own `pnpm preview` first, or to set POSTGUI_PORT.
+    reuseExistingServer: false,
     timeout: 60_000,
     stdout: "ignore",
     stderr: "pipe",
