@@ -190,3 +190,30 @@ test("clearing the search from the schema tree empties the search field", async 
   await expect(chip).toHaveCount(0);
   await expect(search).toHaveValue("");
 });
+
+test("a filter that came from a link, or from Back, can be typed into", async ({
+  page,
+}) => {
+  await openTable(page, "film", `?query=${SHARED_QUERY}`);
+  await expect(page.getByText(/^Displaying 65 of/)).toBeVisible();
+  const length = page
+    .locator("#query-builder")
+    .getByRole("textbox", { name: "Value" })
+    .last();
+
+  // The keyboard rather than `fill`, which puts the focus back before every call and would
+  // hide the box losing it.
+  await length.click();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("180", { delay: 40 });
+  await expect(length).toHaveValue("180");
+  await page.getByRole("button", { name: "Run query" }).click();
+  await expect(page).toHaveURL(/180/);
+
+  await page.goBack();
+  await expect(length).toHaveValue("150");
+  await length.click();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("170", { delay: 40 });
+  await expect(length).toHaveValue("170");
+});

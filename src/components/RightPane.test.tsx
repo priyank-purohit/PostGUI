@@ -326,6 +326,35 @@ describe("the address bar", () => {
     expect(screen.getByDisplayValue("PENELOPE")).toBeDefined();
   });
 
+  it("keeps the same value box while a filter from a link is edited", async () => {
+    renderPane(
+      <RightPane
+        {...props}
+        preview={false}
+        urlQuery={{
+          combinator: "and",
+          rules: [
+            {
+              combinator: "or",
+              rules: [
+                { field: "first_name", operator: "=", value: "PENELOPE" },
+              ],
+            },
+          ],
+        }}
+      />
+    );
+    const box = await screen.findByDisplayValue("PENELOPE");
+    box.focus();
+
+    // A new box in its place would not have the focus, and the next key would go nowhere.
+    for (const value of ["P", "PE", "PEN"]) {
+      fireEvent.change(box, { target: { value } });
+      expect(screen.getByDisplayValue(value)).toBe(box);
+      expect(document.activeElement).toBe(box);
+    }
+  });
+
   it("previews rather than guessing while the table's columns are still loading", async () => {
     const reads = trackRowReads();
     renderPane(

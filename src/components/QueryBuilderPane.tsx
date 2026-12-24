@@ -19,6 +19,7 @@
  * space the builder will occupy, and that is a layout decision belonging to the pane.
  */
 import type React from "react";
+import { useMemo } from "react";
 
 import {
   MaterialValueEditor,
@@ -27,6 +28,7 @@ import {
 } from "@react-querybuilder/material";
 import {
   QueryBuilder,
+  prepareRuleGroup,
   type FullCombinator,
   type FullField,
   type FullOperator,
@@ -131,6 +133,17 @@ export default function QueryBuilderPane({
   query,
   onQueryChange,
 }: QueryBuilderPaneProps): React.ReactElement {
+  /**
+   * The query with an id on every rule and group.
+   *
+   * A query from the address has none, because saved queries are stored without them. The
+   * builder keys its rows by id and hands out new ones with the first change, so the first
+   * key typed into such a filter replaced the box it was typed into, and the rest of the
+   * word went nowhere. Ids given here are in what `onQueryChange` sends back, so they last.
+   * A query that already has them comes back as the same object.
+   */
+  const identified = useMemo(() => prepareRuleGroup(query), [query]);
+
   return (
     <QueryBuilderMaterial>
       {/*
@@ -146,7 +159,7 @@ export default function QueryBuilderPane({
           valueEditor: NamedValueEditor,
         }}
         fields={fields}
-        query={query}
+        query={identified}
         onQueryChange={onQueryChange}
         // jQuery-QueryBuilder's `plugins: ["not-group"]`, which is what put the NOT
         // toggle on every group header. `buildFilterParam` still reads `not`.
