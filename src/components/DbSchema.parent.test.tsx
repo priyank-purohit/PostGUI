@@ -187,6 +187,21 @@ describe("what the parent is told when the schema arrives", () => {
     ]);
   });
 
+  it("no primary keys, when the database reports none", async () => {
+    globalThis.fetch = (input) => {
+      const url = typeof input === "string" ? input : new Request(input).url;
+      return Promise.resolve(
+        url.includes("/rpc/primary_keys")
+          ? new Response("[]")
+          : routeRequest(url)
+      );
+    };
+    render(tree(propsFor()));
+    // The message is the sign that the answer has been read.
+    expect(await screen.findByText(/reports no primary keys/)).toBeDefined();
+    expect(calls.primaryKeys).toEqual([]);
+  });
+
   it("opens the second table when the first is the audit log", async () => {
     databaseHasTables("change_log", "city");
     render(tree(propsFor()));
@@ -405,6 +420,26 @@ describe("switching database", () => {
       "visible",
       "search",
     ]);
+  });
+
+  it("does not draw the last database's foreign keys on the new one's tables", async () => {
+    globalThis.fetch = (input) => {
+      const url = typeof input === "string" ? input : new Request(input).url;
+      return url.startsWith("http://localhost:3002/rpc/foreign_keys")
+        ? Promise.reject(new TypeError("Failed to fetch"))
+        : Promise.resolve(routeRequest(url));
+    };
+    const props = propsFor();
+    const { rerender } = render(tree(props));
+    await loaded();
+    await waitFor(() => {
+      expect(screen.queryAllByTitle(/^Foreign Key to/)).not.toEqual([]);
+    });
+
+    rerender(tree({ ...props, dbIndex: 1 }));
+    await screen.findByText(/Cannot reach the database/);
+    expect(columnButton(FIRST, columnsOf(FIRST)[0] ?? "")).toBeDefined();
+    expect(screen.queryAllByTitle(/^Foreign Key to/)).toEqual([]);
   });
 
   /**
