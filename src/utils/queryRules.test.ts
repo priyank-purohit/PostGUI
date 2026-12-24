@@ -380,6 +380,116 @@ describe("buildFilterParam", () => {
     });
   });
 
+  describe("values and names the URL or PostgREST would misread", () => {
+    /**
+     * The filter as PostgREST receives it. Its query-string parser splits on `;` as well
+     * as on `&`, reads `+` as a space and decodes `%XX` once, and `URL` drops everything
+     * after a `#` and any tab or line break, exactly as `fetch` does.
+     */
+    function received(query: Query): string {
+      const url = new URL(
+        `http://localhost:3001/t?${String(buildFilterParam(query))}&limit=5`
+      );
+      const [filter = "", ...rest] = url.search.slice(1).split(/[&;]/);
+      expect(rest).toEqual(["limit=5"]);
+      return new URLSearchParams(filter).get("and") ?? "";
+    }
+
+    const awkward = "a&b#c+d%e%25f=g?h;i é\tj\nk";
+
+    it.each([
+      ["=", `(v.eq."${awkward}")`],
+      ["!=", `(v.neq."${awkward}")`],
+      ["<", `(v.lt.${awkward})`],
+      [">", `(v.gt.${awkward})`],
+      ["<=", `(v.lte.${awkward})`],
+      [">=", `(v.gte.${awkward})`],
+      ["contains", `(v.ilike."*${awkward}*")`],
+      ["in", `(v.in.(${awkward}))`],
+      ["matchesRegex", `(v.match.${awkward})`],
+      ["arrayContains", `(v.cs.{${awkward}})`],
+      ["arrayContainedBy", `(v.cd.{${awkward}})`],
+      ["arrayOverlaps", `(v.ov.{${awkward}})`],
+    ])("delivers a %s value as it was typed", (operator, expected) => {
+      expect(received(of("v", operator, awkward))).toBe(expected);
+    });
+
+    it("encodes each character once, however deep the rule is", () => {
+      expect(
+        buildFilterParam({
+          combinator: "and",
+          rules: [
+            {
+              combinator: "or",
+              rules: [{ field: "a", operator: "=", value: "R&D 100%25" }],
+            },
+          ],
+        })
+      ).toBe('and=(or(a.eq."R%26D 100%2525"))');
+    });
+
+    /** `Downloads` finds the row limit in the URL by looking for `limit=`. */
+    it("never writes limit= for a value that says it", () => {
+      expect(buildFilterParam(of("v", "contains", "limit=5"))).not.toContain(
+        "limit="
+      );
+    });
+
+    it("escapes a quote and a backslash inside the quotes it adds", () => {
+      expect(received(of("v", "=", 'a"b\\c'))).toBe('(v.eq."a\\"b\\\\c")');
+    });
+
+    it("finds a backslash with contains, where LIKE would have eaten it", () => {
+      // Twice: once for LIKE, whose escape character it is, and once for PostgREST.
+      expect(received(of("v", "contains", "C:\\temp"))).toBe(
+        '(v.ilike."*C:\\\\\\\\temp*")'
+      );
+    });
+
+    it("quotes a comparison or a pattern that a comma or a bracket would end", () => {
+      expect(received(of("v", ">", "Smith, John"))).toBe(
+        '(v.gt."Smith, John")'
+      );
+      expect(received(of("v", "matchesRegex", "^(PE|NI)\\w"))).toBe(
+        '(v.match."^(PE|NI)\\\\w")'
+      );
+      expect(received(of("v", ">", "{12}x"))).toBe('(v.gt."{12}x")');
+    });
+
+    it("quotes an array literal that has a brace inside", () => {
+      expect(received(of("v", "arrayContains", '"{A}",b'))).toBe(
+        '(v.cs."{\\"{A}\\",b}")'
+      );
+    });
+
+    it("leaves a comparison alone when it already reads correctly", () => {
+      expect(received(of("v", ">", "2024-01-31T10:00:00+00:00"))).toBe(
+        "(v.gt.2024-01-31T10:00:00+00:00)"
+      );
+      expect(received(of("v", "matchesRegex", "^PE\\w+$"))).toBe(
+        "(v.match.^PE\\w+$)"
+      );
+      // Quoted by hand, which was the only way to say this before.
+      expect(received(of("v", ">", '"Smith, John"'))).toBe(
+        '(v.gt."Smith, John")'
+      );
+    });
+
+    it.each([
+      ["R&D", '("R&D".eq.1)'],
+      ["100%", '("100%".eq.1)'],
+      ["a.b", '("a.b".eq.1)'],
+      ["cost (CAD)", '("cost (CAD)".eq.1)'],
+      ['5" pipe\\', '("5\\" pipe\\\\".eq.1)'],
+      // PostgREST reads these without quotes, so they are written as they always were.
+      ["zip code", "(zip code.eq.1)"],
+      ["first-name", "(first-name.eq.1)"],
+      ["année", "(année.eq.1)"],
+    ])("names the column %s", (field, expected) => {
+      expect(received(of(field, "=", "1"))).toBe(expected);
+    });
+  });
+
   it("refuses an incomplete query, which is the Incomplete query snackbar", () => {
     expect(buildFilterParam(EMPTY_QUERY)).toBeNull();
     expect(buildFilterParam(of("first_name", "=", ""))).toBeNull();
