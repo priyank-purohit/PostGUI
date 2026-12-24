@@ -48,6 +48,8 @@ export const queryClient = new QueryClient({
 
 type TokenKey = string | null;
 
+type RowOptions = Omit<FetchRowsOptions, "signal">;
+
 function token(value: string | null | undefined): TokenKey {
   return value === undefined || value === "" ? null : value;
 }
@@ -62,7 +64,16 @@ export const postgrestKeys = {
     ["postgrest", baseUrl, "foreign_keys", token(jwt)] as const,
   primaryKeys: (baseUrl: string, jwt: string | null | undefined) =>
     ["postgrest", baseUrl, "primary_keys", token(jwt)] as const,
-  rows: (url: string) => ["postgrest", "rows", url] as const,
+  /** Everything that can change the answer, not the address alone. See `queryRows`. */
+  rows: (url: string, options: RowOptions = {}) =>
+    [
+      "postgrest",
+      "rows",
+      url,
+      token(options.token),
+      options.exactCount === true ? "exact" : "estimated",
+      options.range ?? null,
+    ] as const,
 };
 
 /*
@@ -76,16 +87,25 @@ export const postgrestKeys = {
 /**
  * Rows are `staleTime: 0`: pressing Submit twice must ask the server twice, because the
  * point of the query builder is to see what is in the database *now*. The cache entry
- * still exists, which is what makes `cancelRowQuery` able to abort an in-flight request.
+ * still exists, which is what makes `cancelRowQueries` able to abort an in-flight request.
+ *
+ * It is also what a second, identical request joins while the first is in flight, so
+ * everything that makes two requests different is in the key. It was the address alone
+ * until two batches of one table, which differ in their `Range` header only, turned out to
+ * share an answer: the second was saved under its own name with the first one's rows.
+ *
+ * A batch is dropped as soon as it has been handed over. Each has an entry of its own, up
+ * to 250,000 rows long, and nothing reads it again.
  */
 export function queryRows(
   url: string,
-  options: Omit<FetchRowsOptions, "signal"> = {}
+  options: RowOptions = {}
 ): Promise<RowsResult> {
   return queryClient.query({
-    queryKey: postgrestKeys.rows(url),
+    queryKey: postgrestKeys.rows(url, options),
     queryFn: ({ signal }) => fetchRows(url, { ...options, signal }),
     staleTime: 0,
+    ...(typeof options.range === "string" ? { gcTime: 0 } : {}),
   });
 }
 

@@ -519,7 +519,7 @@ export function RightPane(props: RightPaneProps): React.ReactElement {
   /**
    * Re-reads the rows on screen. `DataTable` calls it once every write in a Submit has
    * settled -- batch 4a's Finding 3b, which is why invalidating comes first: the cache
-   * key is the URL, so without it the re-read could be served the entry the write just
+   * key is the request, so without it the re-read could be served the entry the write just
    * made wrong.
    */
   const refreshRows = useCallback(() => {
