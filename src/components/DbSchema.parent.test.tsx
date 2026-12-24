@@ -416,3 +416,27 @@ describe("switching database", () => {
     expect(calls.table).toEqual(["", FIRST]);
   });
 });
+
+describe("the message about a failed read", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    globalThis.fetch = () => Promise.reject(new TypeError("Failed to fetch"));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("stays for twelve seconds and then goes away by itself", async () => {
+    render(tree(propsFor()));
+    expect(await screen.findByText(/Cannot reach the database/)).toBeDefined();
+
+    await vi.advanceTimersByTimeAsync(11000);
+    expect(screen.queryByText(/Cannot reach the database/)).not.toBeNull();
+
+    await vi.advanceTimersByTimeAsync(2000);
+    await waitFor(() => {
+      expect(screen.queryByText(/Cannot reach the database/)).toBeNull();
+    });
+  });
+});
