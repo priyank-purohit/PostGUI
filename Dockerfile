@@ -42,7 +42,7 @@ RUN pnpm build
 # -----------------------------------------------------------------------------------------
 # Serve
 # -----------------------------------------------------------------------------------------
-FROM nginx:1.27-alpine AS serve
+FROM nginx:1.30-alpine AS serve
 
 # nginx:alpine's own unprivileged templating is not used: the config is static and the one
 # thing that varies is written by the entrypoint below.
