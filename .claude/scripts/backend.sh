@@ -9,8 +9,7 @@
 #   up       starts the stack, or leaves a running one exactly as it is. It never recreates
 #            a container, so it is safe while somebody else's tests are running.
 #   down     removes the containers, for everybody. The data stays.
-#   restart  down, then up. This is how an edit to docker-compose.yml takes effect, and how
-#            to recover when the checkout that created the containers has been deleted.
+#   restart  down, then up. This is how an edit to docker-compose.yml takes effect.
 #   reset    restart, and the data is dropped and rebuilt from sql/.
 set -euo pipefail
 

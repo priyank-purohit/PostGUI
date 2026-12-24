@@ -1,5 +1,6 @@
-# The four gates, all of which have been run locally from a clean `pnpm install` on both
-# Node versions in the matrix.
+# The four gates, and the end-to-end suite. Every command below has been run in a clean
+# container of the Ubuntu release `ubuntu-latest` names, on both Node versions in the matrix;
+# report/batches/13-e2e-gate.md has the output, and says what a container cannot show.
 #
 # Batch 2 replaced Create React App with Vite and npm with pnpm, which changed every step
 # in this file. Gone with it: `--legacy-peer-deps` (the 2019 peer tree that npm's default
@@ -7,9 +8,9 @@
 # and turned build warnings into errors), and `NODE_OPTIONS=--openssl-legacy-provider`
 # (webpack 4 hashed with MD4, which OpenSSL 3 refuses).
 #
-# New here: a lint step. Batch 1 could not have one -- the repo had no ESLint config and
-# no file was actually linted. It now runs ESLint 9 with typescript-eslint
-# `strictTypeChecked` at `--max-warnings 0`; see eslint.config.js.
+# Batch 2 also added the lint step. Batch 1 could not have one -- the repo had no ESLint
+# config and no file was actually linted. It runs typescript-eslint's `strictTypeChecked` at
+# `--max-warnings 0`; see eslint.config.js.
 #
 # Batch 11 added the `e2e` job below. It is a separate job rather than a fifth step in
 # `build` because it needs something the four gates deliberately do not: a running
@@ -19,6 +20,11 @@
 #
 # The bundle budget has no step of its own: it is a Vite plugin (see `BUNDLE_BUDGET` in
 # vite.config.ts) and `pnpm build` fails when the initial load grows past it.
+#
+# The action versions are the ones that run on Node 24. GitHub removed Node 20 from its
+# runners in September 2026, and the `@v4` releases this file used until batch 13 ask for it.
+# `pnpm/action-setup` has to be v6 or later for a second reason: that is where pnpm 11
+# support starts.
 
 name: CI
 
@@ -29,22 +35,25 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    # The steps take a minute or two in a container with two CPUs. The limit is there so a
+    # hung test cannot use up GitHub's default of six hours.
+    timeout-minutes: 10
 
     strategy:
       fail-fast: false
       matrix:
-        # 20 = oldest LTS Vite 7 supports (it needs ^20.19.0 || >=22.12.0, and 20.x
-        #      resolves to the latest 20.19.x).
-        # 24 = what the repo is developed against today.
-        node-version: [20.x, 24.x]
+        # The two lines package.json's `engines` admits.
+        # 24 = the floor, and what the repo is developed against.
+        # 26 = the current LTS, and so what a fresh install of Node gives you.
+        node-version: [24.x, 26.x]
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # Reads the version from package.json's `packageManager` field.
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node-version }}
           cache: pnpm
@@ -73,19 +82,20 @@ jobs:
   # -------------------------------------------------------------------------------------
   # End to end: a real browser against a real PostgreSQL and a real PostgREST.
   #
-  # ADR 0001 names Playwright and this stack. The 253 Vitest tests run against a fake
-  # `fetch` and are the right shape for what they check; by construction they cannot tell
-  # you that the application works.
+  # ADR 0001 names Playwright and this stack. The Vitest tests run against a fake `fetch`
+  # and are the right shape for what they check; by construction they cannot tell you that
+  # the application works.
   # -------------------------------------------------------------------------------------
   e2e:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24.x
           cache: pnpm
@@ -112,7 +122,7 @@ jobs:
 
       - name: Upload the Playwright report
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-report
           path: |
