@@ -29,11 +29,7 @@ import type { JsonValue, TableRow } from "../api/schemas";
 
 /** The formats the downloads pane offers. `delimitedColumn` is copy-only. */
 export type ExportFormat =
-  | "delimited"
-  | "json"
-  | "xml"
-  | "fasta"
-  | "delimitedColumn";
+  "delimited" | "json" | "xml" | "fasta" | "delimitedColumn";
 
 // ---------------------------------------------------------------------------------
 // Delimited (CSV / TSV / anything else the user types)

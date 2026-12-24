@@ -24,12 +24,7 @@ import { z } from "zod";
 // ---------------------------------------------------------------------------------
 
 export type JsonValue =
-  | string
-  | number
-  | boolean
-  | null
-  | JsonValue[]
-  | { [key: string]: JsonValue };
+  string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
 
 /** Recursive, so the annotation has to be written by hand -- Zod cannot infer a cycle. */
 export const jsonValueSchema: z.ZodType<JsonValue> = z.lazy(() =>

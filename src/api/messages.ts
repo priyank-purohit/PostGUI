@@ -18,11 +18,7 @@
 import type { ApiFailure } from "./errors";
 
 export type Endpoint =
-  | "schema"
-  | "foreign_keys"
-  | "primary_keys"
-  | "login"
-  | "rows";
+  "schema" | "foreign_keys" | "primary_keys" | "login" | "rows";
 
 const SUBJECT: Record<Endpoint, string> = {
   schema: "the database schema",

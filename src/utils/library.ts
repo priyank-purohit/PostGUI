@@ -134,11 +134,7 @@ export function isColumnInDefaultView(
 
 /** The data types PostGUI recognises. Everything else is treated as text. */
 export type ColumnDatatype =
-  | "string"
-  | "integer"
-  | "double"
-  | "boolean"
-  | "array";
+  "string" | "integer" | "double" | "boolean" | "array";
 
 /**
  * One column, as the query builder sees it.
