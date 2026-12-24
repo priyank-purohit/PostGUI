@@ -28,8 +28,21 @@ vi.hoisted(() => {
 
 const originalFetch = globalThis.fetch;
 
-// The grid is a lazy chunk, and on a busy machine loading it for the first time takes longer
-// than the second `findBy` waits.
+/**
+ * How long one step may take, and how long the whole test may.
+ *
+ * The defaults are one second and five, and the first step can need more: it renders the
+ * whole application with nothing warmed up, and waits for the last thing to appear, a cell
+ * of the grid. Measured on one laptop, that is 0.3 s when idle, 0.9 s with every core busy
+ * and up to 1.6 s at background priority. The states on the way there are the same each time.
+ *
+ * The longer wait does not hide what this file pins, because that does not mend itself: a
+ * table that comes back empty is still empty ten seconds later.
+ */
+const STEP_LIMIT = { timeout: 10_000 };
+const TEST_LIMIT_MS = 30_000;
+
+// The grid is a lazy chunk. Loading it here keeps that out of the first step.
 beforeAll(async () => {
   await import("./components/DataTable");
 });
@@ -65,17 +78,21 @@ function pick(title: string): void {
 
 /** The grid shows this actor, under all of the table's columns. */
 async function showsActor(name: string): Promise<void> {
-  expect(await screen.findByRole("gridcell", { name })).toBeDefined();
+  expect(
+    await screen.findByRole("gridcell", { name }, STEP_LIMIT)
+  ).toBeDefined();
   await waitFor(() => {
     expect(
       screen
         .getAllByRole("columnheader")
         .map((header) => header.getAttribute("data-field"))
     ).toEqual(["actor_id", "first_name", "last_name", "last_update"]);
-  });
+  }, STEP_LIMIT);
 }
 
-it("opens each database's first table, and does it again for one already read", async () => {
+it("opens each database's first table, and does it again for one already read", {
+  timeout: TEST_LIMIT_MS,
+}, async () => {
   render(<App />);
   await showsActor("PENELOPE");
   expect(window.location.pathname).toBe("/db/0/table/actor");
