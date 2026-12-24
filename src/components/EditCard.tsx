@@ -138,6 +138,11 @@ function primaryKeyStringify(primaryKey: Record<string, JsonValue>): string {
  * Both buttons that use it had their own copy of this, differing only in the label. The
  * timer is cleared on fire so a stale one cannot disarm a button the user has just
  * re-armed.
+ *
+ * `action` is called from the handler and never from inside a `setArmed` updater. An
+ * updater has to be pure, because React may call one twice and `StrictMode` always does:
+ * until batch 16 the action ran in one, so in development every confirmed Submit wrote
+ * everything twice. `DataTable.strict.test.tsx` counts the writes.
  */
 function useConfirm(action: () => void): [armed: boolean, press: () => void] {
   const [armed, setArmed] = useState(false);
@@ -148,17 +153,16 @@ function useConfirm(action: () => void): [armed: boolean, press: () => void] {
       clearTimeout(timer.current);
       timer.current = null;
     }
-    setArmed((wasArmed) => {
-      if (wasArmed) {
-        action();
-        return false;
-      }
-      timer.current = setTimeout(() => {
-        setArmed(false);
-      }, CONFIRM_MS);
-      return true;
-    });
-  }, [action]);
+    if (armed) {
+      setArmed(false);
+      action();
+      return;
+    }
+    setArmed(true);
+    timer.current = setTimeout(() => {
+      setArmed(false);
+    }, CONFIRM_MS);
+  }, [action, armed]);
 
   return [armed, press];
 }
