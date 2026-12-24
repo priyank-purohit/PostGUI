@@ -181,7 +181,7 @@ Four things about it are worth knowing:
   is a design change to how this application decides what is on screen, not a lint fix --
   and batch 11 was already doing four other things. Re-measured at the end of batch 11:
   still exactly eight, same five files, and the same again after batch 16. Whoever picks it up
-  now has 32 end-to-end tests to check against, which batch 11 did not. The rule does not
+  now has 33 end-to-end tests to check against, which batch 11 did not. The rule does not
   recognise a reducer's `dispatch`, so five more places are outside the count:
   `eslint.config.js` names them.
 - **`as` is banned** (`consistent-type-assertions`, `assertionStyle: "never"`). `as const`
@@ -235,7 +235,7 @@ pnpm test               # vitest run
 pnpm test:watch         # vitest
 ```
 
-Vitest with jsdom, configured in the `test` block of `vite.config.ts`. **30 files, 351
+Vitest with jsdom, configured in the `test` block of `vite.config.ts`. **30 files, 352
 tests** -- and a separate Playwright suite, `pnpm test:e2e`, which is described further down.
 The Vitest suite needs no backend and the Playwright one needs nothing else:
 render smoke tests for `App`, `LeftPane`, `RightPane` and `LoginDialog`, batch 6's
@@ -509,6 +509,11 @@ gone from the project, along with `dot`, `src/vendor/`, `patches/` and
 - **The builder lives in `src/components/QueryBuilderPane.tsx`** since batch 11, so that it
   can be its own chunk. `RightPane` loads it with `lazy()`; the stylesheet moved with it and
   Vite emits it as the chunk's own CSS.
+- **`QueryBuilderPane` gives the query its ids** (batch 18). A query from the address has
+  none, and the builder then handed out new ones on the first change, which replaced the box
+  being typed into. It happens there and not in `RightPane` because `prepareRuleGroup` would
+  pull the builder into the entry chunk. Test typing with real key presses: `fill` and
+  `pressSequentially` put the focus back first and hide this.
 - **Every selector it draws needs an explicit accessible name, and `translations` is not
   enough.** The adapter puts `translations.<control>.title` on the wrapping `FormControl`,
   not on the `role="combobox"` node, so `QueryBuilderPane` wraps `MaterialValueSelector` and
@@ -740,7 +745,7 @@ Batch 11 split the bundle and put a budget in the build so it cannot silently gr
   site passes so the card does not collapse and jump, and it is a `role="status"`
   `aria-live` region so the swap is not silent to a screen reader.
 - **The numbers.** Initial load (what `dist/index.html` references) is **846.99 kB raw /
-  269.14 kB gzipped**; total shipped is 1,559.51 kB / 482.98 kB. MUI 9 added 7.04 and
+  269.14 kB gzipped**; total shipped is 1,559.57 kB / 483.01 kB. MUI 9 added 7.04 and
   8.01 kB gzipped to the two, and compiling the last four components (batch 16) 1.81 and
   3.02. Batch 10 shipped 1,574.76 kB / 483.92 kB in a single chunk, all of it blocking first
   paint.
@@ -767,7 +772,7 @@ pnpm test:e2e                     # = pnpm build && playwright test, without the
 pnpm test:e2e:ui                  # the interactive runner
 ```
 
-32 tests in `e2e/`, added by batch 11 and wired into CI as a second job (the four gates run
+33 tests in `e2e/`, added by batch 11 and wired into CI as a second job (the four gates run
 without a database; this one needs one).
 
 - **`e2e-gate.sh` is the run to trust.** Every checkout writes to the same database, and
