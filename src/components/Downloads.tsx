@@ -143,6 +143,41 @@ interface ExportDocument {
   mimeType: string;
 }
 
+/**
+ * Runs one export with the busy flag raised, and lowers it whichever way the export
+ * ended -- finished, failed, or cancelled. `Download` and `Copy` are both this, with
+ * different work in the middle and a different idea of which errors deserve a message.
+ *
+ * It is a plain function at module scope, not two inline `try/catch/finally` blocks,
+ * for two reasons. The skeleton was written out twice. And the React Compiler cannot
+ * lower a `finally` clause: it reports `category: "Todo"` and gives up on the whole
+ * enclosing *component*, which is why this file was the one function component in the
+ * repository the compiler skipped from batch 10 until this moved. The compiler only
+ * looks at components and hooks, so out here a `finally` is just JavaScript.
+ *
+ * Do not inline it again, and do not "simplify" it to a `try/catch` in the handler:
+ * `babel-plugin-react-compiler` 1.0.0 also refuses a conditional, logical or
+ * optional-chaining expression inside a `try` block, and both handlers have one.
+ *
+ * `work` is `async`, so anything it throws synchronously arrives as a rejection and
+ * reaches the same `catch`. The returned promise rejects only if `onError` itself
+ * throws -- exactly as the inline version did.
+ */
+async function whileBusy(
+  setBusy: (busy: boolean) => void,
+  work: () => Promise<void>,
+  onError: (error: unknown) => void
+): Promise<void> {
+  setBusy(true);
+  try {
+    await work();
+  } catch (error) {
+    onError(error);
+  } finally {
+    setBusy(false);
+  }
+}
+
 export default function Downloads(props: DownloadsProps): React.JSX.Element {
   const { columns, data, dbIndex, isLoggedIn, table, token, totalRows, url } =
     props;
@@ -303,21 +338,19 @@ export default function Downloads(props: DownloadsProps): React.JSX.Element {
   }, [batchLower, batchUpper, isLoggedIn, token, url]);
 
   const handleDownloadClick = useCallback((): void => {
-    const run = async (): Promise<void> => {
-      setBusy(true);
-      try {
+    void whileBusy(
+      setBusy,
+      async () => {
         const rows = batchDownload ? await fetchBatch() : data;
         const { chunks, mimeType } = documentFor(rows);
         saveBlob(await blobFromChunks(chunks, mimeType), fileName);
-      } catch (error) {
+      },
+      (error) => {
         if (!isCancellation(error)) {
           fail(error);
         }
-      } finally {
-        setBusy(false);
       }
-    };
-    void run();
+    );
   }, [batchDownload, data, documentFor, fail, fetchBatch, fileName]);
 
   /**
@@ -330,21 +363,17 @@ export default function Downloads(props: DownloadsProps): React.JSX.Element {
    * indicator spinning forever because `copyLoading` was only cleared on success.
    */
   const handleCopyClick = useCallback((): void => {
-    const run = async (): Promise<void> => {
-      setBusy(true);
-      try {
+    void whileBusy(
+      setBusy,
+      async () => {
         const copied = await copyText(textFromChunks(documentFor(data).chunks));
         setSnackBar({
           text: copied ? "Copied!" : "Error copying data ...",
           durationMs: 2500,
         });
-      } catch (error) {
-        fail(error);
-      } finally {
-        setBusy(false);
-      }
-    };
-    void run();
+      },
+      fail
+    );
   }, [data, documentFor, fail]);
 
   const handleResetClick = useCallback((): void => {
