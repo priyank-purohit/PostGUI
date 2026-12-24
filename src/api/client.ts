@@ -137,6 +137,7 @@ async function raw(request: RawRequest): Promise<RawResponse> {
       url,
       status: response.status,
       body: parsedBody,
+      contentRange: response.headers.get("content-range"),
     });
   }
 

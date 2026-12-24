@@ -48,12 +48,12 @@ const typeChecked = [
  * components". That was a guess and it was wrong by two orders of magnitude, in a way
  * worth writing down: these rules do not look at class components at all. Switched on
  * against this tree, the entire preset produced **eight** findings, all of one rule. There
- * have been no class components since batch 16, and it still produces the same eight.
+ * have been no class components since batch 16, and seven of the eight are left.
  *
  * ## The one exception
  *
  * `set-state-in-effect` is **off**, and it is the only rule in this repository that is
- * switched off rather than obeyed. It flags eight sites:
+ * switched off rather than obeyed. It flags seven sites:
  *
  *   src/components/RightPane.tsx   3   the address-keyed effect: clears the rows and the
  *                                      composed URL, then fires the row mutation
@@ -61,7 +61,6 @@ const typeChecked = [
  *                                      the schema and the session
  *   src/components/NewRow.tsx      1   clears the form when the dialog opens
  *   src/components/HistoryPane.tsx 1
- *   src/components/Downloads.tsx   1
  *
  * Every one of them is "a prop changed, so reset the state derived from it", and the
  * rule is right that an effect is not the best expression of that -- React's answer is a
@@ -75,8 +74,8 @@ const typeChecked = [
  * places that `dispatch` to a reducer from an effect: three in `Circles.tsx`, which measures
  * the DOM, and two in `DbSchema.tsx`, which are explained on `SchemaState.news` there.
  *
- * It is named here rather than disabled at the eight call sites deliberately: eight
- * `eslint-disable` comments would read as eight unrelated local decisions instead of one
+ * It is named here rather than disabled at the seven call sites deliberately: seven
+ * `eslint-disable` comments would read as seven unrelated local decisions instead of one
  * piece of outstanding work.
  */
 const reactHooksRules = {

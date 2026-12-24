@@ -55,6 +55,8 @@ export type ApiFailure =
       url: string;
       status: number;
       body: PostgrestErrorBody | null;
+      /** Verbatim `Content-Range`. A 416 says in it how many rows there really are. */
+      contentRange: string | null;
     }
   /** 2xx, but the body is not the documented shape. This is the Zod verdict. */
   | { kind: "malformed"; url: string; detail: string }

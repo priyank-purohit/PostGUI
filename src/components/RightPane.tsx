@@ -714,7 +714,11 @@ export function RightPane(props: RightPaneProps): React.ReactElement {
               data={shownRows}
               columnFields={fields}
               url={url}
-              totalRows={view.table === table ? view.total : null}
+              // The batch download counts on these. An empty answer is a count too, of 0.
+              totalRows={
+                view.table !== table ? null : view.shown === 0 ? 0 : view.total
+              }
+              totalIsEstimate={view.totalIsEstimate && view.shown !== 0}
               insertNewRow={insertNewRow}
               refreshRows={refreshRows}
               noDataText={noDataText}

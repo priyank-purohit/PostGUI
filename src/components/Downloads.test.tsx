@@ -143,6 +143,23 @@ function batch(first: number, last: number, total: number): Response {
   });
 }
 
+/** What PostgREST 16 says to a range that starts after the last row. */
+function pastTheEnd(total: number): Response {
+  return new Response(
+    JSON.stringify({
+      code: "PGRST103",
+      message: "Requested range not satisfiable",
+    }),
+    {
+      status: 416,
+      headers: {
+        "Content-Type": "application/json",
+        "content-range": `*/${String(total)}`,
+      },
+    }
+  );
+}
+
 /** Renders the pane, and returns a function that hands it other props. */
 function renderPane(
   overrides: Partial<DownloadsProps> = {}
@@ -280,9 +297,7 @@ describe("Download", () => {
     await waitFor(() => {
       expect(saved).toHaveLength(1);
     });
-    expect(saved[0]?.name).toBe(
-      "actor-limit-2500000-range-0-100000-header.csv"
-    );
+    expect(saved[0]?.name).toBe("actor-limit-2500000-range-0-2-header.csv");
     await waitFor(() => {
       expect(indicator()).toBeNull();
     });
@@ -503,6 +518,204 @@ const formatChosen = (): string | undefined =>
   screen
     .getAllByRole<HTMLInputElement>("radio", { hidden: true })
     .find((radio) => radio.checked)?.value;
+
+/** The line that says which rows the batch covers. */
+const batchWindow = (): string | null =>
+  screen.getByText(/ to .* of .* rows$/).textContent;
+
+describe("the batch window", () => {
+  /** The pane with 10K batches of a table that has `totalRows` rows, says the grid. */
+  function renderBatches(
+    totalRows: number | null,
+    totalIsEstimate: boolean
+  ): (next: Partial<DownloadsProps>) => void {
+    holdRequests();
+    const show = renderPane({ totalRows, totalIsEstimate });
+    choose("Batch download");
+    press("10K");
+    return show;
+  }
+
+  const lastIds = async (): Promise<Array<number | undefined>> => {
+    const ids = await savedIds(saved.at(-1));
+    return [ids[0], ids.at(-1)];
+  };
+
+  it("ends at the last row when the total is a multiple of the batch size", async () => {
+    renderBatches(20_000, false);
+    expect(batchWindow()).toBe("0 to 10,000 of 20,000 rows");
+    press("Next batch");
+    expect(batchWindow()).toBe("10,000 to 20,000 of 20,000 rows");
+    press("Next batch");
+    expect(batchWindow()).toBe("10,000 to 20,000 of 20,000 rows");
+
+    const request = await downloadBatch(batch(10_001, 20_000, 20_000));
+    expect(request.headers["range"]).toBe("10000-19999");
+    expect(await lastIds()).toEqual([10_001, 20_000]);
+
+    press("Previous batch");
+    expect(batchWindow()).toBe("0 to 10,000 of 20,000 rows");
+    press("Previous batch");
+    expect(batchWindow()).toBe("0 to 10,000 of 20,000 rows");
+  });
+
+  it("steps back from a short last batch in whole batches", () => {
+    renderBatches(25_500, false);
+    press("Next batch");
+    press("Next batch");
+    expect(batchWindow()).toBe("20,000 to 25,500 of 25,500 rows");
+    press("Previous batch");
+    expect(batchWindow()).toBe("10,000 to 20,000 of 25,500 rows");
+  });
+
+  it("has nowhere to go when nothing matches, and still saves the header", async () => {
+    renderBatches(0, false);
+    expect(batchWindow()).toBe("0 to 0 of 0 rows");
+    press("Next batch");
+    press("Previous batch");
+    expect(batchWindow()).toBe("0 to 0 of 0 rows");
+
+    await downloadBatch(
+      new Response("[]", { headers: { "content-range": "*/0" } })
+    );
+    expect(message()).toBeNull();
+    expect(saved[0]?.name).toBe("actor-limit-2500000-range-0-0-header.csv");
+    expect(await readBlob(saved[0]?.blob ?? new Blob())).toBe(
+      '"actor_id","first_name","last_name"'
+    );
+  });
+
+  it.each<[string, Partial<DownloadsProps>]>([
+    ["table", { table: "film", url: `${API_URL}/film?limit=10` }],
+    ["query", { url: `${API_URL}/actor?and=(actor_id.gt.5)&limit=10` }],
+  ])("starts again when the %s changes", async (_, next) => {
+    const show = renderBatches(40_000, false);
+    press("Next batch");
+    press("Next batch");
+    expect(batchWindow()).toBe("20,000 to 30,000 of 40,000 rows");
+
+    // Fewer rows than the window that was left behind, and then as many.
+    show({ ...next, totalRows: 1000, totalIsEstimate: false });
+    expect(batchWindow()).toBe("0 to 1,000 of 1,000 rows");
+    show({ ...next, totalRows: 90_000, totalIsEstimate: false });
+    expect(batchWindow()).toBe("0 to 10,000 of 90,000 rows");
+    const request = await downloadBatch(batch(1, 10_000, 90_000));
+    expect(request.headers["range"]).toBe("0-9999");
+
+    show({ totalRows: 40_000, totalIsEstimate: false });
+    expect(batchWindow()).toBe("0 to 10,000 of 40,000 rows");
+  });
+
+  it("stays where it is when the same query is read again", () => {
+    const show = renderBatches(40_000, false);
+    press("Next batch");
+    show({ totalRows: null });
+    show({ totalRows: 40_001, totalIsEstimate: false, data: [...ACTORS] });
+    expect(batchWindow()).toBe("10,000 to 20,000 of 40,001 rows");
+  });
+
+  /** 31,000 rows, and a planner that thinks there are 30,500. */
+  it("fetches every row when the estimate is too low", async () => {
+    renderBatches(30_500, true);
+    expect(batchWindow()).toBe("0 to 10,000 of ~30,500 rows");
+    press("Next batch");
+    press("Next batch");
+    press("Next batch");
+    expect(batchWindow()).toBe("30,000 to 40,000 of ~30,500 rows");
+
+    const request = await downloadBatch(batch(30_001, 31_000, 31_000));
+    expect(request.headers["range"]).toBe("30000-39999");
+    expect(await lastIds()).toEqual([30_001, 31_000]);
+    // The name says what is in the file, and the pane has a real total from now on.
+    const name = "actor-limit-2500000-range-30000-31000-header.csv";
+    expect(saved[0]?.name).toBe(name);
+    expect(nameField()).toBe(name);
+    expect(batchWindow()).toBe("30,000 to 31,000 of 31,000 rows");
+    expect(message()).toBeNull();
+  });
+
+  it("reaches batches that the estimate says are not there", async () => {
+    renderBatches(9000, true);
+    await downloadBatch(batch(1, 10_000, 15_000));
+    expect(batchWindow()).toBe("0 to 10,000 of 15,000 rows");
+    press("Next batch");
+    expect(batchWindow()).toBe("10,000 to 15,000 of 15,000 rows");
+    await downloadBatch(batch(10_001, 15_000, 15_000));
+    expect(await lastIds()).toEqual([10_001, 15_000]);
+  });
+
+  it("goes back to the last batch when the estimate is too high", async () => {
+    renderBatches(35_000, true);
+    press("Next batch");
+    press("Next batch");
+    press("Next batch");
+    await downloadBatch(pastTheEnd(20_000));
+
+    expect(saved).toHaveLength(0);
+    expect(message()).toBe(
+      "Nothing was saved, because this batch starts after the last row. actor has 20,000 matching rows, so its last batch is 10,000 to 20,000."
+    );
+    expect(batchWindow()).toBe("10,000 to 20,000 of 20,000 rows");
+
+    const request = await downloadBatch(batch(10_001, 20_000, 20_000));
+    expect(request.headers["range"]).toBe("10000-19999");
+    expect(await lastIds()).toEqual([10_001, 20_000]);
+  });
+
+  it("forgets the total a batch reported when the grid reads the rows again", async () => {
+    const show = renderBatches(30_500, true);
+    await downloadBatch(batch(1, 10_000, 31_000));
+    expect(batchWindow()).toBe("0 to 10,000 of 31,000 rows");
+    show({ totalRows: 31_007, totalIsEstimate: false });
+    expect(batchWindow()).toBe("0 to 10,000 of 31,007 rows");
+  });
+
+  it("does not take the total of a table that was left during the download", async () => {
+    const show = renderBatches(30_500, true);
+    press("Download");
+    await waitFor(() => {
+      expect(pending).toHaveLength(1);
+    });
+    show({
+      table: "film",
+      url: `${API_URL}/film?limit=10`,
+      totalRows: 1000,
+      totalIsEstimate: true,
+    });
+    pending[0]?.respond(batch(1, 10_000, 31_000));
+    await waitFor(() => {
+      expect(saved).toHaveLength(1);
+      expect(indicator()).toBeNull();
+    });
+    expect(saved[0]?.name).toMatch(/^actor-.*-range-0-10000-/);
+    expect(batchWindow()).toBe("0 to 10,000 of ~1,000 rows");
+  });
+
+  it("raises the row limit of the query, and leaves a value that looks like one alone", async () => {
+    const show = renderBatches(30_000, false);
+    const filter = 'and=(title.eq."limit=5",title.neq."&limit=6")';
+    show({
+      url: `${API_URL}/film?${filter}&limit=10`,
+      totalRows: 3_000_000,
+      totalIsEstimate: false,
+    });
+    const first = await downloadBatch(batch(1, 10_000, 3_000_000));
+    expect(first.url).toBe(`${API_URL}/film?${filter}&limit=2500000`);
+  });
+
+  /** A `Range` past the `limit` in the address is an error, however many rows there are. */
+  it("raises it further for a batch that lies beyond it", async () => {
+    renderBatches(3_000_000, false);
+    press("250K");
+    for (let step = 0; step < 10; step += 1) {
+      press("Next batch");
+    }
+    expect(batchWindow()).toBe("2,500,000 to 2,750,000 of 3,000,000 rows");
+    const request = await downloadBatch(batch(2_500_001, 2_500_002, 3_000_000));
+    expect(request.url).toBe(`${API_URL}/actor?limit=2750000`);
+    expect(request.headers["range"]).toBe("2500000-2749999");
+  });
+});
 
 /**
  * FASTA needs a sequence column, and `config.json` names `seq` as one. Without it the pane
