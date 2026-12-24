@@ -12,7 +12,7 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type React from "react";
-import { StrictMode } from "react";
+import { StrictMode, useEffect, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { queryClient } from "../api/queries";
@@ -185,6 +185,50 @@ describe("what the parent is told when the schema arrives", () => {
       "columns",
       "visible",
     ]);
+  });
+
+  /**
+   * The columns come two commits after the definitions, and somebody depends on it.
+   *
+   * `RightPane` empties its rows in an effect when the definitions change, and the grid
+   * empties itself in an effect of its own after that. React folds each into the next commit
+   * `DbSchema` causes, so all of it is one step for the browser. Told any sooner, the grid
+   * collapses in a step by itself, and a click that was already on its way to the edit card
+   * lands on whatever has moved there. The two effects below stand in for those two.
+   */
+  it("the definitions, and the columns once the rows have been emptied", async () => {
+    const commits: string[] = [];
+    function Parent(): React.ReactElement {
+      const [definitions, setDefinitions] = useState(false);
+      const [rows, setRows] = useState("rows");
+      const [grid, setGrid] = useState("rows");
+      const [columns, setColumns] = useState<string[]>([]);
+      useEffect(() => {
+        if (definitions) {
+          setRows("empty");
+        }
+      }, [definitions]);
+      useEffect(() => {
+        setGrid(rows);
+      }, [rows]);
+      useEffect(() => {
+        if (columns.length > 0) {
+          commits.push(`rows: ${rows}, grid: ${grid}`);
+        }
+      }, [rows, grid, columns]);
+      return tree(
+        propsFor({
+          changeDbSchemaDefinitions: () => {
+            setDefinitions(true);
+          },
+          changeColumns: setColumns,
+        })
+      );
+    }
+    render(<Parent />);
+    await loaded();
+
+    expect(commits).toEqual(["rows: empty, grid: empty"]);
   });
 
   it("no primary keys, when the database reports none", async () => {

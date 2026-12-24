@@ -104,7 +104,12 @@ interface SearchableSchema {
 
 /** Something the parent has to be told about. See `SchemaState.news`. */
 type News =
-  "database" | "schema" | "primaryKeys" | "selection" | "visibleColumns";
+  | "database"
+  | "definitions"
+  | "firstSelection"
+  | "primaryKeys"
+  | "selection"
+  | "visibleColumns";
 
 interface SchemaState extends SearchableSchema {
   // The inputs this state was last reconciled with; `dbIndex` above is one more. A
@@ -143,6 +148,14 @@ interface SchemaState extends SearchableSchema {
    * to a database whose schema is still in the query cache showed a table with no columns
    * and no rows. The class had the same delay without saying so, because it told the parent
    * from `setState` callbacks. `src/router.databases.test.tsx` pins it.
+   *
+   * A schema is news twice: its definitions, and then, once the parent has those, the table
+   * that is open in it. That is the class's order, and telling both at once is visible.
+   * `RightPane` empties its rows in an effect when the definitions change, and the grid
+   * empties itself in another. Each is folded into the next commit from here, so there have
+   * to be two. Without them the grid collapses in a task of its own, and a click already on
+   * its way to the edit card lands on whatever has moved there. `DbSchema.parent.test.tsx`
+   * pins it.
    */
   news: ReadonlyArray<News>;
   telling: ReadonlyArray<News>;
@@ -156,6 +169,7 @@ type SchemaAction =
   | { type: "primaryKeysRead"; primaryKeys: Array<PrimaryKeyEntry> | undefined }
   | { type: "settledChanged"; settled: boolean; message: Nullable<string> }
   | { type: "newsCommitted" }
+  | { type: "definitionsTold" }
   | { type: "tableClicked"; table: string }
   | { type: "tableOpened"; table: string }
   | { type: "columnClicked"; table: string; column: string }
@@ -629,7 +643,7 @@ function schemaReducer(state: SchemaState, action: SchemaAction): SchemaState {
         // A table that is already open -- the address named one, or the reads were
         // repeated for a new token -- is announced again rather than replaced.
         table: state.table === "" ? tableToOpen(parsed.tables) : state.table,
-        news: [...state.news, "schema"],
+        news: [...state.news, "definitions"],
       };
     }
 
@@ -665,6 +679,9 @@ function schemaReducer(state: SchemaState, action: SchemaAction): SchemaState {
       return state.news.length === 0
         ? state
         : { ...state, news: [], telling: state.news };
+
+    case "definitionsTold":
+      return { ...state, news: [...state.news, "firstSelection"] };
 
     case "tableClicked":
       return {
@@ -770,8 +787,11 @@ function DbSchemaView(props: IDbSchemaViewProps): React.ReactElement {
           props.changeVisibleColumns([]);
           props.changeSearchTerm("");
           break;
-        case "schema":
+        case "definitions":
           props.changeDbSchemaDefinitions(state.definitions);
+          dispatch({ type: "definitionsTold" });
+          break;
+        case "firstSelection":
           if (state.tables.length === 0) {
             props.changeTable("");
           } else {
@@ -791,7 +811,7 @@ function DbSchemaView(props: IDbSchemaViewProps): React.ReactElement {
     }
   });
 
-  // Layout effects, so that both steps finish before the browser paints: nobody sees a
+  // Layout effects, so that every step finishes before the browser paints: nobody sees a
   // selected table beside the previous table's columns.
   useLayoutEffect(() => {
     tellParent(state.telling);
