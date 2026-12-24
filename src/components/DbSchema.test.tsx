@@ -84,6 +84,48 @@ describe("DbSchema on its own", () => {
   });
 });
 
+/**
+ * The results are derived from the term *and* the schema. While this was a class they were
+ * recomputed only when the term changed, so a table that became visible by logging in
+ * during a search stayed hidden until the user typed something.
+ */
+describe("a search that is open when the schema changes", () => {
+  it("finds a table that only the new token can see", async () => {
+    const seen = (token: Nullable<string>): React.ReactElement => (
+      <QueryClientProvider client={queryClient}>
+        <DbSchema {...props} token={token} searchTerm="log" />
+      </QueryClientProvider>
+    );
+    globalThis.fetch = (input, init) => {
+      const url = typeof input === "string" ? input : new Request(input).url;
+      const { actor } = OPENAPI.definitions;
+      const loggedIn = new Headers(init?.headers).has("Authorization");
+      return Promise.resolve(
+        new URL(url).pathname === "/"
+          ? new Response(
+              JSON.stringify({
+                ...OPENAPI,
+                definitions: loggedIn ? { actor, audit_log: actor } : { actor },
+              })
+            )
+          : routeRequest(url)
+      );
+    };
+
+    const { rerender } = render(seen(null));
+    await screen.findByText("Tables and Columns");
+    rerender(seen("test.jwt.token"));
+
+    await waitFor(() => {
+      const found = document.getElementById("schema-table-audit_log");
+      expect(found?.style.display).toBe("");
+    });
+    expect(document.getElementById("schema-table-actor")?.style.display).toBe(
+      "none"
+    );
+  });
+});
+
 describe("the four states that used to share one message", () => {
   it("says the server is unreachable when nothing answers", async () => {
     globalThis.fetch = () => Promise.reject(new TypeError("fetch failed"));
