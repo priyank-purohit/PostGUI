@@ -77,17 +77,22 @@ grows.
 ### pnpm specifics worth knowing
 
 - **The Node floor is 24.15, and it was measured** (batch 14; `engines.node` is
-  `^24.15.0 || >=26.0.0`). pnpm 11 cannot start on Node 20 at all, and on 22 the three
-  tests that read a blob back fail (`download.test.ts`, `Downloads.test.tsx`). Node 26 needs
-  Vitest 5: under Vitest 4, 43 tests fail there. pnpm only warns about an unsupported
-  engine; it installs anyway.
+  `^24.15.0 || >=26.0.0`). pnpm 11 cannot start on Node 20 at all, and on 22 the tests
+  that read a blob back fail (13 now, in `download.test.ts` and `Downloads.test.tsx`).
+  Node 26 needs Vitest 5: under Vitest 4, 43 tests fail there. pnpm only warns about an
+  unsupported engine; it installs anyway.
 - **Some versions are held back on purpose.** `react-querybuilder` and its Material adapter
   stay at 8.23.1 (moving them costs about 5.5 kB gzipped for no fix this application needs),
-  and **only the lockfile holds them**, so a bare `pnpm update` moves them. TypeScript stays
-  below 6.1, because typescript-eslint supports nothing newer and refuses to load on 7. `@vitejs/plugin-react`
-  stays at 5, because 6 requires Vite 8 and drops the `babel` option the React Compiler is
-  configured through. After any update run `pnpm dedupe --check`: `pnpm update` will happily
-  put a second copy of a shared package in the bundle.
+  and **only the lockfile holds them**, so a bare `pnpm update` moves them.
+  `@vitejs/plugin-react` stays at 5, because 6 requires Vite 8 and drops the `babel` option
+  the React Compiler is configured through. After any update run `pnpm dedupe --check`:
+  `pnpm update` will happily put a second copy of a shared package in the bundle.
+- **There are two TypeScripts, on purpose** (batch 20). `@typescript/native` is TypeScript 7
+  and provides `tsc`. `typescript` is an alias for `@typescript/typescript6`, provides
+  `tsc6`, and is what typescript-eslint loads, because it accepts nothing from 6.1 up. So
+  ESLint reads `tsconfig.json` with TypeScript 6: keep options only 7 knows out of it, since
+  ESLint ignores one without a word. Go back to one version when a stable typescript-eslint
+  accepts 7 (their issue #10940).
 - **`packageManager` is pinned** in `package.json`, and `pnpm-lock.yaml` is committed. CI
   installs with `--frozen-lockfile`.
 - **`pnpm-workspace.yaml` carries install policy**, not workspace members: pnpm 10+ reads
@@ -105,7 +110,7 @@ Vite does not type-check. That is a design decision on its part, not a breakage:
 strips types without reading them, so builds stay fast and `tsc` owns correctness.
 
 ```bash
-pnpm typecheck        # tsc --noEmit, ~2s, currently clean
+pnpm typecheck        # tsc --noEmit, on TypeScript 7; about 0.8s, currently clean
 ```
 
 It runs in CI ahead of lint, test and build. Run it yourself whenever you touch `.ts`/`.tsx`
@@ -166,23 +171,23 @@ Four things about it are worth knowing:
   adds a warning fails `pnpm lint`.
 - **`eslint-plugin-react-hooks` runs the full v7 `recommended` preset**, which folds in
   the React Compiler's own rules -- `immutability`, `purity`, `refs`, `globals`,
-  `static-components`, `preserve-manual-memoization`, `set-state-in-render` and nine
+  `static-components`, `preserve-manual-memoization`, `set-state-in-render` and seven
   more. Batch 10 turned them on with the compiler, as ADR 0001 said it would.
 - **One rule in this repository is switched off rather than obeyed**, and it is
-  `react-hooks/set-state-in-effect`. It flags eight sites -- three in `RightPane.tsx`,
-  two in `Screen.tsx`, one each in `NewRow.tsx`, `HistoryPane.tsx` and `Downloads.tsx` --
-  every one of them "a prop changed, so reset the state derived from it". The rule is
+  `react-hooks/set-state-in-effect`. It flags seven sites -- three in `RightPane.tsx`,
+  two in `Screen.tsx`, one each in `NewRow.tsx` and `HistoryPane.tsx` -- every one of
+  them "a prop changed, so reset the state derived from it". The rule is
   right that an effect is not the best expression of that, but the first two are the
   load-bearing architecture of batches 7 and 9, pinned by `RightPane.test.tsx` and
   `router.test.tsx`. The sites are listed in `eslint.config.js`. It is named once there
-  rather than disabled eight times at the call sites, so that it reads as one piece of
-  outstanding work rather than eight local decisions. **Batch 11 was assigned it and did
+  rather than disabled seven times at the call sites, so that it reads as one piece of
+  outstanding work rather than seven local decisions. **Batch 11 was assigned it and did
   not do it**, on the grounds that re-expressing those five as a `key` or as derived state
   is a design change to how this application decides what is on screen, not a lint fix --
-  and batch 11 was already doing four other things. Re-measured at the end of batch 11:
-  still exactly eight, same five files, and the same again after batch 16. Whoever picks it up
-  now has 33 end-to-end tests to check against, which batch 11 did not. The rule does not
-  recognise a reducer's `dispatch`, so five more places are outside the count:
+  and batch 11 was already doing four other things. There were eight until batch 21, when
+  `Downloads.tsx` began to compare its props with `seen` while rendering. Whoever picks up
+  the rest has 44 end-to-end tests to check against, which batch 11 did not. The rule does
+  not recognise a reducer's `dispatch`, so five more places are outside the count:
   `eslint.config.js` names them.
 - **`as` is banned** (`consistent-type-assertions`, `assertionStyle: "never"`). `as const`
   is exempt -- the rule skips const assertions -- and `satisfies` is the preferred
@@ -235,37 +240,41 @@ pnpm test               # vitest run
 pnpm test:watch         # vitest
 ```
 
-Vitest with jsdom, configured in the `test` block of `vite.config.ts`. **30 files, 352
-tests** -- and a separate Playwright suite, `pnpm test:e2e`, which is described further down.
-The Vitest suite needs no backend and the Playwright one needs nothing else:
-render smoke tests for `App`, `LeftPane`, `RightPane` and `LoginDialog`, batch 6's
-`DataTable.test.tsx` (row keying, the no-primary-key fallback, read-only cells),
-batch 3's boundary suite -- `src/api/schemas.test.ts` (the Zod schemas against captured real
-PostgREST responses), `client.test.ts` (the failure taxonomy), `messages.test.ts`,
-`queries.test.ts` (row cancellation) and `src/components/DbSchema.test.tsx` -- batch
-4's `src/api/hooks.test.tsx` (the four `Read<T>` states, deduplication, token-keyed
-caching, abort-on-unmount), and batch 7's `src/utils/queryRules.test.ts` (the saved-query
-schema against 20 kinds of malformed input, the jQuery-QueryBuilder conversion, and the
-composed PostgREST filter) and `src/utils/library.test.ts` (the column type mapping), and
-batch 8's `src/utils/exportFormats.test.ts` (34: every quirk of the CSV, XML, JSON, FASTA
-and clipboard output, and the file-name generator) and `src/utils/download.test.ts` (8),
-and batch 9's `src/router.test.tsx` (10, which render the whole application and then read
+Vitest with jsdom, configured in the `test` block of `vite.config.ts`. **31 files, 428
+tests** (count with a run: `vitest list` prints each `it.each` once) -- and a separate
+Playwright suite, `pnpm test:e2e`, which is described further down. The Vitest suite needs
+no backend and the Playwright one needs nothing else: render smoke tests for `App`,
+`LeftPane`, `RightPane` and `LoginDialog`, batch 6's `DataTable.test.tsx` (row keying, the
+no-primary-key fallback, read-only cells), batch 3's boundary suite --
+`src/api/schemas.test.ts` (the Zod schemas against captured real PostgREST responses),
+`client.test.ts` (the failure taxonomy), `messages.test.ts`, `queries.test.ts` (row
+cancellation, and since batch 21 which row requests may share an answer) and
+`src/components/DbSchema.test.tsx` -- batch 4's `src/api/hooks.test.tsx` (the four `Read<T>`
+states, deduplication, token-keyed caching, abort-on-unmount), and batch 7's
+`src/utils/queryRules.test.ts` (78: the saved-query schema against 20 kinds of malformed
+input, the jQuery-QueryBuilder conversion, and the composed PostgREST filter) and
+`src/utils/library.test.ts` (the column type mapping), and batch 8's
+`src/utils/exportFormats.test.ts` (51: every quirk of the CSV, XML, JSON, FASTA and
+clipboard output, and the file-name generator) and `src/utils/download.test.ts` (8), and
+batch 9's `src/router.test.tsx` (10, which render the whole application and then read
 `window.location`), `src/utils/appSearch.test.ts` (18), `src/utils/queryHistory.test.ts`
-(22) and `src/components/HistoryPane.test.tsx` (11), and batch 11's `src/utils/debounce.test.ts` (4)
-and `src/data/models/configModel.test.ts` (5, the runtime-configuration precedence -- see
-"Deployment"), and batch 12's `src/components/Downloads.test.tsx` (9: every way a download
-or a copy can end, and the column picker's name), and batch 16's seven files, written
-around the last four class components before they were converted: `DbSchema.parent.test.tsx`
-(21: what the schema tree tells its parent, and in what order), `DataTable.edit.test.tsx` (22:
-staging, discarding and submitting, through the real grid), `DataTable.races.test.tsx` (8: a
-table switch or a render while a write is in flight), `DataTable.strict.test.tsx` (3: one
-confirmed press is one write), `RightPane.edit.test.tsx` (1), `src/router.databases.test.tsx`
-(1: switching between two databases; `config.json` names only one) and
-`FeatureDiscoveryPrompt.test.tsx` (13), and batch 17's `Navigation.test.tsx` (5: the search
-field's colour, and what empties it).
+(22) and `src/components/HistoryPane.test.tsx` (11), and batch 11's
+`src/utils/debounce.test.ts` (4) and `src/data/models/configModel.test.ts` (5, the
+runtime-configuration precedence -- see "Deployment"), and batch 12's
+`src/components/Downloads.test.tsx` (33: every way a download or a copy can end, the batch
+window, FASTA and the column picker), and batch 16's seven files, written around the last
+four class components before they were converted: `DbSchema.parent.test.tsx` (21: what the
+schema tree tells its parent, and in what order), `DataTable.edit.test.tsx` (22: staging,
+discarding and submitting, through the real grid), `DataTable.races.test.tsx` (8: a table
+switch or a render while a write is in flight), `DataTable.strict.test.tsx` (3: one
+confirmed press is one write), `RightPane.edit.test.tsx` (1),
+`src/router.databases.test.tsx` (1: switching between two databases; `config.json` names
+only one) and `FeatureDiscoveryPrompt.test.tsx` (13), and batch 17's `Navigation.test.tsx`
+(5: the search field's colour, and what empties it), and batch 21's
+`RightPane.batch.test.tsx` (4: what the downloads pane is told about the total).
 
-Six of them are regression pins worth knowing about before you touch a lifecycle,
-the grid, the query builder or the address bar:
+Five of them are regression pins worth knowing about before you touch a lifecycle, the grid
+or the query builder. (For the address bar it is `src/router.test.tsx`; see "Routing".)
 
 - **`src/App.test.tsx` asserts that React's legacy-lifecycle warning names *no*
   component.** `src/setupTests.ts` captures those warnings through
@@ -318,11 +327,16 @@ TanStack Query sits on top in two layers. `src/api/hooks.ts` is the one to reach
 and this application needs, because `config.json` can switch the foreign-key and
 primary-key endpoints off entirely, and a database that was never asked has not failed.
 `src/api/queries.ts` keeps the `QueryClient`, the cache keys, and `queryRows` /
-`cancelRowQueries` / `invalidateRowQueries`. Rows are the one read that is not a
-subscription: they are fetched on a button press against a freshly composed URL, which is
-a command, so `RightPane` wraps `queryRows` in a `useMutation` rather than a `useQuery`.
+`queryRowBatch` / `cancelRowQueries` / `invalidateRowQueries`. Rows are the one read that
+is not a subscription: they are fetched on a button press against a freshly composed URL,
+which is a command, so `RightPane` wraps `queryRows` in a `useMutation` rather than a `useQuery`.
 Going through `queryRows` rather than `fetchRows` is what keeps the request in TanStack's
 cache with a signal TanStack owns, so `cancelRowQueries()` can abort it.
+
+**`postgrestKeys.rows` holds everything that can change the answer**: the address, the token,
+the kind of count and the `Range`. It was the address alone until batch 21, so a batch asked
+for while another was loading was saved with the other one's rows. A new option on
+`fetchRows` belongs in that key too.
 
 `DbSchema.tsx` is two components. `DbSchema` calls the three hooks and `DbSchemaView` gets
 the `Read<T>`s as props. Batch 4 split them because a class cannot call a hook, and batch 16
@@ -335,11 +349,11 @@ a schema; do not call `fetch` from a component.
 ## React 19, the Compiler, StrictMode, and lifecycles
 
 `src/index.tsx` is the entry point: one `createRoot`, wrapped in `<StrictMode>`, around
-`components/App.tsx` -- which is 130 lines of theme, `QueryClientProvider` and
+`components/App.tsx` -- which is 180 lines of theme, `QueryClientProvider` and
 `RouterProvider`, and nothing else. (Batch 9 moved the three-pane shell out of it into
 `components/Screen.tsx`, a function component, and the routing into `src/router.tsx`.
-The router is built per mount rather than at module scope, because `src/App.test.tsx`
-renders `<App/>` three times in one file.) Before
+The router is built per mount rather than at module scope, because every test in
+`src/App.test.tsx` renders `<App/>`.) Before
 batch 4 there were two `ReactDOM.render` calls into `#root` -- one at module scope in
 `components/App.tsx` and one here -- which the legacy renderer merged into a wasted
 full-tree render, and which `createRoot` would have turned into two independent roots.
@@ -383,7 +397,7 @@ curl -s http://127.0.0.1:8771/src/components/RightPaneChips.tsx | head -20
 ```
 
 The second command is the end-to-end proof: a compiled module opens with an import of
-`react/compiler-runtime` and `const $ = _c(30)`. Twenty-nine functions compile and none is
+`react/compiler-runtime` and `const $ = _c(28)`. Twenty-nine functions compile and none is
 refused. `pnpm build` prints both counts and **fails when the compiler refuses a function**
 (`compilerCoverage` in `vite.config.ts`, batch 12); accepting a refusal means naming the
 file in `COMPILER_EXCEPTIONS` with the reason. Five things are worth knowing:
@@ -457,7 +471,7 @@ Batch 6 replaced `react-table@6` with `@mui/x-data-grid` 9 (MIT tier) and conver
 
 Two things it does **not** do, both deliberate: **multi-column sorting** is gone (the MIT
 tier forces `disableMultipleColumnsSorting`, so this is not a setting), and the grid is the
-heaviest thing in the tree -- 407 kB raw with its virtualizer and internals. (A column the
+heaviest thing in the tree -- 424 kB raw with its virtualizer and internals. (A column the
 user has dragged wider now stays that way until the columns change. It used to snap back on
 the next render, because the class built the column list again every time.) Batch 11 made it
 a lazy chunk; see "Code splitting" below. `RightPane` imports it through
@@ -473,10 +487,17 @@ gone from the project, along with `dot`, `src/vendor/`, `patches/` and
 
 - **`src/utils/queryRules.ts` owns what a query *is*.** One Zod schema, one operator
   table, one function that composes a PostgREST filter. A saved query arrives from
-  `localStorage.localHistory` or the `?query=` parameter of a shared link — both editable
-  by anyone — so it is a boundary in exactly the sense `src/api/schemas.ts` is, and
-  `parseSavedQuery` is the only way in. It answers `null` for every kind of wrong instead
+  `localStorage` or the `?query=` parameter of a shared link — both editable by anyone — so
+  it is a boundary in exactly the sense `src/api/schemas.ts` is, and nothing gets in without
+  passing a schema there. `parseSavedQuery` answers `null` for every kind of wrong instead
   of throwing three frames later.
+- **What `buildFilterParam` returns is ready for a URL; do not encode it again** (batch 21).
+  Values and column names are quoted and escaped where PostgREST would misread them (inside
+  an `in` list or an array the user does the quoting), and the whole filter is
+  percent-encoded once. `=` is encoded too, so the row limit, which stays last, is the only
+  `limit=` a batch download can find and raise. `exportFileName` decodes the filter for the
+  file's name. This covers filters only: the address of an edit or a delete comes from
+  `primaryKeyAsUrlParam` in `DataTable.tsx`, which does none of it.
 - **The saved format was migrated, and old queries are converted on read.** What is stored
   now is react-querybuilder's `RuleGroupType` (`combinator`, `rules`, `not`);
   jQuery-QueryBuilder's (`condition`, `valid`, a duplicated `id`/`field`, a `type` and an
@@ -502,7 +523,7 @@ gone from the project, along with `dot`, `src/vendor/`, `patches/` and
   the same id. Compare `view.table === table` before rendering anything derived from rows.
 - **The Material adapter hardcodes `variant="contained" color="secondary"`** on every
   action button, which in this theme is the Submit FAB's pink. `styleSheet.queryBuilder`
-  restyles them and repoints react-querybuilder's four CSS custom properties at the theme.
+  restyles them and repoints three of react-querybuilder's CSS custom properties at the theme.
   It imports `query-builder.css`, not the layout-only file: diffed, the full one adds only
   a border and background on `.ruleGroup`, the drag-and-drop indicators, and the colour of
   the branch lines the layout file draws but never makes visible.
@@ -525,10 +546,10 @@ gone from the project, along with `dot`, `src/vendor/`, `patches/` and
 
 Batch 8 rewrote the downloads pane. `json2csv`, `js2xmlparser`, `downloadjs` and
 `react-copy-to-clipboard` are gone; `Downloads.js` (1,266 lines, 235 lint warnings) is
-`Downloads.tsx` (617); `src/components/WebWorker.js` is deleted.
+`Downloads.tsx` (944); `src/components/WebWorker.js` is deleted.
 
 - **`exportFormats.ts` is pure and generates chunks, not documents.** `delimitedChunks`,
-  `jsonChunks`, `xmlChunks`, `fastaChunks` yield one string per row; `blobFromChunks`
+  `jsonChunks`, `xmlChunks`, `fastaChunks` yield a row or less at a time; `blobFromChunks`
   (`utils/download.ts`) pulls them through a `ReadableStream` into a `Blob`, so peak
   JavaScript memory is one row rather than the two full copies `json2csv.parse(rows)` plus
   `downloadjs` used to hold. `columnValues` and `exportFileName` live there too.
@@ -537,7 +558,16 @@ Batch 8 rewrote the downloads pane. `json2csv`, `js2xmlparser`, `downloadjs` and
   `null` cell is empty while an empty-string cell is `""`, an array cell is JSON with its
   quotes doubled, XML escapes `&` and `<` but deliberately not `>`, and `null` in XML is
   the *text* `null`. `exportFormats.test.ts` pins each one. Verified against the live
-  database up to 51,805 rows; see `report/batches/08-exports.md` §3.
+  database up to 51,805 rows; see `report/batches/08-exports.md` §3. **XML has three
+  exceptions**, because a parser refused or changed what the library wrote (batch 21): `]]>`
+  becomes `]]&gt;`, a carriage return becomes `&#13;`, and a character XML cannot hold is an
+  `ExportError` that names the column.
+- **A batch is asked for whole, and only a count may end it** (batch 21). The total from the
+  grid is usually an estimate, and a `Range` cut short to fit one left rows out without a
+  word. So `queryRowBatch` lets the server stop at the last row, takes a 416 as an answer (no
+  rows, and the real total), and the file is named after the rows that came back.
+- **`Download` and `Copy` are `aria-disabled` while an export runs, never `disabled`**: a
+  browser takes the focus away from a button that is. The handlers ignore the press.
 - **`blobFromChunks` keeps the thrown error on the side and rethrows it.** A generator
   that throws mid-stream errors the stream, and a `Response` whose body errored rejects
   `.blob()` with a bare `TypeError: Failed to fetch`. Without the `failure` variable the
@@ -648,10 +678,10 @@ Batch 5 replaced Material-UI v4 with `@mui/material` 7 on emotion, and batch 15 
 
 - **There is no JSS, and there never was any application JSS.** The batch brief expected a
   `makeStyles`/`withStyles` → `sx`/`styled` conversion; the tree contains neither, and
-  never contained a `MuiThemeProvider` either. Every component styles itself with inline
-  `style={{...}}` off a `const styleSheet = {...}` at the bottom of the file. Emotion is
-  installed because `@mui/material` requires it, not because anything here writes `sx` --
-  though new code may.
+  never contained a `MuiThemeProvider` either. Components style themselves with inline
+  `style={{...}}`, mostly off a `const styleSheet = {...}` at the bottom of the file, and
+  four of them also write `sx`. New code may use either. Emotion is installed because
+  `@mui/material` requires it.
 - **`src/components/App.tsx` creates the theme, and its contents are a compatibility
   shim.** MUI v5 changed four defaults that no source file mentions: `palette.primary`
   (indigo → blue), `palette.secondary` (pink → purple), `Checkbox`/`Radio`/`Switch` colour
@@ -663,7 +693,7 @@ Batch 5 replaced Material-UI v4 with `@mui/material` 7 on emotion, and batch 15 
   fixing those five hardcoded call sites** -- and when a batch does restyle the UI on
   purpose, deleting `theme.components` is the right move.
 - **`@fontsource/roboto` imports are `latin-<weight>.css`, not `<weight>.css`.** The bare
-  modules pull in all eight subsets (64 font files instead of 8) for coverage
+  modules pull in all nine subsets (72 font files instead of 8) for coverage
   `typeface-roboto` never had. The comment in `App.tsx` says how to add more.
 
 Two v5 behaviour changes are visible and were **not** worked around, because both are the
@@ -737,18 +767,18 @@ captured on `origin/v2` in 2021, not this stack. Details in the `backend-dev` sk
 
 Batch 11 split the bundle and put a budget in the build so it cannot silently grow back.
 
-- **Two `lazy()` boundaries, both in `RightPane.tsx`**: `./DataTable` (the grid, 549 kB of
+- **Two `lazy()` boundaries, both in `RightPane.tsx`**: `./DataTable` (the grid, 551 kB of
   chunk) and `./QueryBuilderPane` (the builder, 130 kB plus a 23 kB stylesheet). They are
   where the weight is. A route-level split would buy nothing -- every address in
   `router.tsx` resolves to the same three-pane shell and this pane is inside all of them.
 - **`ChunkPlaceholder.tsx` is the `<Suspense>` fallback.** It reserves the height its call
   site passes so the card does not collapse and jump, and it is a `role="status"`
   `aria-live` region so the swap is not silent to a screen reader.
-- **The numbers.** Initial load (what `dist/index.html` references) is **846.99 kB raw /
-  269.14 kB gzipped**; total shipped is 1,559.57 kB / 483.01 kB. MUI 9 added 7.04 and
-  8.01 kB gzipped to the two, and compiling the last four components (batch 16) 1.81 and
-  3.02. Batch 10 shipped 1,574.76 kB / 483.92 kB in a single chunk, all of it blocking first
-  paint.
+- **The numbers.** Initial load (what `dist/index.html` references) is **848.02 kB raw /
+  269.66 kB gzipped**; total shipped is 1,562.30 kB / 484.40 kB. MUI 9 added 7.04 and
+  8.01 kB gzipped to the two, compiling the last four components (batch 16) 1.81 and 3.02,
+  and the download and filter fixes (batch 21) 0.52 and 1.39. Batch 10 shipped 1,574.76 kB /
+  483.92 kB in a single chunk, all of it blocking first paint.
 - **The budget is a Vite plugin**, `BUNDLE_BUDGET` in `vite.config.ts`, enforced in
   `closeBundle`. It measures the *initial load* the way a browser experiences it, not the
   size of `dist/` -- counting a lazily-imported chunk would make a split look like a
@@ -759,8 +789,8 @@ Batch 11 split the bundle and put a budget in the build so it cannot silently gr
   pulled in the whole library: 71.98 kB raw / 26.53 kB gzipped for twenty lines.
   `src/utils/debounce.ts` is those twenty lines and says in its header which lodash
   semantics it deliberately does not reproduce.
-- **The largest thing left in the entry chunk after React and MUI is `zod`**, at 97 kB raw /
-  27 kB gzipped. `zod/mini` would cut it and means rewriting every schema in the repository.
+- **The largest thing left in the entry chunk after React and MUI is `zod`**, at 98 kB raw /
+  28 kB gzipped. `zod/mini` would cut it and means rewriting every schema in the repository.
   Measured, named, not attempted.
 
 ## End-to-end tests: Playwright, against the real stack
@@ -772,8 +802,8 @@ pnpm test:e2e                     # = pnpm build && playwright test, without the
 pnpm test:e2e:ui                  # the interactive runner
 ```
 
-33 tests in `e2e/`, added by batch 11 and wired into CI as a second job (the four gates run
-without a database; this one needs one).
+44 tests in `e2e/`, a suite batch 11 added and wired into CI as a second job (the four gates
+run without a database; this one needs one).
 
 - **`e2e-gate.sh` is the run to trust.** Every checkout writes to the same database, and
   `edit.spec.ts` inserts and deletes the same row in it, so two runs at once break each other
@@ -798,8 +828,8 @@ without a database; this one needs one).
   and delete it.
 - **Serial, one worker.** `e2e/edit.spec.ts` writes to the shared database.
 - **`e2e/helpers.ts` navigates rather than clicks**, because batch 9 gave every view an
-  address. The builder is driven by hand only in `query.spec.ts`, where it is what is under
-  test.
+  address. The builder is driven by hand only where it is what is under test: in
+  `query.spec.ts`, `a11y.spec.ts` and the first test of `filters.spec.ts`.
 - **`e2e/export.spec.ts` instruments `URL.createObjectURL` and replaces
   `HTMLAnchorElement.prototype.click`**, because a page-initiated download is inert in the
   sandbox and waiting for a `download` event hangs. It is batch 8's recipe as a test.

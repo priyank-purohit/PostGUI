@@ -85,12 +85,12 @@ failed to transform. Skipping it is the usual cause of an "after" shot that look
 The markers it watches for are Vite's HMR log lines:
 
 ```
-22:27:29 [vite] (client) hmr update /src/components/Help.js
-22:27:31 [vite] page reload src/index.js
-22:27:31 [vite] Internal server error: Transform failed with 1 error: ...
+22:27:29 [vite] (client) hmr update /src/components/Help.tsx
+22:27:31 [vite] (client) page reload src/index.tsx
+22:27:31 [vite] Internal server error: <path>/src/components/Help.tsx: Unexpected token (117:6)
 ```
 
-Vite does **not** type-check, by design — run `pnpm typecheck` (~2s) as a separate step
+Vite does **not** type-check, by design — run `pnpm typecheck` (about 0.8s) as a separate step
 whenever you touch `.ts`/`.tsx`.
 
 Hot reload updates the page in place. Re-navigate (or `mcp__chrome-headless__navigate_page`
@@ -127,8 +127,8 @@ Flag any new errors the change introduced.
 
 No PostgREST backend runs at `http://localhost:3001` by default, so a clean baseline still
 shows an empty schema tree, a `Cannot reach the database at http://localhost:3001/` toast, and
-failed XHRs to `localhost:3001`. Only report console/network errors that are *new* relative
-to the before shot.
+failed `fetch` requests to `localhost:3001`. Only report console/network errors that are
+*new* relative to the before shot.
 
 ## Housekeeping
 
