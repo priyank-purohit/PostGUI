@@ -110,6 +110,23 @@ test("the history pane has no axe violations", async ({ page }) => {
   expect(await violations(page)).toEqual([]);
 });
 
+test("the search field with its hint open has no axe violations", async ({
+  page,
+}) => {
+  await openTable(page, "actor");
+  await expect(grid(page)).toBeVisible();
+  const search = page.getByPlaceholder("Search");
+  await search.pressSequentially("actor");
+  await expect(
+    page.getByRole("dialog", { name: "Search Tables and Columns" })
+  ).toBeAttached();
+  expect(await violations(page)).toEqual([]);
+
+  // Said outright as well, because axe cannot always work out what is behind text that an
+  // overlay is near. The field is white here, so the text must not be.
+  await expect(search).toHaveCSS("color", "rgba(0, 0, 0, 0.87)");
+});
+
 test("the login form's fields have accessible names", async ({ page }) => {
   // Regression pin for the duplicate-id defect. `LoginDialog` gives its email field
   // `id="email"`, and pagila has `customer.email` and `staff.email`, whose schema-tree

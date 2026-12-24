@@ -50,6 +50,8 @@ export interface NavigationProps {
   leftPaneVisibility: boolean;
   /** `read` | `write` | `private`, out of `config.json`. */
   publicDBStatus: string;
+  /** The search the schema tree is filtered by. The tree can clear it too. */
+  searchTerm: string;
   changeSearchTerm: (term: string) => void;
   toggleLeftPane: () => void;
   toggleHistoryPane: () => void;
@@ -70,6 +72,7 @@ export default function Navigation(props: NavigationProps): React.ReactElement {
     isLoggedIn,
     leftPaneVisibility,
     publicDBStatus,
+    searchTerm,
     setUserEmailPassword,
     table,
     toggleHistoryPane,
@@ -81,6 +84,23 @@ export default function Navigation(props: NavigationProps): React.ReactElement {
   const [loginFdpDismissed, setLoginFdpDismissed] = useState(false);
   const [loginDialogOpen, setLoginDialogOpen] = useState(false);
   const [isHelpOpen, setHelpOpen] = useState(false);
+
+  /**
+   * What is in the search field, which runs ahead of `searchTerm` by the debounce.
+   *
+   * The field follows the term in one direction only: when the search is cleared somewhere
+   * else (the schema tree's chip, or a change of database), the field empties. It must not
+   * follow any other change, because a term that arrives while somebody is still typing is
+   * older than what they have typed.
+   */
+  const [searchText, setSearchText] = useState("");
+  const [followed, setFollowed] = useState({ searchTerm, dbIndex });
+  if (followed.searchTerm !== searchTerm || followed.dbIndex !== dbIndex) {
+    setFollowed({ searchTerm, dbIndex });
+    if (searchTerm === "" || followed.dbIndex !== dbIndex) {
+      setSearchText("");
+    }
+  }
 
   const dbTitle = lib.getDbConfig(dbIndex, "title") ?? "Untitled database";
   const windowTitle = shortTitle(dbTitle);
@@ -112,10 +132,18 @@ export default function Navigation(props: NavigationProps): React.ReactElement {
     };
   }, [changeSearchTermDebounced]);
 
+  // A keystroke still waiting when the search is cleared would bring the old search back.
+  useEffect(() => {
+    if (searchTerm === "") {
+      changeSearchTermDebounced.cancel();
+    }
+  }, [changeSearchTermDebounced, dbIndex, searchTerm]);
+
   const handleSearchChange = useCallback(
     (event: React.SyntheticEvent) => {
       const target = event.target;
       if (target instanceof HTMLInputElement) {
+        setSearchText(target.value);
         changeSearchTermDebounced(target.value);
       }
     },
@@ -230,6 +258,7 @@ export default function Navigation(props: NavigationProps): React.ReactElement {
               variant="standard"
               id="search"
               placeholder="Search"
+              value={searchText}
               onKeyUp={handleSearchChange}
               onChange={handleSearchChange}
               onFocus={handleSearchChange}
@@ -241,6 +270,9 @@ export default function Navigation(props: NavigationProps): React.ReactElement {
                 `color: inherit` takes the AppBar's own contrast text (white, 8.6:1), and
                 the placeholder's opacity goes up from MUI's 0.42, which would put the
                 word "Search" at 2.9:1 even in white.
+
+                While the hint is open the field is white instead, so there the text has to
+                be dark. White on both was batch 11's mistake: what you typed disappeared.
               */
               sx={{
                 // On `.MuiInputBase-root`, which is where the colour actually comes
@@ -250,7 +282,9 @@ export default function Navigation(props: NavigationProps): React.ReactElement {
                 // colour put directly on the input -- it just inherits the same wrong
                 // value one step later. Measured, not guessed: axe kept reporting
                 // rgba(0, 0, 0, 0.87) through both of those attempts.
-                "& .MuiInputBase-root": { color: "inherit" },
+                "& .MuiInputBase-root": {
+                  color: isSearchBarFdpOpen ? "text.primary" : "inherit",
+                },
                 "& .MuiInputBase-input::placeholder": {
                   color: "inherit",
                   opacity: 0.85,

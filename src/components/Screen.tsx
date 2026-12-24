@@ -394,6 +394,7 @@ export function Screen(props: ScreenProps): React.ReactElement {
         table={table}
         isLoggedIn={session.isLoggedIn}
         leftPaneVisibility={leftPaneVisibility}
+        searchTerm={searchTerm}
         changeSearchTerm={setSearchTerm}
         toggleLeftPane={toggleLeftPane}
         toggleHistoryPane={toggleHistoryPane}
