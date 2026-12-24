@@ -69,6 +69,18 @@ grows.
 
 ### pnpm specifics worth knowing
 
+- **The Node floor is 24.15, and it was measured** (batch 14; `engines.node` is
+  `^24.15.0 || >=26.0.0`). pnpm 11 cannot start on Node 20 at all, and on 22 the three
+  tests that read a blob back fail (`download.test.ts`, `Downloads.test.tsx`). Node 26 needs
+  Vitest 5: under Vitest 4, 43 tests fail there. pnpm only warns about an unsupported
+  engine; it installs anyway.
+- **Some versions are held back on purpose.** `react-querybuilder` and its Material adapter
+  stay at 8.23.1 (moving them costs about 5.5 kB gzipped for no fix this application needs),
+  and **only the lockfile holds them**, so a bare `pnpm update` moves them. TypeScript stays
+  below 6.1, because typescript-eslint supports nothing newer and refuses to load on 7. `@vitejs/plugin-react`
+  stays at 5, because 6 requires Vite 8 and drops the `babel` option the React Compiler is
+  configured through. After any update run `pnpm dedupe --check`: `pnpm update` will happily
+  put a second copy of a shared package in the bundle.
 - **`packageManager` is pinned** in `package.json`, and `pnpm-lock.yaml` is committed. CI
   installs with `--frozen-lockfile`.
 - **`pnpm-workspace.yaml` carries install policy**, not workspace members: pnpm 10+ reads
@@ -204,7 +216,7 @@ pnpm test               # vitest run
 pnpm test:watch         # vitest
 ```
 
-Vitest with jsdom, configured in the `test` block of `vite.config.ts`. **22 files, 266
+Vitest with jsdom, configured in the `test` block of `vite.config.ts`. **22 files, 268
 tests** -- and a separate Playwright suite, `pnpm test:e2e`, which is described further down.
 The Vitest suite needs no backend and the Playwright one needs nothing else:
 render smoke tests for `App`, `LeftPane`, `RightPane` and `LoginDialog`, batch 6's
@@ -222,8 +234,8 @@ and batch 9's `src/router.test.tsx` (10, which render the whole application and 
 `window.location`), `src/utils/appSearch.test.ts` (18), `src/utils/queryHistory.test.ts`
 (22) and `src/components/HistoryPane.test.tsx` (11), and batch 11's `src/utils/debounce.test.ts` (4)
 and `src/data/models/configModel.test.ts` (5, the runtime-configuration precedence -- see
-"Deployment"), and batch 12's `src/components/Downloads.test.tsx` (8, every way a download or
-a copy can end).
+"Deployment"), and batch 12's `src/components/Downloads.test.tsx` (9: every way a download
+or a copy can end, and the column picker's name).
 
 Six of them are regression pins worth knowing about before you touch a lifecycle,
 the grid, the query builder or the address bar:
@@ -652,15 +664,15 @@ captured on `origin/v2` in 2021, not this stack. Details in the `backend-dev` sk
 
 Batch 11 split the bundle and put a budget in the build so it cannot silently grow back.
 
-- **Two `lazy()` boundaries, both in `RightPane.tsx`**: `./DataTable` (the grid, 517 kB of
+- **Two `lazy()` boundaries, both in `RightPane.tsx`**: `./DataTable` (the grid, 545 kB of
   chunk) and `./QueryBuilderPane` (the builder, 130 kB plus a 23 kB stylesheet). They are
   where the weight is. A route-level split would buy nothing -- every address in
   `router.tsx` resolves to the same three-pane shell and this pane is inside all of them.
 - **`ChunkPlaceholder.tsx` is the `<Suspense>` fallback.** It reserves the height its call
   site passes so the card does not collapse and jump, and it is a `role="status"`
   `aria-live` region so the swap is not silent to a screen reader.
-- **The numbers.** Initial load (what `dist/index.html` references) is **828.15 kB raw /
-  259.68 kB gzipped**; total shipped is 1,507.51 kB / 462.52 kB. Batch 10 shipped 1,574.76
+- **The numbers.** Initial load (what `dist/index.html` references) is **828.16 kB raw /
+  260.04 kB gzipped**; total shipped is 1,534.83 kB / 471.69 kB. Batch 10 shipped 1,574.76
   kB / 483.92 kB in a single chunk, all of it blocking first paint.
 - **The budget is a Vite plugin**, `BUNDLE_BUDGET` in `vite.config.ts`, enforced in
   `closeBundle`. It measures the *initial load* the way a browser experiences it, not the
@@ -705,12 +717,13 @@ without a database; this one needs one).
   helper parses PostgREST's response with the application's own `loginResponseSchema`, which
   doubles as a check that batch 3's schema still matches the live server.
 - **Playwright's own bundled Chromium.** Never `channel: "chrome"` -- see the browser note
-  at the bottom of this file.
+  at the bottom of this file. Each Playwright release wants its own build of it, so a bump
+  needs `pnpm exec playwright install chromium` or every test fails at launch.
 
 ## Accessibility
 
 Audited in batch 11 with `@axe-core/playwright`; `e2e/a11y.spec.ts` scans five states and
-asserts **zero violations, with no suppression list**. Four things there are load-bearing:
+asserts **zero violations, with no suppression list**. Five things there are load-bearing:
 
 - **`LeftPane` renders `<nav>` and `RightPane` renders `<main>`.** Both are block-level, so
   the float layout is unchanged; without them 38 nodes sat outside any landmark.
@@ -726,6 +739,9 @@ asserts **zero violations, with no suppression list**. Four things there are loa
 - **`Circles` is a `role="dialog"` when open and `aria-hidden` when closed**, takes focus on
   open, returns it on close, and Escape dismisses it. It is deliberately not `aria-modal`
   and deliberately not focus-trapped; the reasoning is on `Circles.open()`.
+- **An `aria-label` replaces a button's text; it does not add to it.** Label icon-only
+  buttons and nothing else. `DbPicker` and the column picker in `Downloads` both had one, so
+  the selected database and the chosen column were visible and never announced.
 - **Contrast:** `secondary.main` (`pink.A400`) is 4.18:1 on white, so text buttons and
   outlined chips use `secondary.dark` through `theme.components`. Do not "fix" this by
   changing `secondary.main` -- see the MUI section above for what that breaks.

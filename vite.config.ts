@@ -176,6 +176,14 @@ function compilerCoverage(): Plugin {
  *   initial  824.51 kB raw / 258.32 kB gzipped
  *   total  1,497.92 kB raw / 458.34 kB gzipped
  *
+ * At the end of batch 14, with the budget unchanged:
+ *
+ *   initial  828.16 kB raw / 260.04 kB gzipped
+ *   total  1,534.83 kB raw / 471.69 kB gzipped
+ *
+ * What bought the bytes since is `@mui/x-data-grid` 9.13 -> 9.20 (batch 14) and
+ * `Downloads.tsx` being compiled (batch 12), both in the lazy `DataTable` chunk.
+ *
  * Raising one is a decision, not a fix. Write down what bought the bytes.
  */
 const BUNDLE_BUDGET = {
@@ -411,7 +419,7 @@ export default defineConfig({
      * Rollup's own size warning, raised above the largest deferred chunk.
      *
      * Its advice -- "use dynamic import() to code-split" -- is advice this build has now
-     * taken: `DataTable` is 517.22 kB precisely *because* it is a separate chunk that the
+     * taken: `DataTable` is 544.53 kB precisely *because* it is a separate chunk that the
      * initial load does not pay for. Leaving the warning at its 500 kB default would make
      * every successful build print a suggestion it has already acted on, and a build that
      * always prints a warning is a build whose output nobody reads. The budget above is

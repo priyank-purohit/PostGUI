@@ -141,7 +141,7 @@ This installation guide will walk you through setting up a production-like versi
 
 
 ### Get Software
-1. Install [Node.js](https://nodejs.org/en/).
+1. Install [Node.js](https://nodejs.org/en/), 24.15 or later.
 1. Install [PostgreSQL](https://www.postgresql.org/download/).
 1. Download [PostgREST](https://github.com/begriffs/postgrest/releases/tag/v0.4.4.0).
 
@@ -217,7 +217,7 @@ docker run --rm -p 8080:8080 \
 # -> http://127.0.0.1:8080
 ```
 
-`nginx:1.27-alpine`, running as an unprivileged user on port 8080. It terminates no TLS and
+`nginx:1.30-alpine`, running as an unprivileged user on port 8080. It terminates no TLS and
 proxies no PostgREST: put it behind whatever already terminates TLS for you, and let the
 browser talk to PostgREST directly.
 
