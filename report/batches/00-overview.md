@@ -13,24 +13,25 @@ configuration.
 
 ## Target stack, and what was delivered
 
-Every row was reached. Two are on a different version than the plan implied, and both are
-noted.
+Every row was reached. Batches 1 to 11 were the programme; batches 12 to 16 are the follow-up
+that closed most of what batch 11 left open. The versions below are the ones installed after
+batch 16.
 
 | Concern | From (2019) | Planned | Delivered | Batch |
 | --- | --- | --- | --- | --- |
-| Build | Create React App 3.4.1, webpack 4 | Vite | **Vite 7.3.6** | 2 |
-| Package manager | npm (with `npm` itself as a dependency) | pnpm | **pnpm 11.1.3**, lockfile committed, `--frozen-lockfile` in CI | 2 |
-| UI framework | React 16.13 | React 19 + React Compiler | **React 19.3.0**, compiler on, 20 functions compiled | 10 |
-| Components | Material-UI v4 (JSS) | MUI v7 (emotion) | **MUI 7.3.11** — v9 exists and was deliberately not taken | 5 |
-| Table | react-table 6.10 | `@mui/x-data-grid` (MIT) | **`@mui/x-data-grid` 9.13.0** | 6 |
+| Build | Create React App 3.4.1, webpack 4 | Vite | **Vite 7.3.8** | 2, 14 |
+| Package manager | npm (with `npm` itself as a dependency) | pnpm | **pnpm 11.29.1**, lockfile committed, `--frozen-lockfile` in CI | 2, 14 |
+| UI framework | React 16.13 | React 19 + React Compiler | **React 19.3.1**, compiler on, 29 functions compiled and none refused, no class components | 10, 12, 16 |
+| Components | Material-UI v4 (JSS) | MUI v7 (emotion) | **MUI 9.6.0** | 5, 15 |
+| Table | react-table 6.10 | `@mui/x-data-grid` (MIT) | **`@mui/x-data-grid` 9.20.0** | 6, 14 |
 | Query builder | jQuery-QueryBuilder (a CDN `<script>`) | react-querybuilder | **react-querybuilder 8.23.1** + the Material adapter | 7 |
-| Data fetching | axios + axios-cancel | fetch + TanStack Query | **`fetch` + `AbortController` + TanStack Query 5.102.8** | 3, 4 |
-| Validation | none | Zod at the boundary | **Zod 4.6.4** — the PostgREST boundary, saved queries, the URL, `localStorage`, and the deployment config | 3, 7, 9, 11 |
-| Routing / state | ad-hoc state in `App.tsx` | TanStack Router, URL-as-state | **TanStack Router 1.170.35**, every view addressable | 9 |
-| Language | TypeScript 3.9, mixed with JS | strict, no `any`, no `as` | **TypeScript 5.9.3**, `strict` + `noUncheckedIndexedAccess`, no `.js` left in `src/`, zero `any`, zero `as` | 10 |
-| Unit tests | jest (one file that never ran) | Vitest | **Vitest 4.1.11 — 21 files, 258 tests** | 1–11 |
-| End-to-end | none | Playwright | **Playwright 1.63.0 — 29 tests against real PostgreSQL + PostgREST** | 11 |
-| Lint | none (ESLint present but inert) | ESLint 9 + `strictTypeChecked` | **ESLint 9.39.5, `--max-warnings 0`**, one rule off with a written reason | 2, 10 |
+| Data fetching | axios + axios-cancel | fetch + TanStack Query | **`fetch` + `AbortController` + TanStack Query 5.108.9** | 3, 4 |
+| Validation | none | Zod at the boundary | **Zod 4.6.7** — the PostgREST boundary, saved queries, the URL, `localStorage`, and the deployment config | 3, 7, 9, 11 |
+| Routing / state | ad-hoc state in `App.tsx` | TanStack Router, URL-as-state | **TanStack Router 1.171.0**, every view addressable | 9 |
+| Language | TypeScript 3.9, mixed with JS | strict, no `any`, no `as` | **TypeScript 6.0.3**, `strict` + `noUncheckedIndexedAccess`, no `.js` left in `src/`, zero `any`, zero `as` | 10, 14 |
+| Unit tests | jest (one file that never ran) | Vitest | **Vitest 5.1.2 — 29 files, 341 tests** | 1–16 |
+| End-to-end | none | Playwright | **Playwright 1.66.1 — 29 tests against real PostgreSQL + PostgREST** | 11, 13 |
+| Lint | none (ESLint present but inert) | ESLint 9 + `strictTypeChecked` | **ESLint 10.17.0, `--max-warnings 0`**, one rule off with a written reason | 2, 10, 14 |
 | Export path | `json2csv`, `js2xmlparser`, `downloadjs` | — | **owned in-tree**, byte-identical output, streamed | 8 |
 | Accessibility | never audited | — | **axe-core in CI, zero violations across five states** | 11 |
 | Deployment | a sample nginx config with four `// TODO`s | — | **a Docker image, runtime-configurable** (ADR 0002) | 11 |
@@ -96,13 +97,14 @@ it is a fair summary of what each batch actually did:
 | 9 | 434 | `HistoryPane.tsx` (117), `App.tsx`'s class (35) |
 | 10 | **0** | the last eleven `.js` files, and both grace lists deleted |
 | 11 | **0** | — and the `e2e/` suite added under the same rules |
+| 12–16 | **0** | — |
 
 There is one rule set, it applies to every file, and every finding is an error. **One rule
 is switched off rather than obeyed** — `react-hooks/set-state-in-effect`, eight sites, named
 in `eslint.config.js` with all eight listed, deliberately not done in batch 11 and explained
 there. No `any`, no `as`, and no `eslint-disable` for either.
 
-### Tests: 1 that never ran → 258 unit + 29 end-to-end
+### Tests: 1 that never ran → 341 unit + 29 end-to-end
 
 `src/App.test.js` imported `./App`; the component is at `src/components/App.tsx`. The single
 test failed with `Cannot find module './App'` on every invocation and nothing noticed,
@@ -111,7 +113,8 @@ because nothing ran it.
 | | files | tests |
 | --- | --- | --- |
 | before | 1 | 1 (broken) |
-| after, Vitest | 21 | **258** |
+| after batch 11, Vitest | 21 | 258 |
+| after batch 16, Vitest | 29 | **341** |
 | after, Playwright | 6 | **29** |
 
 Six of the unit tests are regression pins rather than coverage — they exist because a
@@ -122,6 +125,9 @@ count calls to catch a `setState` loop that no update-depth guard can see (the s
 test run that never returned); `library.test.ts` pins the column-type mapping whose gap was
 a white screen. The Playwright suite is the other half: a real browser, a real database, and
 the whole user path.
+
+Most of the 83 tests added since batch 11 pin what the last four class components did, and were
+passing against the classes before those were converted.
 
 ### Bundle: up for six batches, then down 46%
 
@@ -138,16 +144,21 @@ the whole user path.
 | 10 | 1,550.99 kB | 481.40 kB | React 19 (+81 kB) and the compiler (+21 kB) |
 | **11, initial load** | **828.15 kB** | **259.68 kB** | lodash out; the grid and the builder deferred |
 | 11, total shipped | 1,502.24 kB | 460.22 kB | |
+| 12, initial / total | 828.15 / 1,507.51 kB | 259.68 / 462.52 kB | `Downloads.tsx` compiled |
+| 14, initial / total | 828.16 / 1,534.83 kB | 260.04 / 471.69 kB | dependency updates, mostly the grid |
+| 15, initial / total | 842.57 / 1,552.41 kB | 267.08 / 479.70 kB | MUI 9 |
+| **16, initial / total** | **846.28 / 1,558.81 kB** | **268.89 / 482.72 kB** | the last four classes compiled |
 
-The figures to batch 10 are one chunk, which is also the initial load; batch 11's first row
-is what `dist/index.html` actually references. **Initial-load gzip is 46.3% below batch 10
-and 5.2% below the batch-2 baseline**, on an application that gained a data grid, a query
-builder, a router, a validation layer and two React majors in between. A budget in
-`vite.config.ts` fails the build if it grows back.
+The figures to batch 10 are one chunk, which is also the initial load; from batch 11 the initial
+load is what `dist/index.html` actually references. Batch 13 changed no application code.
+**Initial-load gzip is 44% below batch 10 and 1.8% below the batch-2 baseline**, on an
+application that gained a data grid, a query builder, a router, a validation layer and several
+major versions in between. A budget in `vite.config.ts` fails the build if it grows back. The
+budgets, 275 and 490 kB, have not been raised, and 6.1 and 7.3 kB of them are left.
 
 ### Defects
 
-Forty-five defects are named across the batch reports, every one of them found by this
+Forty-five defects are named across the reports of batches 1 to 11, every one of them found by this
 programme rather than reported by a user, because there were no users. Counting only what
 each report enumerates under its own defect or findings heading:
 
@@ -173,6 +184,11 @@ a `TypeError` on an empty array. A wrong-but-well-formed API response was indist
 from a missing endpoint, and that single observation is what decisions 4, 5 and 6 of ADR
 0001 were written around.
 
+The follow-up batches found more, and their reports describe them. The ones that matter most: a
+confirmed Submit wrote every change twice in development, a write that finished after a table
+switch was audited under the wrong table (both batch 16), and two buttons announced a fixed
+label in place of the value they showed (batch 14).
+
 The shape of the list is itself a finding. **Nine of batch 10's seventeen are in two files
 that only mount when a user is logged in against a table with a primary key** — a state no
 unit test had ever been in, and which batch 11's `e2e/edit.spec.ts` now enters on every run.
@@ -196,12 +212,24 @@ at `docker run` rather than at `docker build`. The SPA fallback it needs is the 
 
 ### What is still open
 
-In batch 11's own words, and listed there in full: the eight `set-state-in-effect` sites
-(a design change to the address-keyed architecture, not a cleanup, and now backed by 29
-end-to-end tests it did not have before); MUI 7 → 9, deferred with no forcing function;
-`zod` at 97 kB of the entry chunk; `Downloads.tsx`, the one component the React Compiler
-cannot compile; four remaining class components; no screen-reader testing; and the
-tree-wide Biome reformat that has been deliberately postponed since batch 2 so that a
-toolchain swap would not be buried in a whitespace diff.
+Batches 12 to 16 closed the dependency updates (30 security advisories before, none after),
+MUI 9, the component the React Compiler could not compile, and the class components. The
+tree-wide Biome reformat was done just before them. What is left:
+
+- **Accessibility, in states the automated scan does not open.** The field for editing a grid
+  cell has no label, which axe rates critical. The Help dialog has no name, the Downloads list
+  has a button directly inside a `<ul>`, and an open menu sits outside every landmark. There has
+  been no screen-reader testing.
+- **CI has never run on GitHub.** The workflow was exercised in clean Linux containers on Node
+  24 and 26; the first push is its first real run.
+- **No browser but Chromium has been tested.** MUI 9 supports Chrome 117, Edge 121, Firefox 121
+  and Safari 17, and nothing refuses an older one.
+- **The eight `set-state-in-effect` sites**, a design change to how the address decides what is
+  on screen rather than a cleanup. Batch 16 lists five reducer dispatches the rule cannot see.
+- **Small faults kept as they were**, listed at the end of batch 16. They mostly concern a
+  deployment with two databases.
+- **Upgrades held back on purpose:** Vite 8, `@vitejs/plugin-react` 6, TypeScript 7 and newer
+  `react-querybuilder` releases. Batch 14 gives the reasons.
+- **`zod`**, about 27 kB gzipped of the entry chunk.
 
 Nothing has been pushed.

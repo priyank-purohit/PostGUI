@@ -842,7 +842,10 @@ asserts **zero violations, with no suppression list**. Five things there are loa
   changing `secondary.main` -- see the MUI section above for what that breaks.
 
 Not covered, and worth knowing: no screen-reader testing, and the data grid's own keyboard
-model is unaudited beyond axe finding nothing in it.
+model is unaudited beyond axe finding nothing in it. The scan also misses four known faults in
+states it does not open: the field for editing a grid cell has no label (critical), the Help
+dialog has no name, the Downloads list has a button directly inside a `<ul>`, and an open menu
+sits outside every landmark.
 
 ## Deployment
 
