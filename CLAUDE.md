@@ -114,7 +114,7 @@ pnpm lint             # eslint . --max-warnings 0
 pnpm format           # biome format --write .
 ```
 
-ESLint 9 flat config (`eslint.config.js`), typescript-eslint in **`strictTypeChecked`** mode
+ESLint 10 flat config (`eslint.config.js`), typescript-eslint in **`strictTypeChecked`** mode
 with `projectService`, so the rules that matter here (`no-unsafe-assignment`,
 `no-unsafe-member-access`, `no-unsafe-call`, `no-unsafe-argument`, `no-unsafe-return`) have
 real type information. Biome is configured for **formatting only** -- `linter.enabled` is

@@ -6,7 +6,7 @@ import reactHooks from "eslint-plugin-react-hooks";
 import tseslint from "typescript-eslint";
 
 /**
- * ESLint 9 flat config. See docs/adr/0001-stack.md, decisions 4-6, for the reasoning:
+ * ESLint 10 flat config. See docs/adr/0001-stack.md, decisions 4-6, for the reasoning:
  * the `any` in this codebase is almost never spelled `any` at the point where it does
  * damage, so the rules that matter (`no-unsafe-assignment`, `no-unsafe-member-access`,
  * `no-unsafe-call`, `no-unsafe-argument`, `no-unsafe-return`) all need the TypeScript
