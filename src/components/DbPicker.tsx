@@ -74,12 +74,15 @@ export default function DbPicker(props: DbPickerProps): React.ReactElement {
           `<li role="button">` is no longer a list item, so `list` still fails *and*
           `aria-allowed-role` starts failing. The wrapper is the fix -- a real `<li>`
           containing a real button -- and `disablePadding` keeps the geometry identical.
+
+          No `aria-label`. The button's text is its name: "Database", then the title of the
+          selected one. `aria-label="Database"` replaced both, so the selection was visible
+          and never announced -- axe's `label-content-name-mismatch`, found in batch 14.
         */}
         <ListItem disablePadding>
           <ListItemButton
             aria-haspopup="true"
             aria-controls="lock-menu"
-            aria-label="Database"
             onClick={handleClickListItem}
           >
             <ListItemText primary="Database" secondary={databases[dbIndex]} />

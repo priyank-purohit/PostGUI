@@ -44,6 +44,16 @@ it("renders the database picker", () => {
   expect(screen.getAllByText("DVD Rentals").length).toBeGreaterThan(0);
 });
 
+it("names the picker after the database it shows", () => {
+  renderLeftPane();
+
+  // It carried `aria-label="Database"`, which replaces the text inside a button rather than
+  // adding to it, so a screen reader was never told which database is selected.
+  expect(
+    screen.getByRole("button", { name: "Database DVD Rentals" })
+  ).toBeDefined();
+});
+
 it("stays mounted when collapsed", () => {
   const { container } = renderLeftPane({ leftPaneVisibility: false });
 

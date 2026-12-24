@@ -352,3 +352,28 @@ describe("Copy", () => {
     expect(indicator()).toBeNull();
   });
 });
+
+describe("the column picker", () => {
+  /**
+   * Its name is the text on it, not an `aria-label`: a label replaces the text inside a
+   * button, so the chosen column was on the screen and nowhere in the name. axe-core's
+   * `label-content-name-mismatch` is what found it, and `e2e/a11y.spec.ts` never puts the
+   * pane in this state, so it is pinned here.
+   */
+  it("is named after the column it will copy", () => {
+    renderPane();
+    choose("Copy single column values");
+    expect(
+      screen.getByRole("button", { name: "Choose a column actor_id" })
+    ).toBeDefined();
+
+    press("Choose a column actor_id");
+    fireEvent.click(screen.getByRole("menuitem", { name: "last_name" }));
+    expect(
+      screen.getByRole("button", {
+        name: "Choose a column last_name",
+        hidden: true,
+      })
+    ).toBeDefined();
+  });
+});

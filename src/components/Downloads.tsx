@@ -544,7 +544,6 @@ export default function Downloads(props: DownloadsProps): React.JSX.Element {
                 }}
                 aria-haspopup="true"
                 aria-controls="columnMenu"
-                aria-label="Choose column"
               >
                 <ListItemText
                   primary="Choose a column"
