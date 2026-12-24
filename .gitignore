@@ -56,6 +56,7 @@ jspm_packages
 .claude/screenshots
 .claude/.run
 .claude/settings.local.json
+.claude/worktrees
 
 # Pagila sample data, fetched on demand by .claude/scripts/backend.sh
 .claude/backend/sql/10-pagila-schema.sql

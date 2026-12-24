@@ -131,6 +131,9 @@ export default defineConfig([
     // JavaScript, in the first of these, and the next `pnpm lint` would report it.
     "playwright-report/**",
     "test-results/**",
+    // Claude Code's agent worktrees: whole checkouts of this repository. Linting them with
+    // type information from here runs Node out of memory. Biome skips them via .gitignore.
+    ".claude/worktrees/**",
   ]),
 
   // Every disable directive must say why. Without this the `as` ban above is advisory:
