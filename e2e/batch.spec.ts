@@ -67,6 +67,19 @@ test("a batch past the end leads back to the last one, which is complete", async
   );
 });
 
+test("a download leaves the focus on the button that started it", async ({
+  page,
+}) => {
+  await openBatches(page, "rental");
+  const button = page.getByRole("button", { name: "Download" });
+  await button.focus();
+  await page.keyboard.press("Enter");
+  await expect(button).toBeDisabled();
+  await expect(button).toBeEnabled();
+  await expect(batchWindow(page)).toHaveText(`0 to 25,000 of ${RENTALS} rows`);
+  await expect(button).toBeFocused();
+});
+
 test("another table starts at its own first batch", async ({ page }) => {
   await openBatches(page, "rental");
   await page.getByLabel("Next batch").click();

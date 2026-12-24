@@ -460,16 +460,26 @@ export default function Downloads(props: DownloadsProps): React.JSX.Element {
   ]);
 
   /**
-   * One export at a time: `Download` and `Copy` are disabled while one runs. It keeps the
-   * options it was started with, so the rest of the form stays live.
+   * One export at a time: `Download` and `Copy` look disabled while one runs, and ignore
+   * being pressed. It keeps the options it was started with, so the rest of the form stays
+   * live.
    *
-   * Being disabled does not stop a double click. Rows that are already on screen are saved
-   * before its second press arrives, so that press is recognised by its `detail`, which
-   * counts the presses. A press from the keyboard has a `detail` of 0.
+   * They are not `disabled`, because a browser takes the focus away from a button that is,
+   * and somebody using the keyboard would lose their place with every download.
+   */
+  const unavailableWhileBusy = {
+    "aria-disabled": busy,
+    className: busy ? "Mui-disabled" : "",
+  };
+
+  /**
+   * Being busy does not stop a double click: rows that are already on screen are saved
+   * before its second press arrives. That press is recognised by its `detail`, which counts
+   * the presses. A press from the keyboard has a `detail` of 0.
    */
   const handleDownloadClick = useCallback(
     (event: React.MouseEvent): void => {
-      if (event.detail > 1) {
+      if (busy || event.detail > 1) {
         return;
       }
       void whileBusy(
@@ -488,7 +498,7 @@ export default function Downloads(props: DownloadsProps): React.JSX.Element {
         }
       );
     },
-    [documentFor, fail, rowsToSave]
+    [busy, documentFor, fail, rowsToSave]
   );
 
   /**
@@ -501,6 +511,9 @@ export default function Downloads(props: DownloadsProps): React.JSX.Element {
    * indicator spinning forever because `copyLoading` was only cleared on success.
    */
   const handleCopyClick = useCallback((): void => {
+    if (busy) {
+      return;
+    }
     void whileBusy(
       setBusy,
       async () => {
@@ -512,7 +525,7 @@ export default function Downloads(props: DownloadsProps): React.JSX.Element {
       },
       fail
     );
-  }, [data, documentFor, fail]);
+  }, [busy, data, documentFor, fail]);
 
   const handleResetClick = useCallback((): void => {
     setFormat("delimited");
@@ -823,18 +836,19 @@ export default function Downloads(props: DownloadsProps): React.JSX.Element {
           color="primary"
           style={styleSheet.button}
           onClick={handleDownloadClick}
-          disabled={busy || format === "delimitedColumn"}
+          disabled={format === "delimitedColumn"}
+          {...unavailableWhileBusy}
         >
           Download
         </Button>
         <Button
           color="primary"
           disabled={
-            busy ||
-            (format !== "delimitedColumn" &&
-              format !== "json" &&
-              format !== "xml")
+            format !== "delimitedColumn" &&
+            format !== "json" &&
+            format !== "xml"
           }
+          {...unavailableWhileBusy}
           style={styleSheet.button}
           onClick={handleCopyClick}
         >
