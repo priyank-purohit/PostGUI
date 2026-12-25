@@ -153,7 +153,7 @@ Four things about it are worth knowing:
   is a design change to how this application decides what is on screen, not a lint fix --
   and batch 11 was already doing four other things. There were eight until batch 21, when
   `Downloads.tsx` began to compare its props with `seen` while rendering. Whoever picks up
-  the rest has 48 end-to-end tests to check against, which batch 11 did not. The rule does
+  the rest has 52 end-to-end tests to check against, which batch 11 did not. The rule does
   not recognise a reducer's `dispatch`, so five more places are outside the count:
   `eslint.config.js` names them.
 - **`as` is banned** (`consistent-type-assertions`, `assertionStyle: "never"`). `as const`
@@ -794,7 +794,7 @@ pnpm test:e2e                     # = pnpm build && playwright test, without the
 pnpm test:e2e:ui                  # the interactive runner
 ```
 
-48 tests in `e2e/`, a suite batch 11 added and wired into CI as a second job (the four gates
+52 tests in `e2e/`, a suite batch 11 added and wired into CI as a second job (the four gates
 run without a database; this one needs one).
 
 - **`e2e-gate.sh` is the run to trust.** Every checkout writes to the same database, and
@@ -819,6 +819,11 @@ run without a database; this one needs one).
   `actor` rows on the shared database**, even to put the value back; insert a row of your own
   and delete it.
 - **Serial, one worker.** `e2e/edit.spec.ts` writes to the shared database.
+- **`e2e/shipped-setup.spec.ts` is the only test of `scripts/` and of the README's setup.** Every
+  other spec runs against `.claude/backend/sql/`, an edited copy, and passed while an
+  installation made from the README could not log in. This one starts its own PostgreSQL and
+  PostgREST, and reads the order of the scripts, the SQL and `db.conf` out of README.md. So a
+  changed heading or placeholder there fails it, and `e2e/shippedSetup.ts` has to follow.
 - **`e2e/helpers.ts` navigates rather than clicks**, because batch 9 gave every view an
   address. The builder is driven by hand only where it is what is under test: in
   `query.spec.ts`, `a11y.spec.ts` and the first test of `filters.spec.ts`.

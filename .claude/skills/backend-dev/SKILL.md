@@ -97,14 +97,17 @@ in filename order, on first boot only. To re-run them after editing, use `reset`
 | `60-grants.sql` | table and function grants (needs the tables to exist) |
 | `70-change-log.sql` | the audit table, vendored verbatim from `scripts/` (runs last, on purpose) |
 
+**This stack is not what a user gets.** They run `scripts/` as the README says, and only
+`e2e/shipped-setup.spec.ts` tests that, in a database of its own.
+
 Deliberate deviations from the SQL in `scripts/`, all noted in the file headers:
 
 1. **JWT secret** comes from `current_setting('app.jwt_secret')`. The shipped
    `Authentication.sql` hardcodes a secret that is public in this repo's git history.
 2. **`login()` returns `tokenExpiry`.** The shipped function returns only `{token}`, and
    PostGUI then assumes one hour. It accepts both, so a login that works against this
-   stack does not prove that the shipped answer works; `Auth.test.ts` and
-   `e2e/login.spec.ts` check that one.
+   stack does not prove that the shipped answer works; `Auth.test.ts`,
+   `e2e/login.spec.ts` and `e2e/shipped-setup.spec.ts` check that one.
 3. **`CREATE ROLE` moved ahead of user inserts.** `check_role_exists` is a constraint
    trigger that rejects users whose role has no matching `pg_role`. (The shipped
    `CREATE ROLE.sql` also used a `#` comment, which is not valid SQL and aborted the
