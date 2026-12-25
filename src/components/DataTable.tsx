@@ -25,7 +25,10 @@ import {
 } from "../api/errors";
 import {
   describeFailure,
+  describeLockedRow,
+  describeLockedRows,
   describeWriteMiss,
+  type RowLock,
   type WriteMiss,
 } from "../api/messages";
 import type { JsonValue, PrimaryKeyEntry, TableRow } from "../api/schemas";
@@ -126,8 +129,56 @@ function primaryKeysFor(
   return [];
 }
 
+/** How many decimal digits a browser's number is certain to keep. C calls it `DBL_DIG`. */
+const EXACT_DIGITS = 15;
+
 /**
- * The grid's row ids.
+ * Whether a number in a row may not be the number the database holds.
+ *
+ * `JSON.parse` reads every number into 64 bits of floating point, and says nothing when
+ * that rounds it. A `bigint` of `9007199254740993` arrives as `...992`, which is also what
+ * its neighbour arrives as. By the time a row is here the digits PostgREST sent are gone,
+ * so this can only ask whether the number is one that rounding could have produced:
+ *
+ * - a whole number beyond `Number.MAX_SAFE_INTEGER`, where not every integer exists;
+ * - a fraction that needs more than fifteen digits to write down. Any decimal of fifteen
+ *   digits or fewer survives the trip exactly, so a number that prints longer was either
+ *   longer still in the database or is a `double precision` that really has that value.
+ *   The two cannot be told apart from here, and both are refused.
+ *
+ * What it cannot see is a long `numeric` that happens to round to a short decimal:
+ * `0.1000000000000000000001` arrives as `0.1`, exactly like the row that holds `0.1`.
+ */
+function mayBeRounded(value: number): boolean {
+  if (Number.isInteger(value)) {
+    return !Number.isSafeInteger(value);
+  }
+  const [mantissa = ""] = String(Math.abs(value)).split("e");
+  return mantissa.replace(".", "").replace(/^0+/, "").length > EXACT_DIGITS;
+}
+
+/** Why a row cannot be addressed by the key it shows, or `null` when it can. */
+function keyLockOf(row: TableRow, primaryKeys: string[]): RowLock | null {
+  let lock: RowLock | null = null;
+  for (const key of primaryKeys) {
+    const value = row[key];
+    if (typeof value === "string" || typeof value === "boolean") {
+      continue;
+    }
+    if (typeof value !== "number") {
+      // Missing, null, a list or an object. `asText` would spell a null `null`, which as a
+      // filter matches the row whose key is the word.
+      return "unaddressable";
+    }
+    if (mayBeRounded(value)) {
+      lock = "inexact";
+    }
+  }
+  return lock;
+}
+
+/**
+ * The grid's row ids, and the rows that cannot be edited.
  *
  * `@mui/x-data-grid` needs one stable, unique id per row, and this is where batch 4's
  * documented `_id` quirk dies. The old `addPkAsId` wrote an `_id` column into every row
@@ -144,21 +195,62 @@ function primaryKeysFor(
  *
  * Tables with no primary key fall back to the row's position. They are read-only: the
  * edit card refuses to mount without primary keys, so nothing addresses those ids.
+ *
+ * **Two rows can show the same key**, and then the id of every one after the first gets a
+ * suffix. It happens when two long numbers round to the same one, and would happen if the
+ * database reported a key that is not unique. Given one id for two rows the grid drew one of
+ * them twice and the other not at all. Both are locked: see `keyLockOf` for a row whose own
+ * key says it cannot be trusted, and `duplicate` is for the rows that only show it together.
  */
-function rowIdsFor(
+function keyRows(
   rows: TableRow[],
   primaryKeys: string[]
-): Map<TableRow, string> {
-  const ids = new Map<TableRow, string>();
-  rows.forEach((row, index) => {
-    ids.set(
-      row,
-      primaryKeys.length === 0
-        ? `#${String(index)}`
-        : primaryKeyId(row, primaryKeys)
-    );
+): Pick<GridState, "rowIds" | "rowLocks"> {
+  const rowIds = new Map<TableRow, string>();
+  const rowLocks = new Map<string, RowLock>();
+  if (primaryKeys.length === 0) {
+    rows.forEach((row, index) => {
+      rowIds.set(row, `#${String(index)}`);
+    });
+    return { rowIds, rowLocks };
+  }
+
+  /** key -> the ids of the rows that show it. */
+  const sharing = new Map<string, string[]>();
+  for (const row of rows) {
+    const key = primaryKeyId(row, primaryKeys);
+    const ids = sharing.get(key) ?? [];
+    sharing.set(key, ids);
+    // `["1"]~2`: a key is JSON and ends in a bracket, so no key can be spelled like this.
+    const id = ids.length === 0 ? key : `${key}~${String(ids.length + 1)}`;
+    ids.push(id);
+    rowIds.set(row, id);
+
+    const lock = keyLockOf(row, primaryKeys);
+    if (lock !== null) {
+      rowLocks.set(id, lock);
+    }
+  }
+  for (const ids of sharing.values()) {
+    if (ids.length > 1) {
+      for (const id of ids) {
+        if (!rowLocks.has(id)) {
+          rowLocks.set(id, "duplicate");
+        }
+      }
+    }
+  }
+  return { rowIds, rowLocks };
+}
+
+/** One sentence for each reason rows are locked, with how many. For the edit card. */
+function lockNotices(rowLocks: Map<string, RowLock>): string[] {
+  const kinds = ["inexact", "duplicate", "unaddressable"] as const;
+  const locks = [...rowLocks.values()];
+  return kinds.flatMap((kind) => {
+    const count = locks.filter((lock) => lock === kind).length;
+    return count === 0 ? [] : [describeLockedRows(kind, count)];
   });
-  return ids;
 }
 
 /**
@@ -573,6 +665,8 @@ interface GridState extends RowSource {
   rows: TableRow[];
   /** Row object -> grid row id, built with `rows` so the two cannot disagree. */
   rowIds: Map<TableRow, string>;
+  /** Grid row id -> why that row cannot be edited or deleted. Most rows are not in it. */
+  rowLocks: Map<string, RowLock>;
   tablePrimaryKeys: string[];
   editFeatureEnabled: boolean;
   changes: ChangesByTable;
@@ -595,7 +689,13 @@ type GridAction =
       oldValue: JsonValue | undefined;
       newValue: Exclude<JsonInput, undefined>;
     }
-  | { type: "selectionChanged"; table: string; model: GridRowSelectionModel }
+  /** `bulk`: the header checkbox or a shift-click, which the grid reports as one change. */
+  | {
+      type: "selectionChanged";
+      table: string;
+      model: GridRowSelectionModel;
+      bulk: boolean;
+    }
   /** `restored`: old values were written back into the rows, so the grid has to look. */
   | { type: "tableChangesRemoved"; table: string; restored: boolean }
   | {
@@ -621,7 +721,7 @@ function rowsFrom({
   dbPkInfo,
   table,
 }: RowSource): RowSource &
-  Pick<GridState, "rows" | "rowIds" | "tablePrimaryKeys"> {
+  Pick<GridState, "rows" | "rowIds" | "rowLocks" | "tablePrimaryKeys"> {
   // Always a new array, even when `data` is not: the grid looks at the rows again only when
   // it is handed one. Logging in brings primary keys for rows that are already on screen,
   // and they have to be keyed again. The row *objects* are the parent's own, on purpose: an
@@ -633,7 +733,7 @@ function rowsFrom({
     dbPkInfo,
     table,
     rows,
-    rowIds: rowIdsFor(rows, tablePrimaryKeys),
+    ...keyRows(rows, tablePrimaryKeys),
     tablePrimaryKeys,
   };
 }
@@ -660,7 +760,8 @@ function initialGridState(props: DataTableProps): GridState {
 function withSelection(
   state: GridState,
   table: string,
-  model: GridRowSelectionModel
+  model: GridRowSelectionModel,
+  bulk: boolean
 ): ChangesByTable {
   const current = new Set(
     Object.keys(state.changes[table]?.[DELETE_COLUMN] ?? {})
@@ -673,8 +774,12 @@ function withSelection(
 
   let changes = state.changes;
 
+  // `bulk` is the grid saying so itself. With `isRowSelectable` set, its header checkbox
+  // lists every row instead of sending "everything except", and when one row is left
+  // unmarked that list is the same one a click on that row's own checkbox produces.
   if (
     wanted === null ||
+    bulk ||
     [...wanted].filter((id) => !current.has(id)).length > 1
   ) {
     for (const id of current) {
@@ -689,7 +794,8 @@ function withSelection(
     }
   }
   for (const id of wanted) {
-    if (!current.has(id)) {
+    // The grid does not offer a locked row's checkbox. This is for whatever else asks.
+    if (!current.has(id) && !state.rowLocks.has(id)) {
       const row = state.rows.find(
         (candidate) => state.rowIds.get(candidate) === id
       );
@@ -750,7 +856,7 @@ function gridReducer(state: GridState, action: GridAction): GridState {
     case "selectionChanged":
       return {
         ...state,
-        changes: withSelection(state, action.table, action.model),
+        changes: withSelection(state, action.table, action.model, action.bulk),
       };
 
     case "tableChangesRemoved":
@@ -903,7 +1009,14 @@ export default function DataTable(props: DataTableProps): React.ReactElement {
   ) {
     dispatch({ type: "received", from: { data, dbPkInfo, table } });
   }
-  const { rows, rowIds, tablePrimaryKeys, editFeatureEnabled, changes } = state;
+  const {
+    rows,
+    rowIds,
+    rowLocks,
+    tablePrimaryKeys,
+    editFeatureEnabled,
+    changes,
+  } = state;
 
   /** The JWT to send with a write, or null for the anonymous role. */
   const writeToken = isLoggedIn === true && token ? token : null;
@@ -935,7 +1048,7 @@ export default function DataTable(props: DataTableProps): React.ReactElement {
     }, ms);
   };
 
-  /** The grid's row id. See `rowIdsFor`. */
+  /** The grid's row id. See `keyRows`. */
   const getRowId = (row: TableRow): string =>
     // The fallback is unreachable: `rowIds` is built from the same array that is handed to
     // the grid, and the only other write to `rows` removes entries. Keyed the same way
@@ -1309,6 +1422,10 @@ export default function DataTable(props: DataTableProps): React.ReactElement {
     }
 
     const rowId = getRowId(previous);
+    if (rowLocks.has(rowId)) {
+      // `isCellEditable` keeps the editor shut. Nothing is staged if it opens anyway.
+      return previous;
+    }
     const primaryKey = databaseKeyOf(
       previous,
       rowId,
@@ -1385,8 +1502,27 @@ export default function DataTable(props: DataTableProps): React.ReactElement {
         checkboxSelection={editFeatureEnabled && canEdit}
         disableRowSelectionOnClick
         rowSelectionModel={{ type: "include", ids: markedForDeletion }}
-        onRowSelectionModelChange={(model) => {
-          dispatch({ type: "selectionChanged", table, model });
+        onRowSelectionModelChange={(model, details) => {
+          dispatch({
+            type: "selectionChanged",
+            table,
+            model,
+            bulk: details.reason === "multipleRowsSelection",
+          });
+        }}
+        /*
+         * A row whose key cannot be trusted is shown and cannot be touched: no editor, no
+         * checkbox. The class takes the editable look off its cells. It is a class on the
+         * row and not a `cellClassName` that asks, because that would make the column list
+         * depend on the rows and rebuild it, widths and all, whenever they are read again.
+         */
+        isCellEditable={(params) => !rowLocks.has(String(params.id))}
+        isRowSelectable={(params) => !rowLocks.has(String(params.id))}
+        onCellDoubleClick={(params) => {
+          const lock = rowLocks.get(String(params.id));
+          if (editFeatureEnabled && canEdit && lock !== undefined) {
+            flash(describeLockedRow(lock));
+          }
         }}
         processRowUpdate={processRowUpdate}
         onProcessRowUpdateError={(error: unknown) => {
@@ -1400,6 +1536,7 @@ export default function DataTable(props: DataTableProps): React.ReactElement {
             markedForDeletion.has(String(params.id))
               ? "postgui-row--deleting"
               : "",
+            rowLocks.has(String(params.id)) ? "postgui-row--locked" : "",
           ]
             .filter(Boolean)
             .join(" ")
@@ -1433,6 +1570,7 @@ export default function DataTable(props: DataTableProps): React.ReactElement {
                 token={token}
                 insertNewRow={insertNewRow}
                 featureEnabled={editFeatureEnabled}
+                lockedRows={lockNotices(rowLocks)}
                 changesMade={changes}
                 submitChanges={submitChanges}
                 deleteChange={deleteChange}
@@ -1513,6 +1651,12 @@ const styleSheet = {
     "& .postgui-cell--editable": {
       backgroundColor: "#fafafa",
       borderBottom: "1px solid lightpink",
+    },
+    // A locked row's cells are not editable, so they do not look it.
+    "& .postgui-row--locked .postgui-cell--editable": {
+      backgroundColor: "transparent",
+      borderBottom: "none",
+      cursor: "not-allowed",
     },
   },
 };

@@ -35,6 +35,8 @@ const KEYS: PrimaryKeyEntry[] = [
   { table: "part", primary_keys: ["code"] },
   { table: "part#old", primary_keys: ["code"] },
   { table: "pair", primary_keys: ["grp", "line"] },
+  { table: "big", primary_keys: ["id"] },
+  { table: "version", primary_keys: ["doc", "rev"] },
 ];
 
 interface Sent {
@@ -162,6 +164,45 @@ async function edit(
   await waitFor(() => {
     expect(container.querySelector(".MuiDataGrid-cell--editing")).toBeNull();
   });
+}
+
+/** Double-clicks a cell and says whether an editor opened. */
+async function editorOpens(
+  container: HTMLElement,
+  rowId: string,
+  field: string
+): Promise<boolean> {
+  const cell = gridRow(container, rowId).querySelector(
+    `[data-field="${field}"]`
+  );
+  if (cell === null) {
+    throw new Error(`no cell ${rowId}/${field}`);
+  }
+  fireEvent.doubleClick(cell);
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  return container.querySelector(".MuiDataGrid-cell--editing") !== null;
+}
+
+/** Each row on screen, as `id | cell | cell`. */
+function shown(container: HTMLElement): string[] {
+  return Array.from(
+    container.querySelectorAll<HTMLElement>("[role='row'][data-id]")
+  ).map((row) =>
+    [
+      row.getAttribute("data-id"),
+      ...Array.from(row.querySelectorAll("[data-field]"))
+        .filter((cell) => cell.getAttribute("data-field") !== "__check__")
+        .map((cell) => cell.textContent),
+    ].join(" | ")
+  );
+}
+
+function checkbox(container: HTMLElement, rowId: string): HTMLInputElement {
+  const found = within(gridRow(container, rowId)).getByRole("checkbox");
+  if (!(found instanceof HTMLInputElement)) {
+    throw new Error(`no checkbox ${rowId}`);
+  }
+  return found;
 }
 
 function markForDeletion(container: HTMLElement, rowId: string): void {
@@ -751,5 +792,230 @@ describe("several changes to one row", () => {
     expect(database.part[1]).toEqual({ code: "K2", name: "other", qty: 888 });
     parked[0]?.release();
     await answered();
+  });
+});
+
+/**
+ * `JSON.parse` reads every number into 64 bits of floating point and does not say when
+ * that rounds it. The rows here are parsed from the text PostgREST would send, so that
+ * the rounding is the browser's own and not something a test wrote down.
+ */
+describe("a row whose key the browser may not hold exactly", () => {
+  const inexact =
+    "Their key is a number too long for a browser to hold exactly (more than 15 digits, or a whole number above 9007199254740991), so the key shown may be rounded and a change could reach a different row.";
+
+  /** Opens `big` with rows read from JSON text, as `response.json()` reads them. */
+  function openParsed(text: string, table = "big"): HTMLElement {
+    const rows = z
+      .array(z.record(z.string(), z.json()))
+      .parse(JSON.parse(text));
+    database[table] = rows;
+    return open(table);
+  }
+
+  const neighbours = `[
+    {"id": 9007199254740992, "name": "even", "qty": 1},
+    {"id": 9007199254740993, "name": "odd", "qty": 2},
+    {"id": 7, "name": "seven", "qty": 3}
+  ]`;
+
+  it("shows two rows whose keys arrive as one number as two rows", () => {
+    const container = openParsed(neighbours);
+
+    // One id for both made the grid draw one of them twice and the other not at all.
+    expect(shown(container)).toEqual([
+      '["9007199254740992"] | 9007199254740992 | even | 1',
+      '["9007199254740992"]~2 | 9007199254740992 | odd | 2',
+      '["7"] | 7 | seven | 3',
+    ]);
+  });
+
+  it("opens no editor on either, and says why", async () => {
+    const container = openParsed(neighbours);
+
+    expect(await editorOpens(container, '["9007199254740992"]', "qty")).toBe(
+      false
+    );
+    expect(message()).toBe(
+      "This row cannot be edited or deleted here. Its key is a number too long for a browser to hold exactly (more than 15 digits, or a whole number above 9007199254740991), so the key shown may be rounded and a change could reach a different row."
+    );
+    expect(await editorOpens(container, '["9007199254740992"]~2', "name")).toBe(
+      false
+    );
+  });
+
+  it("offers neither for deletion", () => {
+    const container = openParsed(neighbours);
+
+    expect(checkbox(container, '["9007199254740992"]').disabled).toBe(true);
+    expect(checkbox(container, '["9007199254740992"]~2').disabled).toBe(true);
+    expect(checkbox(container, '["7"]').disabled).toBe(false);
+
+    fireEvent.click(checkbox(container, '["9007199254740992"]'));
+    expect(screen.queryByText("Delete row")).toBeNull();
+  });
+
+  it("says how many rows are locked, and why, in the edit card", () => {
+    openParsed(neighbours);
+
+    expect(
+      screen.getByText(
+        `2 of these rows cannot be edited or deleted. ${inexact}`
+      )
+    ).toBeDefined();
+  });
+
+  it("marks them, so that they do not look editable", () => {
+    const container = openParsed(neighbours);
+
+    expect(gridRow(container, '["9007199254740992"]').className).toContain(
+      "postgui-row--locked"
+    );
+    expect(gridRow(container, '["7"]').className).not.toContain(
+      "postgui-row--locked"
+    );
+  });
+
+  it("leaves the other rows of the table editable and deletable", async () => {
+    const container = openParsed(neighbours);
+    await edit(container, '["7"]', "qty", "999");
+    await submit();
+
+    expect(writes()).toEqual(['PATCH ?and=(id.eq.7) {"qty":999}']);
+    expect(database.big?.map((row) => row.qty)).toEqual([1, 2, 999]);
+    expect(message()).toBeNull();
+  });
+
+  it("sends nothing for a locked row, whatever is pressed", async () => {
+    const container = openParsed(neighbours);
+    await editorOpens(container, '["9007199254740992"]', "qty");
+    fireEvent.click(checkbox(container, '["9007199254740992"]~2'));
+    fireEvent.click(screen.getByText("Submit"));
+    fireEvent.click(screen.getByText("Are you sure?"));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(sent).toEqual([]);
+  });
+
+  it("locks a long key that has no neighbour on screen too", async () => {
+    // Arrives as 1234567890123456800.
+    const container = openParsed(
+      '[{"id": 1234567890123456789, "name": "alone", "qty": 1}]'
+    );
+
+    expect(shown(container)).toEqual([
+      '["1234567890123456800"] | 1234567890123456800 | alone | 1',
+    ]);
+    expect(await editorOpens(container, '["1234567890123456800"]', "qty")).toBe(
+      false
+    );
+    expect(
+      screen.getByText(/^1 of these rows cannot be edited or deleted\. Its key/)
+    ).toBeDefined();
+  });
+
+  it.each([
+    [
+      "the largest whole number a browser holds exactly",
+      "9007199254740991",
+      true,
+    ],
+    ["its negative", "-9007199254740991", true],
+    ["the first one it does not", "9007199254740992", false],
+    ["a short fraction", "1.5", true],
+    ["a fraction of fifteen digits", "0.123456789012345", true],
+    ["a fraction of twenty digits", "0.12345678901234567890", false],
+    ["a small number written with an exponent", "1.5e-7", true],
+    ["a long one written with an exponent", "1.2345678901234567e-7", false],
+    [
+      "a number as text, which is exact however long",
+      '"12345678901234567890"',
+      true,
+    ],
+    ["true", "true", true],
+  ])("%s: %s", async (_name, json, editable) => {
+    const container = openParsed(`[{"id": ${json}, "name": "x", "qty": 1}]`);
+    const [only = ""] = shown(container);
+    const rowId = only.slice(0, only.indexOf(" | "));
+
+    expect(await editorOpens(container, rowId, "qty")).toBe(editable);
+    expect(checkbox(container, rowId).disabled).toBe(!editable);
+  });
+
+  it("locks two rows that show the same key when neither looks long", async () => {
+    // A `numeric` holds both. A browser holds 0.1 twice.
+    const container = openParsed(`[
+      {"id": 0.1, "name": "short", "qty": 1},
+      {"id": 0.1000000000000000000001, "name": "long", "qty": 2},
+      {"id": 0.2, "name": "other", "qty": 3}
+    ]`);
+
+    expect(shown(container)).toEqual([
+      '["0.1"] | 0.1 | short | 1',
+      '["0.1"]~2 | 0.1 | long | 2',
+      '["0.2"] | 0.2 | other | 3',
+    ]);
+    expect(await editorOpens(container, '["0.1"]', "qty")).toBe(false);
+    expect(message()).toBe(
+      "This row cannot be edited or deleted here. It has the same key as another row here, as far as a browser can tell, so a change could reach the wrong one."
+    );
+    expect(await editorOpens(container, '["0.1"]~2', "qty")).toBe(false);
+    expect(await editorOpens(container, '["0.2"]', "qty")).toBe(true);
+    expect(
+      screen.getByText(
+        "2 of these rows cannot be edited or deleted. They have the same key as another row here, as far as a browser can tell, so a change could reach the wrong one."
+      )
+    ).toBeDefined();
+  });
+
+  it("locks a row when any column of its key is too long", async () => {
+    const container = openParsed(
+      `[
+        {"doc": "A", "rev": 9007199254740993, "name": "long"},
+        {"doc": "A", "rev": 2, "name": "short"}
+      ]`,
+      "version"
+    );
+
+    expect(
+      await editorOpens(container, '["A","9007199254740992"]', "name")
+    ).toBe(false);
+    expect(await editorOpens(container, '["A","2"]', "name")).toBe(true);
+  });
+
+  it.each([
+    ["null", "null"],
+    ["a list", '["a","b"]'],
+    ["an object", '{"a":1}'],
+  ])("locks a row whose key is %s", async (_name, json) => {
+    const container = openParsed(
+      `[{"id": ${json}, "name": "x", "qty": 1}, {"id": "null", "name": "the word", "qty": 2}]`
+    );
+    const [first = ""] = shown(container);
+
+    expect(
+      await editorOpens(container, first.slice(0, first.indexOf(" | ")), "qty")
+    ).toBe(false);
+    expect(message()).toBe(
+      "This row cannot be edited or deleted here. Its key is missing, or is a list or an object, and PostGUI cannot address it safely."
+    );
+  });
+
+  it("the header checkbox still clears marks and never adds one, with one row left unmarked", () => {
+    const container = openParsed(`[
+      {"id": 1, "name": "a", "qty": 1},
+      {"id": 2, "name": "b", "qty": 2},
+      {"id": 9007199254740993, "name": "locked", "qty": 3}
+    ]`);
+    markForDeletion(container, '["1"]');
+    expect(screen.getAllByText("Delete row")).toHaveLength(1);
+
+    // Every selectable row but one is marked. "Select all" is now the same list a click
+    // on that row's own checkbox would send.
+    fireEvent.click(screen.getByRole("checkbox", { name: /select all rows/i }));
+    expect(screen.queryByText("Delete row")).toBeNull();
+
+    markForDeletion(container, '["2"]');
+    expect(screen.getAllByText("Delete row")).toHaveLength(1);
   });
 });

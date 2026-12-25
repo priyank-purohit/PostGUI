@@ -51,6 +51,7 @@ import CreateIcon from "@mui/icons-material/Create";
 import DeleteIcon from "@mui/icons-material/Delete";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteSweep";
 import ErrorIcon from "@mui/icons-material/Error";
+import LockIcon from "@mui/icons-material/Lock";
 import SearchIcon from "@mui/icons-material/Search";
 import WarningIcon from "@mui/icons-material/Warning";
 import Avatar from "@mui/material/Avatar";
@@ -77,6 +78,9 @@ import NewRow from "./NewRow";
 /** How long a button waits for a confirming second press. */
 const CONFIRM_MS = 4000;
 
+/** Shared, so that an absent `lockedRows` prop is not a new array on every render. */
+const NO_LOCKED_ROWS: string[] = [];
+
 export interface EditCardProps {
   dbIndex: number;
   table: string;
@@ -85,6 +89,11 @@ export interface EditCardProps {
   featureEnabled: boolean;
   /** Every unsubmitted change, for every table. */
   changesMade: ChangesByTable;
+  /**
+   * One sentence for each reason some of the rows on screen cannot be edited or deleted.
+   * The grid refuses those rows without a word, so this is where the reason is.
+   */
+  lockedRows?: string[];
   columnFields?: QueryField[];
   isLoggedIn?: boolean;
   token?: Nullable<string>;
@@ -168,6 +177,7 @@ export default function EditCard(props: EditCardProps): React.ReactElement {
     featureEnabled,
     insertNewRow,
     isLoggedIn,
+    lockedRows = NO_LOCKED_ROWS,
     postReqToChangeLog,
     submitChanges,
     table,
@@ -350,6 +360,21 @@ export default function EditCard(props: EditCardProps): React.ReactElement {
               </ListItemAvatar>
               <ListItemText primary="This table cannot be edited because its primary keys were not found." />
             </ListItem>
+          </List>
+        )}
+
+        {editing && lockedRows.length > 0 && (
+          <List dense={true}>
+            {lockedRows.map((reason) => (
+              <ListItem key={reason}>
+                <ListItemAvatar>
+                  <Avatar style={styleSheet.amberAvatar}>
+                    <LockIcon />
+                  </Avatar>
+                </ListItemAvatar>
+                <ListItemText primary={reason} />
+              </ListItem>
+            ))}
           </List>
         )}
 
