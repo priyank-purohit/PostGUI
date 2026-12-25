@@ -175,3 +175,138 @@ export function installPostgrestMock(): () => void {
     globalThis.fetch = previous;
   };
 }
+
+// ---------------------------------------------------------------------------------
+// Writes
+// ---------------------------------------------------------------------------------
+
+/** A row as these fakes hold it. `TableRow` is assignable to it. */
+type StoredRow = Record<string, unknown>;
+
+function refusal(status: number, code: string, message: string): Response {
+  return new Response(
+    JSON.stringify({ code, details: null, hint: null, message }),
+    { status, headers: { "Content-Type": "application/json" } }
+  );
+}
+
+/**
+ * Reads `(a.eq.1,b.eq."x,y")` as PostgREST 16.3 does, as far as a primary key needs.
+ *
+ * A value ends at the first `,` or `)` unless it is inside double quotes, where a backslash
+ * escapes the next character. The group ends at its first closing bracket, and **whatever
+ * follows that is ignored**: `(grp.eq.A),line.eq.1)` is the single condition `grp = A`. Both
+ * were measured against the real server, and both are what sent a write to the wrong rows.
+ */
+function readKeyFilter(group: string): Array<[column: string, value: string]> {
+  const conditions: Array<[string, string]> = [];
+  let at = group.startsWith("(") ? 1 : 0;
+
+  const quotedText = (): string => {
+    let text = "";
+    at += 1;
+    while (at < group.length && group[at] !== '"') {
+      if (group[at] === "\\") {
+        at += 1;
+      }
+      text += group[at] ?? "";
+      at += 1;
+    }
+    at += 1;
+    return text;
+  };
+  const until = (stops: string): string => {
+    const from = at;
+    while (at < group.length && !stops.includes(group[at] ?? "")) {
+      at += 1;
+    }
+    return group.slice(from, at);
+  };
+
+  while (at < group.length && group[at] !== ")") {
+    const column = group[at] === '"' ? quotedText() : until(".");
+    at += ".eq.".length;
+    conditions.push([column, group[at] === '"' ? quotedText() : until(",)")]);
+    if (group[at] === ",") {
+      at += 1;
+    }
+  }
+  return conditions;
+}
+
+/**
+ * A PATCH or a DELETE, carried out on rows held in memory and answered as PostgREST would.
+ *
+ * `tables` stands for the database, and is changed in place, so that a test can ask what
+ * the database holds afterwards rather than what was sent to it. The URL is taken apart the
+ * way the server takes it apart: `#` ends it, `&` and `;` end a parameter, `+` is a space
+ * and `%XX` is decoded once. A write with no filter reaches every row, as it does there.
+ *
+ * `Prefer: handling=strict, max-affected=1` is honoured as PostgREST 12.2 and later honour
+ * it. Pass `{ maxAffected: false }` for a server that ignores it.
+ */
+export function writeRows(
+  tables: Record<string, StoredRow[]>,
+  request: {
+    method: string;
+    url: string;
+    body: unknown;
+    prefer: string | null;
+  },
+  server: { maxAffected: boolean } = { maxAffected: true }
+): Response {
+  const url = new URL(request.url);
+  const table = decodeURIComponent(url.pathname.slice(1));
+  const rows = tables[table];
+  if (rows === undefined) {
+    return refusal(
+      404,
+      "PGRST205",
+      `Could not find the table 'public.${table}' in the schema cache`
+    );
+  }
+
+  const filter = url.search
+    .slice(1)
+    .split(/[&;]/)
+    .find((parameter) => parameter.startsWith("and="));
+  const conditions =
+    filter === undefined
+      ? []
+      : readKeyFilter(new URLSearchParams(filter).get("and") ?? "");
+  const known = new Set(rows.flatMap((row) => Object.keys(row)));
+  const unknown = conditions.find(([column]) => !known.has(column));
+  if (unknown !== undefined && rows.length > 0) {
+    return refusal(
+      400,
+      "42703",
+      `column ${table}.${unknown[0]} does not exist`
+    );
+  }
+
+  const matched = rows.filter((row) =>
+    conditions.every(([column, value]) => String(row[column]) === value)
+  );
+  const prefer = request.prefer ?? "";
+  if (
+    server.maxAffected &&
+    prefer.includes("handling=strict") &&
+    prefer.includes("max-affected=1") &&
+    matched.length > 1
+  ) {
+    return refusal(
+      400,
+      "PGRST124",
+      "Query result exceeds max-affected preference constraint"
+    );
+  }
+
+  if (request.method === "DELETE") {
+    tables[table] = rows.filter((row) => !matched.includes(row));
+  } else if (typeof request.body === "object" && request.body !== null) {
+    for (const row of matched) {
+      Object.assign(row, request.body);
+    }
+  }
+  return respond(matched.map((row) => ({ ...row })));
+}

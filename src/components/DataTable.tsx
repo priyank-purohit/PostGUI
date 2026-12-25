@@ -27,6 +27,7 @@ import { describeFailure } from "../api/messages";
 import type { JsonValue, PrimaryKeyEntry, TableRow } from "../api/schemas";
 import * as lib from "../utils/library";
 import type { QueryField } from "../utils/library";
+import { buildKeyFilterParam } from "../utils/queryRules";
 import Downloads from "./Downloads";
 import EditCard from "./EditCard";
 
@@ -325,11 +326,27 @@ function primaryKeyOf(
   return primaryKey;
 }
 
-/** `col.eq.value,col2.eq.value2` -- the inside of PostgREST's `and=(...)`. */
-function primaryKeyAsUrlParam(primaryKey: Record<string, JsonValue>): string {
-  return Object.entries(primaryKey)
-    .map(([column, value]) => `${column}.eq.${asText(value)}`)
-    .join(",");
+/**
+ * The address of one row: `http://host/actor?and=(actor_id.eq.1)`.
+ *
+ * The filter is composed by `queryRules.ts`, which is where a value or a column name that
+ * means something to a URL or to PostgREST is quoted and encoded. Until now this file wrote
+ * `column.eq.value` itself and did neither, so the address that arrived was often another
+ * row's: `A+B` was read as `A B`, `Bolt (M6)` ended at its bracket and matched nothing, and
+ * `("A)", 1)` lost its second column and matched every row of group `A`.
+ *
+ * The table is encoded too. A name with a `#` in it used to end the URL there, filter and
+ * all, and the write went to every row of whichever table the first half named.
+ */
+function rowUrl(
+  databaseUrl: string,
+  table: string,
+  primaryKey: Record<string, JsonValue>
+): string {
+  const filter = buildKeyFilterParam(
+    Object.entries(primaryKey).map(([column, value]) => [column, asText(value)])
+  );
+  return `${databaseUrl}/${encodeURIComponent(table)}?${filter}`;
 }
 
 /**
@@ -934,13 +951,13 @@ export default function DataTable(props: DataTableProps): React.ReactElement {
       return;
     }
 
-    const baseUrl = `${String(lib.getDbConfig(dbIndex, "url"))}/${table}`;
+    const databaseUrl = String(lib.getDbConfig(dbIndex, "url"));
     const writes: Promise<unknown>[] = [];
 
     for (const [columnChanged, rowChanges] of Object.entries(currentChanges)) {
       for (const [keyChanged, change] of Object.entries(rowChanges)) {
         const { primaryKey, oldValue, newValue } = change;
-        const url = `${baseUrl}?and=(${primaryKeyAsUrlParam(primaryKey)})`;
+        const url = rowUrl(databaseUrl, table, primaryKey);
 
         if (change.delete === true) {
           writes.push(submitDelete(url, keyChanged, change));
