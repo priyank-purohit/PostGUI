@@ -4,7 +4,9 @@ import IconButton from "@mui/material/IconButton";
 import Snackbar from "@mui/material/Snackbar";
 import {
   DataGrid,
+  GridEditInputCell,
   type GridColDef,
+  type GridRenderEditCellParams,
   type GridRowId,
   type GridRowSelectionModel,
 } from "@mui/x-data-grid";
@@ -17,7 +19,7 @@ import {
   useState,
 } from "react";
 
-import { deleteRow, insertRows, type JsonInput, patchRow } from "../api/client";
+import { deleteRow, insertRows, patchRow } from "../api/client";
 import {
   type ApiFailure,
   failureOf,
@@ -34,6 +36,13 @@ import {
 import type { JsonValue, PrimaryKeyEntry, TableRow } from "../api/schemas";
 import * as lib from "../utils/library";
 import type { QueryField } from "../utils/library";
+import {
+  EXACT_DIGITS,
+  editorText,
+  kindOfCell,
+  readTyped,
+  sameValue,
+} from "../utils/cellValue";
 import { buildKeyFilterParam } from "../utils/queryRules";
 import Downloads from "./Downloads";
 import EditCard from "./EditCard";
@@ -57,13 +66,8 @@ export const DELETE_COLUMN = "id";
  */
 export interface PendingChange {
   oldValue?: JsonValue;
-  /**
-   * `JsonInput`, not `JsonValue`: this is the value that goes into the PATCH body, and
-   * the cell editor can only ever produce a scalar. A column holding an array or an
-   * object is displayed and can be read back, but a hand-typed replacement for one is
-   * not something this component can construct.
-   */
-  newValue?: JsonInput;
+  /** What goes into the PATCH body. `utils/cellValue.ts` reads it from what was typed. */
+  newValue?: JsonValue;
   /** The row's primary key as `{ column: value }`, which is what builds the PostgREST filter. */
   primaryKey: Record<string, JsonValue>;
   rowId?: GridRowId;
@@ -82,6 +86,13 @@ export interface PendingChange {
 export type ColumnChanges = Record<string, Record<string, PendingChange>>;
 /** table -> the above. */
 export type ChangesByTable = Record<string, ColumnChanges>;
+/**
+ * Position in `config.json` -> the above.
+ *
+ * Until 2.0.1 the changes were kept by table alone. Two databases can each have an `actor`,
+ * and the edits staged in one were then listed, and submitted, in the other.
+ */
+type ChangesByDatabase = Partial<Record<number, ChangesByTable>>;
 
 export interface DataTableProps {
   dbIndex: number;
@@ -130,9 +141,6 @@ function primaryKeysFor(
   }
   return [];
 }
-
-/** How many decimal digits a browser's number is certain to keep. C calls it `DBL_DIG`. */
-const EXACT_DIGITS = 15;
 
 /**
  * Whether a number in a row may not be the number the database holds.
@@ -392,31 +400,6 @@ function changedField(next: TableRow, previous: TableRow): string | null {
   return null;
 }
 
-/**
- * Re-types an edited cell against the value it replaced.
- *
- * The grid's editor always hands back a string, exactly as `contentEditable` did, and
- * PostgREST rejects `"12"` for an integer column. The original inferred the target type
- * from `typeof oldValue`, which is the only type information this component has -- there
- * is no per-column schema here -- so the inference is kept verbatim.
- */
-function coerceToOldType(
-  raw: JsonValue | undefined,
-  oldValue: JsonValue | undefined
-): Exclude<JsonInput, undefined> {
-  const text = raw === null || raw === undefined ? "" : asText(raw);
-  if (text === "") {
-    return null;
-  }
-  if (typeof oldValue === "number") {
-    return Number(text);
-  }
-  if (typeof oldValue === "boolean") {
-    return Boolean(text);
-  }
-  return text;
-}
-
 /** `{ column: value }` for the row's primary key -- the shape `EditCard` renders. */
 function primaryKeyOf(
   row: TableRow,
@@ -660,8 +643,11 @@ function restoreValue(
   return true;
 }
 
-/** The three props the rows are derived from, as they were when that was last done. */
-type RowSource = Pick<DataTableProps, "data" | "dbPkInfo" | "table">;
+/** The four props the rows are derived from, as they were when that was last done. */
+type RowSource = Pick<
+  DataTableProps,
+  "data" | "dbIndex" | "dbPkInfo" | "table"
+>;
 
 interface GridState extends RowSource {
   rows: TableRow[];
@@ -671,55 +657,67 @@ interface GridState extends RowSource {
   rowLocks: Map<string, RowLock>;
   tablePrimaryKeys: string[];
   editFeatureEnabled: boolean;
-  changes: ChangesByTable;
+  changes: ChangesByDatabase;
+}
+
+/** A table and the database it is in. The name alone does not say which table it is. */
+interface Place {
+  dbIndex: number;
+  table: string;
 }
 
 /**
  * Every action about a pending change names its table. Most come from the table on screen,
- * but the last three also end a write, and by then another table may have been opened.
+ * but the last three also end a write, and by then another table, or another database, may
+ * have been opened.
  */
 type GridAction =
   | { type: "received"; from: RowSource }
   | { type: "editFeatureSet"; enabled: boolean }
+  | (Place & ChangeAction);
+
+type ChangeAction =
   /** The row object has already been written to, by `processRowUpdate`. */
   | {
       type: "cellEdited";
-      table: string;
       column: string;
       rowId: string;
       primaryKey: Record<string, JsonValue>;
       oldValue: JsonValue | undefined;
-      newValue: Exclude<JsonInput, undefined>;
+      newValue: JsonValue;
     }
   /** `bulk`: the header checkbox or a shift-click, which the grid reports as one change. */
   | {
       type: "selectionChanged";
-      table: string;
       model: GridRowSelectionModel;
       bulk: boolean;
     }
   /** `restored`: old values were written back into the rows, so the grid has to look. */
-  | { type: "tableChangesRemoved"; table: string; restored: boolean }
+  | { type: "tableChangesRemoved"; restored: boolean }
   | {
       type: "changeRemoved";
-      table: string;
       column: string;
       rowId: string;
       restored: boolean;
     }
-  | { type: "rowDeleted"; table: string; rowId: string }
+  | { type: "rowDeleted"; rowId: string }
   /** The server said no. The change stays, marked, so that `EditCard` can show why. */
   | {
       type: "changeRejected";
-      table: string;
       column: string;
       rowId: string;
       errorResp: PostgrestErrorBody | null;
       errorText: string | null;
     };
 
+/** What a change does to the grid, before `gridReducer` files it under its database. */
+type ChangeResult = Partial<Pick<GridState, "rows">> & {
+  changes: ChangesByTable;
+};
+
 function rowsFrom({
   data,
+  dbIndex,
   dbPkInfo,
   table,
 }: RowSource): RowSource &
@@ -732,6 +730,7 @@ function rowsFrom({
   const tablePrimaryKeys = primaryKeysFor(dbPkInfo, table);
   return {
     data,
+    dbIndex,
     dbPkInfo,
     table,
     rows,
@@ -739,6 +738,9 @@ function rowsFrom({
     tablePrimaryKeys,
   };
 }
+
+/** Shared, so that a database with nothing staged is not a new object on every render. */
+const NO_CHANGES: ChangesByTable = {};
 
 function initialGridState(props: DataTableProps): GridState {
   return { ...rowsFrom(props), editFeatureEnabled: false, changes: {} };
@@ -761,20 +763,19 @@ function initialGridState(props: DataTableProps): GridState {
  */
 function withSelection(
   state: GridState,
+  pending: ChangesByTable,
   table: string,
   model: GridRowSelectionModel,
   bulk: boolean
 ): ChangesByTable {
-  const current = new Set(
-    Object.keys(state.changes[table]?.[DELETE_COLUMN] ?? {})
-  );
+  const current = new Set(Object.keys(pending[table]?.[DELETE_COLUMN] ?? {}));
   const wanted =
     model.type === "exclude"
       ? // "everything except these" -- only the header checkbox produces it.
         null
       : new Set([...model.ids].map(String));
 
-  let changes = state.changes;
+  let changes = pending;
 
   // `bulk` is the grid saying so itself. With `isRowSelectable` set, its header checkbox
   // lists every row instead of sending "everything except", and when one row is left
@@ -807,7 +808,7 @@ function withSelection(
             row,
             id,
             state.tablePrimaryKeys,
-            state.changes[table]
+            pending[table]
           ),
           rowId: id,
           delete: true,
@@ -818,100 +819,155 @@ function withSelection(
   return changes;
 }
 
-/** Pure. Anything that writes to a row does it in an event handler, before it dispatches. */
-function gridReducer(state: GridState, action: GridAction): GridState {
+/** `pending` is what is staged in the action's own database, and so is what this answers. */
+function applyChange(
+  state: GridState,
+  pending: ChangesByTable,
+  action: Place & ChangeAction
+): ChangeResult {
+  const { table } = action;
   switch (action.type) {
-    case "received":
-      return {
-        ...state,
-        ...rowsFrom(action.from),
-        editFeatureEnabled:
-          state.table !== action.from.table ? false : state.editFeatureEnabled,
-      };
-
-    case "editFeatureSet":
-      return { ...state, editFeatureEnabled: action.enabled };
-
     case "cellEdited": {
-      const { table, column, rowId, primaryKey, newValue } = action;
-      const existing = changeAt(state.changes, table, column, rowId);
+      const { column, rowId, primaryKey, newValue } = action;
+      const existing = changeAt(pending, table, column, rowId);
       // "Original" means the value in the database, so the first edit of a cell wins.
       const oldValue =
         existing === undefined ? action.oldValue : existing.oldValue;
 
       return {
-        ...state,
         rows: [...state.rows],
-        changes:
-          asText(oldValue) === asText(newValue)
-            ? // Edited back to where it started -- there is nothing left to submit.
-              withoutChange(state.changes, table, column, rowId)
-            : withChange(state.changes, table, column, rowId, {
-                oldValue,
-                newValue,
-                primaryKey,
-                rowId,
-              }),
+        changes: sameValue(oldValue, newValue)
+          ? // Edited back to where it started -- there is nothing left to submit.
+            withoutChange(pending, table, column, rowId)
+          : withChange(pending, table, column, rowId, {
+              oldValue,
+              newValue,
+              primaryKey,
+              rowId,
+            }),
       };
     }
 
     case "selectionChanged":
       return {
-        ...state,
-        changes: withSelection(state, action.table, action.model, action.bulk),
+        changes: withSelection(
+          state,
+          pending,
+          table,
+          action.model,
+          action.bulk
+        ),
       };
 
     case "tableChangesRemoved":
       return {
-        ...state,
-        rows: action.restored ? [...state.rows] : state.rows,
-        changes: omit(state.changes, action.table),
+        ...(action.restored ? { rows: [...state.rows] } : {}),
+        changes: omit(pending, table),
       };
 
     case "changeRemoved":
       return {
-        ...state,
-        rows: action.restored ? [...state.rows] : state.rows,
-        changes: withoutChange(
-          state.changes,
-          action.table,
-          action.column,
-          action.rowId
-        ),
+        ...(action.restored ? { rows: [...state.rows] } : {}),
+        changes: withoutChange(pending, table, action.column, action.rowId),
       };
 
     case "rowDeleted":
       return {
-        ...state,
         // Row ids are unique within a table and no further: `["1"]` exists in most of them.
-        rows:
-          state.table === action.table
-            ? state.rows.filter((row) => state.rowIds.get(row) !== action.rowId)
-            : state.rows,
-        changes: withoutChange(
-          state.changes,
-          action.table,
-          DELETE_COLUMN,
-          action.rowId
-        ),
+        ...(state.table === table && state.dbIndex === action.dbIndex
+          ? {
+              rows: state.rows.filter(
+                (row) => state.rowIds.get(row) !== action.rowId
+              ),
+            }
+          : {}),
+        changes: withoutChange(pending, table, DELETE_COLUMN, action.rowId),
       };
 
     case "changeRejected": {
-      const { table, column, rowId, errorResp, errorText } = action;
-      const change = changeAt(state.changes, table, column, rowId);
-      return change === undefined
-        ? state
-        : {
-            ...state,
-            changes: withChange(state.changes, table, column, rowId, {
-              ...change,
-              error: true,
-              errorResp,
-              errorText,
-            }),
-          };
+      const { column, rowId, errorResp, errorText } = action;
+      const change = changeAt(pending, table, column, rowId);
+      return {
+        changes:
+          change === undefined
+            ? pending
+            : withChange(pending, table, column, rowId, {
+                ...change,
+                error: true,
+                errorResp,
+                errorText,
+              }),
+      };
     }
   }
+}
+
+/** Pure. Anything that writes to a row does it in an event handler, before it dispatches. */
+function gridReducer(state: GridState, action: GridAction): GridState {
+  switch (action.type) {
+    case "received": {
+      const { from } = action;
+      return {
+        ...state,
+        ...rowsFrom(from),
+        editFeatureEnabled:
+          state.table === from.table &&
+          state.dbIndex === from.dbIndex &&
+          state.editFeatureEnabled,
+      };
+    }
+
+    case "editFeatureSet":
+      return { ...state, editFeatureEnabled: action.enabled };
+
+    default: {
+      const pending = state.changes[action.dbIndex] ?? NO_CHANGES;
+      const { rows = state.rows, changes } = applyChange(
+        state,
+        pending,
+        action
+      );
+      return {
+        ...state,
+        rows,
+        changes: { ...state.changes, [action.dbIndex]: changes },
+      };
+    }
+  }
+}
+
+/** How the database describes a column, if it has said. */
+function fieldOf(
+  columnFields: QueryField[] | undefined,
+  column: string
+): QueryField | undefined {
+  return columnFields?.find((field) => field.name === column);
+}
+
+/**
+ * The grid's own text box, except that a list or a document starts as JSON.
+ *
+ * Handed the value itself, the box would show `a,b` for a list and `[object Object]` for a
+ * document, and neither can be typed into and read back. Once something has been typed,
+ * `params.value` is that text, and no longer what is in the row.
+ */
+function editorFor(field: QueryField | undefined) {
+  return function CellEditor(
+    params: GridRenderEditCellParams<TableRow, JsonValue>
+  ): React.ReactElement {
+    const stored = params.row[params.field];
+    const kind = kindOfCell(field, stored);
+    return (
+      <GridEditInputCell
+        {...params}
+        value={
+          params.value === stored && (kind === "list" || kind === "json")
+            ? editorText(stored, kind)
+            : params.value
+        }
+      />
+    );
+  };
 }
 
 /**
@@ -926,6 +982,7 @@ function gridColumnsFor(
   dbIndex: number,
   table: string,
   columns: string[],
+  columnFields: QueryField[] | undefined,
   editFeatureEnabled: boolean
 ): GridColDef<TableRow>[] {
   const defaultWidth = lib.getTableConfig(dbIndex, table, "defaultWidthPx");
@@ -952,6 +1009,7 @@ function gridColumnsFor(
             ? "postgui-cell--editable"
             : "",
         valueFormatter: displayValue,
+        renderEditCell: editorFor(fieldOf(columnFields, name)),
       };
       if (fixedWidth !== null) {
         column.width = fixedWidth;
@@ -976,7 +1034,7 @@ const NO_MESSAGE = { visible: false, message: "" };
  * A class until batch 16. Three things about the state are load-bearing:
  *
  * - **The rows are derived while rendering**, by the guarded dispatch below, whenever
- *   `data`, `dbPkInfo` or `table` is a new value. An effect would commit one frame of the
+ *   `data`, `dbIndex`, `dbPkInfo` or `table` is a new value. An effect would commit one frame of the
  *   new table over the old one's rows, in which several rows share an id. The guard is what
  *   keeps pending edits: `getDerivedStateFromProps` had one for the component's own renders
  *   and derived again on every render by the parent, which put a row back that a DELETE had
@@ -1006,19 +1064,16 @@ export default function DataTable(props: DataTableProps): React.ReactElement {
   const [state, dispatch] = useReducer(gridReducer, props, initialGridState);
   if (
     data !== state.data ||
+    dbIndex !== state.dbIndex ||
     dbPkInfo !== state.dbPkInfo ||
     table !== state.table
   ) {
-    dispatch({ type: "received", from: { data, dbPkInfo, table } });
+    dispatch({ type: "received", from: { data, dbIndex, dbPkInfo, table } });
   }
-  const {
-    rows,
-    rowIds,
-    rowLocks,
-    tablePrimaryKeys,
-    editFeatureEnabled,
-    changes,
-  } = state;
+  const { rows, rowIds, rowLocks, tablePrimaryKeys, editFeatureEnabled } =
+    state;
+  /** What is staged in the database on screen, in all of its tables. */
+  const changes = state.changes[dbIndex] ?? NO_CHANGES;
 
   /** The JWT to send with a write, or null for the anonymous role. */
   const writeToken = isLoggedIn === true && token ? token : null;
@@ -1026,11 +1081,11 @@ export default function DataTable(props: DataTableProps): React.ReactElement {
   /**
    * The newest props that a write reads when it *ends*, which can be many renders after the
    * one it began in. The refresh has to re-read the address that is on screen by then, and
-   * the audit row goes out as whoever is logged in by then.
+   * the audit row goes out as whoever is logged in by then, in the same database.
    */
-  const latest = useRef({ refreshRows, userName, writeToken });
+  const latest = useRef({ dbIndex, refreshRows, userName, writeToken });
   useLayoutEffect(() => {
-    latest.current = { refreshRows, userName, writeToken };
+    latest.current = { dbIndex, refreshRows, userName, writeToken };
   });
 
   const [snackBar, setSnackBar] = useState(NO_MESSAGE);
@@ -1084,7 +1139,7 @@ export default function DataTable(props: DataTableProps): React.ReactElement {
           restoreValue(rows, rowIds, rowId, column, change) || restored;
       }
     }
-    dispatch({ type: "tableChangesRemoved", table, restored });
+    dispatch({ type: "tableChangesRemoved", dbIndex, table, restored });
   };
 
   /**
@@ -1103,22 +1158,25 @@ export default function DataTable(props: DataTableProps): React.ReactElement {
       !noRestore &&
       change !== undefined &&
       restoreValue(rows, rowIds, rowId, column, change);
-    dispatch({ type: "changeRemoved", table, column, rowId, restored });
+    dispatch({
+      type: "changeRemoved",
+      dbIndex,
+      table,
+      column,
+      rowId,
+      restored,
+    });
   };
 
   const postReqToChangeLog = (
-    dbIndex: number,
+    changedDbIndex: number,
     changeTimeStamp: string,
     tableChanged: string,
     primaryKey: Record<string, JsonValue>,
     columnChanged: string,
     oldValue: JsonValue | undefined,
     /**
-     * `JsonValue`, not `JsonInput`. This is the only consumer of a change's new value
-     * that does not put it in a PATCH body -- it writes `asText(newValue)` into the
-     * change log -- and `NewRow` hands it a whole inserted row, which is an object.
-     * The old signature said `JsonInput` and `NewRow.js` passed the object anyway; it
-     * was untyped, so nothing looked.
+     * Written down as `asText(newValue)`. `NewRow` hands it a whole inserted row.
      */
     newValue: JsonValue | undefined,
     notes: string
@@ -1137,8 +1195,12 @@ export default function DataTable(props: DataTableProps): React.ReactElement {
      * waiting to be filled in with something else. There is one source of the user's name
      * and this is now the only place that reads it.
      */
-    const userName = latest.current.userName ?? "Unknown Username";
-    const changeLogURL = `${String(lib.getDbConfig(dbIndex, "url"))}/change_log`;
+    const session =
+      latest.current.dbIndex === changedDbIndex
+        ? latest.current
+        : // Another database was opened meanwhile, and a session is for one of them.
+          { userName, writeToken };
+    const changeLogURL = `${String(lib.getDbConfig(changedDbIndex, "url"))}/change_log`;
 
     // These columns are hardcoded ... the db schema for the change-log table is provided
     // separately, in scripts/CREATE TABLE change_log.sql.
@@ -1152,9 +1214,9 @@ export default function DataTable(props: DataTableProps): React.ReactElement {
         old_value: asText(oldValue) || "error",
         new_value: asText(newValue) || "error",
         notes,
-        user_name: userName,
+        user_name: session.userName ?? "Unknown Username",
       },
-      { token: latest.current.writeToken }
+      { token: session.writeToken }
     ).then(
       () => undefined,
       () => {
@@ -1176,6 +1238,7 @@ export default function DataTable(props: DataTableProps): React.ReactElement {
   ): void => {
     dispatch({
       type: "changeRejected",
+      dbIndex,
       table,
       column,
       rowId,
@@ -1267,7 +1330,7 @@ export default function DataTable(props: DataTableProps): React.ReactElement {
     primaryKey: Record<string, JsonValue>
   ): Promise<TableRow | null> => {
     const { oldValue, newValue } = change;
-    if (asText(oldValue) === asText(newValue)) {
+    if (sameValue(oldValue, newValue)) {
       // Tell user that the change was not actually detected... and that they should
       // submit a bug.
       console.error(
@@ -1307,6 +1370,7 @@ export default function DataTable(props: DataTableProps): React.ReactElement {
         // Nothing to restore: the new value is the truth now.
         dispatch({
           type: "changeRemoved",
+          dbIndex,
           table,
           column: columnChanged,
           rowId: keyChanged,
@@ -1373,7 +1437,7 @@ export default function DataTable(props: DataTableProps): React.ReactElement {
           "{}",
           "ROW DELETED."
         ).then(() => {
-          dispatch({ type: "rowDeleted", table, rowId: keyChanged });
+          dispatch({ type: "rowDeleted", dbIndex, table, rowId: keyChanged });
         });
       })
       .catch((error: unknown) => {
@@ -1438,14 +1502,18 @@ export default function DataTable(props: DataTableProps): React.ReactElement {
     }
 
     const oldValue = previous[column];
-    const newValue = coerceToOldType(updated[column], oldValue);
-
-    // When the original value is NULL and the user does not change it, the editor still
-    // reports "", which would otherwise be logged as NULL -> NULL.
-    if (
-      asText(oldValue) === asText(newValue) ||
-      (asText(oldValue) === "null" && asText(newValue) === "")
-    ) {
+    const typed = updated[column];
+    const reading = readTyped(
+      typeof typed === "string" ? typed : editorText(typed, "json"),
+      kindOfCell(fieldOf(columnFields, column), oldValue)
+    );
+    if ("problem" in reading) {
+      // The cell goes back to what it was, so this is the only place that says why.
+      flash(`Not changed. ${reading.problem}`);
+      return previous;
+    }
+    const newValue = reading.value;
+    if (sameValue(oldValue, newValue)) {
       return previous;
     }
 
@@ -1463,6 +1531,7 @@ export default function DataTable(props: DataTableProps): React.ReactElement {
     previous[column] = newValue;
     dispatch({
       type: "cellEdited",
+      dbIndex,
       table,
       column,
       rowId,
@@ -1513,7 +1582,13 @@ export default function DataTable(props: DataTableProps): React.ReactElement {
          */
         key={table}
         rows={rows}
-        columns={gridColumnsFor(dbIndex, table, columns, editFeatureEnabled)}
+        columns={gridColumnsFor(
+          dbIndex,
+          table,
+          columns,
+          columnFields,
+          editFeatureEnabled
+        )}
         getRowId={getRowId}
         autoHeight
         density="compact"
@@ -1528,6 +1603,7 @@ export default function DataTable(props: DataTableProps): React.ReactElement {
         onRowSelectionModelChange={(model, details) => {
           dispatch({
             type: "selectionChanged",
+            dbIndex,
             table,
             model,
             bulk: details.reason === "multipleRowsSelection",

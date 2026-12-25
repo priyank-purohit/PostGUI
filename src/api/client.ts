@@ -22,6 +22,7 @@ import {
   loginResponseSchema,
   openApiDocumentSchema,
   type ForeignKey,
+  type JsonValue,
   type LoginSession,
   type OpenApiDocument,
   type PrimaryKeyEntry,
@@ -381,5 +382,5 @@ export function deleteRow(
   return writeOneRow({ url, method: "DELETE", ...options });
 }
 
-/** What a caller is allowed to put *into* a row. Mirrors `JsonValue`, minus the cycle. */
-export type JsonInput = string | number | boolean | null | undefined;
+/** What a caller is allowed to put *into* a row. `undefined` leaves the column out. */
+export type JsonInput = JsonValue | undefined;

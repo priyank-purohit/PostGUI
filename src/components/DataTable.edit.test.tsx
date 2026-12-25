@@ -19,6 +19,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { TableRow } from "../api/schemas";
+import type { QueryField } from "../utils/library";
 import { PRIMARY_KEYS, writeRows } from "../testUtils/postgrest";
 import DataTable, { type DataTableProps } from "./DataTable";
 
@@ -285,6 +286,184 @@ describe("what a parent re-render does to staged edits", () => {
     expect(container.querySelectorAll(".postgui-cell--editable").length).toBe(
       0
     );
+  });
+});
+
+/** One row with a value of each kind, and how the database describes the columns. */
+function typedProps(row: TableRow): DataTableProps {
+  const field = (
+    name: string,
+    datatype: QueryField["datatype"],
+    holdsJson = false
+  ): QueryField => ({ name, label: name, datatype, holdsJson });
+  return {
+    ...baseProps([row]),
+    columns: ["actor_id", "active", "amount", "tags", "doc"],
+    columnFields: [
+      field("actor_id", "integer"),
+      field("active", "boolean"),
+      field("amount", "double"),
+      field("tags", "array"),
+      field("doc", "string", true),
+    ],
+  };
+}
+
+const TYPED_ROW = {
+  actor_id: 1,
+  active: true,
+  amount: 12.5,
+  tags: ["a", "b,c"],
+  doc: { colour: "red", sizes: [1, 2] },
+};
+
+describe("what a typed value is saved as", () => {
+  it.each<[string, TableRow, string, string, unknown]>([
+    ["false in a true cell", {}, "active", "false", false],
+    ["true in a false cell", { active: false }, "active", "true", true],
+    ["a number", {}, "amount", "13", 13],
+    ["a list", {}, "tags", '["a"]', ["a"]],
+    ["a document", {}, "doc", '{"colour": "blue"}', { colour: "blue" }],
+    ["a document in an empty cell", { doc: null }, "doc", "[1]", [1]],
+  ])("%s", async (_, was, column, typed, saved) => {
+    const row = { ...TYPED_ROW, ...was };
+    database = { actor: [{ ...row }] };
+    const { container } = render(<DataTable {...typedProps(row)} />);
+    enableEditing();
+    await editCell(container, '["1"]', column, typed);
+    submit();
+
+    await waitFor(() => {
+      expect(sent[0]?.method).toBe("PATCH");
+    });
+    expect(sent[0]?.body).toEqual({ [column]: saved });
+  });
+
+  it.each<[string, string, string, string]>([
+    ["amount", "1O", "12.5", 'Not changed. "1O" is not a number.'],
+    ["active", "flase", "true", '"flase" is neither true nor false.'],
+    ["tags", "a,b", "a,b,c", '"a,b" is not a list.'],
+    ["doc", "{red}", '{"colour":"red"', '"{red}" is not valid JSON.'],
+  ])(
+    "%s refuses %s, says why, and keeps its value",
+    async (column, typed, kept, message) => {
+      const { container } = render(
+        <DataTable {...typedProps({ ...TYPED_ROW })} />
+      );
+      enableEditing();
+      await editCell(container, '["1"]', column, typed);
+
+      expect(cell(container, '["1"]', column).textContent).toContain(kept);
+      expect(screen.getByText("No unsubmitted changes found...")).toBeDefined();
+      expect(document.getElementById("message-id")?.textContent).toContain(
+        message
+      );
+    }
+  );
+
+  it("has nothing to say about a value that was looked at and left alone", async () => {
+    // Seventeen digits: more than may be typed, and it was not typed.
+    const { container } = render(
+      <DataTable
+        {...typedProps({ ...TYPED_ROW, amount: 0.30000000000000004 })}
+      />
+    );
+    enableEditing();
+    fireEvent.doubleClick(cell(container, '["1"]', "amount"));
+    const input = await screen.findByDisplayValue("0.30000000000000004");
+    fireEvent.keyDown(input, { key: "Enter" });
+    await waitFor(() => {
+      expect(container.querySelector(".MuiDataGrid-cell--editing")).toBeNull();
+    });
+
+    expect(
+      document.getElementById("message-id")?.textContent ?? ""
+    ).not.toMatch(/Not changed/);
+    expect(screen.getByText("No unsubmitted changes found...")).toBeDefined();
+  });
+
+  it("opens a list and a document as text that can be read back", async () => {
+    const { container } = render(
+      <DataTable {...typedProps({ ...TYPED_ROW })} />
+    );
+    enableEditing();
+    for (const [column, text] of [
+      ["tags", '["a","b,c"]'],
+      ["doc", '{"colour":"red","sizes":[1,2]}'],
+    ] as const) {
+      fireEvent.doubleClick(cell(container, '["1"]', column));
+      const input = await screen.findByDisplayValue(text);
+      // Nothing was typed, so nothing changes.
+      fireEvent.keyDown(input, { key: "Enter" });
+      await waitFor(() => {
+        expect(
+          container.querySelector(".MuiDataGrid-cell--editing")
+        ).toBeNull();
+      });
+    }
+    expect(screen.getByText("No unsubmitted changes found...")).toBeDefined();
+  });
+});
+
+describe("two databases with a table of the same name", () => {
+  it("keeps each database's changes to itself", async () => {
+    const first = baseProps(actorRows());
+    const second = { ...baseProps(actorRows()), dbIndex: 1 };
+    const { container, rerender } = render(<DataTable {...first} />);
+    enableEditing();
+    await editCell(container, '["1"]', "first_name", "PENNY");
+    tick(container, '["2"]');
+
+    rerender(<DataTable {...second} />);
+    // Editing has to be switched on again, as it does after a change of table.
+    expect(container.querySelector(".postgui-cell--editable")).toBeNull();
+    expect(screen.queryByText(/Unsubmitted changes are detected/)).toBeNull();
+    enableEditing();
+    expect(screen.getByText("No unsubmitted changes found...")).toBeDefined();
+    expect(container.querySelector(".postgui-row--deleting")).toBeNull();
+    submit();
+    expect(sent).toEqual([]);
+
+    // They were not thrown away either.
+    rerender(<DataTable {...first} />);
+    enableEditing();
+    expect(screen.getByText("first_name column changed")).toBeDefined();
+    expect(screen.getByText("Delete row")).toBeDefined();
+  });
+
+  it("a deletion that ends in one takes no row out of the other", async () => {
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    respond = (request) =>
+      request.method === "DELETE"
+        ? held.then(() => written(request))
+        : written(request);
+    const first = baseProps(actorRows());
+    const { container, rerender } = render(<DataTable {...first} />);
+    enableEditing();
+    tick(container, '["2"]');
+    submit();
+
+    rerender(
+      <DataTable
+        {...baseProps(actorRows())}
+        dbIndex={1}
+        token="the.other.token"
+        userName="somebody else"
+      />
+    );
+    release();
+    await waitFor(() => {
+      expect(sent.map((request) => request.method)).toEqual(["DELETE", "POST"]);
+    });
+    // The other database's session is no use in this one, and none of its business.
+    expect(sent[1]?.authorization).toBe("Bearer test.jwt.token");
+    expect(sent[1]?.body).toMatchObject({ user_name: "admin@postgui.local" });
+    await act(() => Promise.resolve());
+
+    expect(rowIds(container)).toEqual(['["1"]', '["2"]']);
   });
 });
 

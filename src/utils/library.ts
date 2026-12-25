@@ -143,8 +143,14 @@ export type ColumnDatatype =
  * `NewRow` needs to know whether to `Number()` a typed-in value before POSTing it, and
  * react-querybuilder's `Field` has nowhere to say so -- it describes how to *edit* a
  * value, not what the column holds.
+ *
+ * `holdsJson` is beside `datatype` and not one of its values because it changes nothing about
+ * filtering: a `json` or `jsonb` column is offered the text operators, as it always was.
  */
-export type QueryField = Field & { datatype: ColumnDatatype };
+export type QueryField = Field & {
+  datatype: ColumnDatatype;
+  holdsJson?: boolean;
+};
 
 /**
  * PostgREST's OpenAPI `type` (or a `config.json` override) -> a `ColumnDatatype`.
@@ -284,7 +290,8 @@ export function getQueryFields(
   const fields: Array<QueryField> = [];
   for (const column of columns) {
     const configuredType = getColumnConfig(dbIndex, table, column, "type");
-    const openApiType = definitions?.[table]?.properties[column]?.type ?? null;
+    const described = definitions?.[table]?.properties[column];
+    const openApiType = described?.type ?? null;
     const datatype = datatypeOf(configuredType ?? openApiType);
 
     const configuredOperators = getColumnConfig(
@@ -308,6 +315,9 @@ export function getQueryFields(
       name: column,
       label: getColumnConfig(dbIndex, table, column, "rename") ?? column,
       datatype,
+      ...(described?.format === "json" || described?.format === "jsonb"
+        ? { holdsJson: true }
+        : {}),
       // `regex` was pushed onto the string operator list when the database declared
       // `regexSupport`; same rule, one place instead of two.
       operators: operatorOptions(
