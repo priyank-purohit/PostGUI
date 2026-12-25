@@ -10,13 +10,14 @@
  * rows in memory, and a URL read the way PostgREST 16.3 reads one.
  */
 import {
+  act,
   fireEvent,
   render,
   screen,
   waitFor,
   within,
 } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import type { PrimaryKeyEntry, TableRow } from "../api/schemas";
@@ -882,6 +883,42 @@ describe("a row whose key the browser may not hold exactly", () => {
     expect(await editorOpens(container, '["9007199254740992"]~2', "name")).toBe(
       false
     );
+  });
+
+  describe("the message about it", () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    function doubleClickLockedRow(container: HTMLElement): void {
+      const cell = gridRow(container, '["9007199254740992"]').querySelector(
+        '[data-field="qty"]'
+      );
+      if (cell === null) {
+        throw new Error("the locked row has no qty cell");
+      }
+      fireEvent.doubleClick(cell);
+    }
+
+    function wait(ms: number): void {
+      act(() => {
+        vi.advanceTimersByTime(ms);
+      });
+    }
+
+    it("does not turn into another one while it fades out", () => {
+      const container = openParsed(neighbours);
+      doubleClickLockedRow(container);
+      wait(5000);
+
+      // Still in the document, fading. It read "Unknown error" from here on.
+      expect(message()).toMatch(/^This row cannot be edited or deleted here\./);
+      wait(1000);
+      expect(message()).toBeNull();
+    });
   });
 
   it("offers neither for deletion", () => {

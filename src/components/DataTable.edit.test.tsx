@@ -640,11 +640,7 @@ describe("the message about a rejected write", () => {
     });
   });
 
-  /**
-   * Pinned as it is, not as it should be: the first message's timer is never cancelled, so
-   * a second message loses whatever time had already run.
-   */
-  it("goes away early when an earlier message's five seconds end first", async () => {
+  it("stays its whole five seconds when an earlier message was still showing", async () => {
     const { container } = render(<DataTable {...baseProps(actorRows())} />);
     enableEditing();
     await editCell(container, '["1"]', "first_name", "A1");
@@ -655,7 +651,12 @@ describe("the message about a rejected write", () => {
 
     await vi.advanceTimersByTimeAsync(3000);
     submit();
-    await vi.advanceTimersByTimeAsync(3000);
+    // Past the end of the first message's time, and then past the fade that would follow.
+    // That timer used to be left running, and took the second message away with it.
+    await vi.advanceTimersByTimeAsync(2500);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(shown()?.textContent).toMatch(message);
+    await vi.advanceTimersByTimeAsync(2500);
     await waitFor(() => {
       expect(shown()).toBeNull();
     });

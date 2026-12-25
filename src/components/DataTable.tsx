@@ -966,7 +966,7 @@ function gridColumnsFor(
 /** Shared, so that an absent `columns` prop is not a new array on every render. */
 const NO_COLUMNS: string[] = [];
 
-const SNACKBAR_AT_REST = { visible: false, message: "Unknown error" };
+const NO_MESSAGE = { visible: false, message: "" };
 
 /**
  * The grid, the edit card, the download card, and the edits that have not been sent.
@@ -1031,7 +1031,7 @@ export default function DataTable(props: DataTableProps): React.ReactElement {
     latest.current = { refreshRows, userName, writeToken };
   });
 
-  const [snackBar, setSnackBar] = useState(SNACKBAR_AT_REST);
+  const [snackBar, setSnackBar] = useState(NO_MESSAGE);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(
     () => () => {
@@ -1040,12 +1040,21 @@ export default function DataTable(props: DataTableProps): React.ReactElement {
     []
   );
 
-  /** Shows a message for `ms`, then puts the snackbar back to its resting state. */
+  /** Hides the message. Also for the Snackbar's close button. */
+  const handleRequestClose = (): void => {
+    setSnackBar((current) => ({ ...current, visible: false }));
+  };
+
+  /**
+   * Shows a message for `ms`, then hides it.
+   *
+   * The text is left as it was, because it can still be read while the snackbar fades out.
+   * An earlier message's timer is stopped, or it would take this one away early.
+   */
   const flash = (message: string, ms = 5000): void => {
+    clearTimeout(timer.current);
     setSnackBar({ visible: true, message });
-    timer.current = setTimeout(() => {
-      setSnackBar(SNACKBAR_AT_REST);
-    }, ms);
+    timer.current = setTimeout(handleRequestClose, ms);
   };
 
   /** The grid's row id. See `keyRows`. */
@@ -1460,11 +1469,6 @@ export default function DataTable(props: DataTableProps): React.ReactElement {
       newValue,
     });
     return previous;
-  };
-
-  /** For the Snackbar close button. */
-  const handleRequestClose = (): void => {
-    setSnackBar((current) => ({ ...current, visible: false }));
   };
 
   const markedForDeletion = new Set<GridRowId>(
