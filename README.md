@@ -195,6 +195,7 @@ Links shared from version 1 still work, and the saved query history is carried o
 1. Run `/scripts/CREATE FUNCTION.sql` on your database again. It only replaces the two functions.
    **Do not run `CREATE TABLE change_log.sql` again: it deletes the existing change log.**
 1. Upgrade PostgREST if yours is older. Its own release notes list what changes in its configuration.
+1. Look at `db-anon-role` in PostgREST's `db.conf`. If it is your own database user, [change it](#anon-role): anyone who can reach PostgREST can change your data.
 1. Install Node.js and [pnpm](https://pnpm.io/installation), delete `node_modules` and `package-lock.json`, then run `pnpm install` and `pnpm build`. Or build the [Docker image](#docker-image), which needs neither.
 1. Point your web server at `dist/`, and make it answer unknown paths with `index.html`.
 1. Open the application and check that your databases are listed. Then open a table, refresh the page, and check the operators of any column you customized.
@@ -248,7 +249,15 @@ These are in the `/scripts/` directory. Run them in this order:
 1. `CREATE FUNCTION.sql`: the functions that list foreign and primary keys.
 1. `CREATE ROLE.sql`: the read and edit roles. Replace the database name placeholders first.
 1. `CREATE TABLE change_log.sql`: the record of edits. **It deletes any change log that is already there.**
-1. `Authentication.sql`: the login system. Change the secret, emails and passwords in it first.
+1. `Authentication.sql`: the login system, and the roles PostgREST uses. Change the secret, emails and passwords in it first.
+
+Visitors who have not logged in cannot read anything yet. To let them read your tables, run this too, and again whenever you add a table:
+
+```sql
+GRANT SELECT ON ALL TABLES IN SCHEMA public TO anon;
+-- The change log holds the email addresses of the people who made the edits.
+REVOKE ALL ON TABLE change_log FROM anon;
+```
 
 
 ### PostgREST Setup:
@@ -256,20 +265,34 @@ These are in the `/scripts/` directory. Run them in this order:
 1. Create a configuration file named `db.conf` in the same folder as the PostgREST binary.
 1. `db.conf` file should contain the following:
       ```
-           db-uri = "postgres://DB_USER:DB_USER_PASS@localhost:5432/DB_NAME"
+           db-uri = "postgres://authenticator:AUTHENTICATOR_PASSWORD@localhost:5432/DB_NAME"
            db-schemas = "public"
-           db-anon-role = "DB_USER"
+           db-anon-role = "anon"
            db-pool = 10
            server-host = "*4"
            server-port = 3001
-           # Only for logging in: the same secret as in Authentication.sql, 32 characters or more
+           # The same secret as in Authentication.sql, 32 characters or more
            jwt-secret = "YOUR_SECRET"
       ```
    1. This configuration file can be further customized as described in the original docs: https://docs.postgrest.org/en/stable/references/configuration.html.
-1. Be sure to replace DB_NAME, DB_USER, DB_USER_PASS in the above configuration file.
+1. Be sure to replace AUTHENTICATOR_PASSWORD, DB_NAME and YOUR_SECRET in the above configuration file. Leave `authenticator` and `anon` as they are: `Authentication.sql` created them.
 1. Using a command line tool, navigate to the folder containing the PostgREST binary and config file.
 1. Run the PostgREST tool: `./postgrest ./db.conf` (`postgrest.exe` on Windows).
 1. Open http://localhost:3001 in a browser. You should see a description of your database, in JSON.
+
+<a name="anon-role"></a>
+#### If `db-anon-role` Is Your Own Database User
+
+Earlier versions of this guide said to set it up that way. **It lets anyone who can reach PostgREST change your data without logging in.** It can also make PostGUI refuse a correct password, with the message "permission denied for schema basic_auth". To fix it:
+
+1. Choose a password, and run this on your database:
+
+   ```sql
+   ALTER ROLE authenticator LOGIN PASSWORD 'CHANGE_THIS_PASSWORD';
+   GRANT readuser, edituser TO authenticator;
+   ```
+1. Change `db-uri` and `db-anon-role` in `db.conf` to the ones above, and restart PostgREST.
+1. Visitors who have not logged in can no longer read your tables. If they should, run the statements at the end of [Run the Scripts](#run-the-scripts).
 
 <a name="postgui-setup"></a>
 ### PostGUI Setup:
@@ -441,6 +464,7 @@ Before deploying the framework on a web server, consider the following items to 
 1. Authentication System
    1. Be sure to enable HTTPS first.
    1. Execute the scripts in the `/scripts/` directory to create an authentication system schema in the database.
+   1. Check that `db-anon-role` in PostgREST's `db.conf` is `anon`, and [not your own database user](#anon-role).
    1. Insert new emails and passwords for more users.
    1. Fine tune authentication control to suit your data.
 
