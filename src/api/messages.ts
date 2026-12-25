@@ -124,7 +124,7 @@ export type WriteMiss =
   | { kind: "none" }
   /** PostgREST refused it for matching more than one row (`PGRST124`). Nothing was written. */
   | { kind: "refused" }
-  /** These rows were written, and they are not the one row that was picked. */
+  /** These rows were written, and they are not the one row that was picked, or not only it. */
   | { kind: "others"; rows: string[] };
 
 /** How many rows a sentence names before it counts the rest. */
@@ -154,13 +154,15 @@ export function describeWriteMiss(
       return `Nothing was ${done}: the database refused, because this would have reached more than one row and it was meant for the one where ${where}.`;
 
     case "others": {
+      // What was seen, and no more. One row with another key is usually another row, and
+      // could be the right one after a trigger rewrote its key.
       const [only] = miss.rows;
       if (miss.rows.length === 1 && only !== undefined) {
-        return `The wrong row was ${done}. This was meant for the row where ${where}, and the database ${done} the one where ${only}.`;
+        return `The database ${done} a row with a different key. This was meant for the row where ${where}, and the row it ${done} is the one where ${only}.`;
       }
       const named = miss.rows.slice(0, ROWS_NAMED).join("; ");
       const rest = miss.rows.length - ROWS_NAMED;
-      return `The wrong rows were ${done}. This was meant for the one row where ${where}, and the database ${done} ${String(miss.rows.length)}: ${named}${rest > 0 ? `; and ${String(rest)} more` : ""}.`;
+      return `The database ${done} ${String(miss.rows.length)} rows, and this was meant for one, the row where ${where}. It ${done}: ${named}${rest > 0 ? `; and ${String(rest)} more` : ""}.`;
     }
   }
 }

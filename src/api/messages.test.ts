@@ -149,15 +149,16 @@ describe("a write that did not do what was asked", () => {
     expect(
       describeWriteMiss("change", where, { kind: "others", rows })
     ).toContain(
-      "changed 7: id = 1; id = 2; id = 3; id = 4; id = 5; and 2 more."
+      "It changed: id = 1; id = 2; id = 3; id = 4; id = 5; and 2 more."
     );
   });
 
   it("names the rows that were written instead", () => {
-    expect(sentences[4]).toContain("The wrong row was changed");
-    expect(sentences[4]).toContain("code = A B");
+    expect(sentences[4]).toContain("changed a row with a different key");
+    expect(sentences[4]).toContain("the one where code = A B");
+    expect(sentences[6]).toContain("deleted 2 rows");
     expect(sentences[6]).toContain(
-      "deleted 2: grp = A and line = 1; grp = A and line = 2"
+      "It deleted: grp = A and line = 1; grp = A and line = 2."
     );
   });
 });

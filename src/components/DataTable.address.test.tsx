@@ -17,10 +17,19 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { z } from "zod";
 
 import type { PrimaryKeyEntry, TableRow } from "../api/schemas";
 import { writeRows } from "../testUtils/postgrest";
 import DataTable, { type DataTableProps } from "./DataTable";
+
+const auditRowSchema = z.object({
+  column_changed: z.string(),
+  old_value: z.string(),
+  new_value: z.string(),
+  primary_key_of_changed_row: z.string(),
+  notes: z.string(),
+});
 
 const KEYS: PrimaryKeyEntry[] = [
   { table: "part", primary_keys: ["code"] },
@@ -40,11 +49,17 @@ const originalFetch = globalThis.fetch;
 let database: Record<string, TableRow[]>;
 let sent: Sent[];
 let refreshed: number;
+/** Whether the server refuses a write that matches two rows, as PostgREST 12.2 and later do. */
+let maxAffected: boolean;
+/** Answers a PATCH or a DELETE in the database's place, when a test sets it. */
+let instead: ((request: Sent) => Response) | null;
 
 beforeEach(() => {
   database = {};
   sent = [];
   refreshed = 0;
+  maxAffected = true;
+  instead = null;
   globalThis.fetch = (input, init) => {
     const request: Sent = {
       method: init?.method ?? "GET",
@@ -56,7 +71,9 @@ beforeEach(() => {
     return Promise.resolve(
       request.method === "POST"
         ? new Response("[]", { status: 201 })
-        : writeRows(database, request)
+        : instead !== null
+          ? instead(request)
+          : writeRows(database, request, { maxAffected })
     );
   };
 });
@@ -65,14 +82,19 @@ afterEach(() => {
   globalThis.fetch = originalFetch;
 });
 
-/** Opens `table` with every row the database holds for it, read as a GET would read them. */
-function open(table: string): HTMLElement {
-  const stored = database[table] ?? [];
+/**
+ * Opens `table` with the rows the database holds for it, read as a GET would read them.
+ * `shown` is for a grid that was read before the database changed, or that shows only some.
+ */
+function open(
+  table: string,
+  shown: TableRow[] = database[table] ?? []
+): HTMLElement {
   const props: DataTableProps = {
     dbIndex: 0,
     table,
-    columns: Object.keys(stored[0] ?? {}),
-    data: stored.map((row) => ({ ...row })),
+    columns: Object.keys(shown[0] ?? {}),
+    data: shown.map((row) => ({ ...row })),
     url: `http://localhost:3001/${table}?limit=25`,
     dbPkInfo: KEYS,
     isLoggedIn: true,
@@ -136,6 +158,21 @@ async function submit(): Promise<void> {
   await waitFor(() => {
     expect(refreshed).toBe(1);
   });
+}
+
+/** The audit rows that were written, as `column: old -> new @ key (notes)`. */
+function audited(): string[] {
+  return sent
+    .filter((request) => request.url.endsWith("/change_log"))
+    .map(({ body }) => {
+      const row = auditRowSchema.parse(body);
+      return `${row.column_changed}: ${row.old_value} -> ${row.new_value} @ ${row.primary_key_of_changed_row}${row.notes === "" ? "" : ` (${row.notes})`}`;
+    });
+}
+
+/** The snackbar's text, or null when it is not showing. */
+function message(): string | null {
+  return document.getElementById("message-id")?.textContent ?? null;
 }
 
 /**
@@ -278,5 +315,233 @@ describe("a table whose name ends the URL", () => {
         row.name === "picked" ? { ...row, qty: 999 } : row
       )
     );
+  });
+});
+
+/**
+ * PostgREST answers a PATCH or a DELETE with the rows it wrote, and answers 200 whether
+ * that is the row that was meant, another, several or none. Nothing read the answer.
+ */
+describe("a write that changed no row", () => {
+  const before = (): TableRow[] => [
+    { code: "K1", name: "picked", qty: 10 },
+    { code: "K2", name: "bystander", qty: 20 },
+  ];
+
+  /** The grid was read while K1 was there. Somebody has deleted it since. */
+  function openAfterK1WasDeleted(): HTMLElement {
+    database.part = before().slice(1);
+    return open("part", before());
+  }
+
+  it("says that an edit changed nothing, keeps it listed, and writes no audit row", async () => {
+    const container = openAfterK1WasDeleted();
+    await edit(container, '["K1"]', "qty", "999");
+    await submit();
+
+    expect(message()).toBe(
+      "Nothing was changed: the database reported no row changed where code = K1. The row may have been changed or removed since it was read, or the database may not allow this."
+    );
+    expect(screen.getByText("qty column changed")).toBeDefined();
+    expect(screen.getByText("Not done as asked")).toBeDefined();
+    expect(audited()).toEqual([]);
+    expect(database.part).toEqual(before().slice(1));
+  });
+
+  it("says that a delete removed nothing, keeps the row, and writes no audit row", async () => {
+    const container = openAfterK1WasDeleted();
+    markForDeletion(container, '["K1"]');
+    await submit();
+
+    expect(message()).toMatch(
+      /^Nothing was deleted: the database reported no row deleted where code = K1\./
+    );
+    expect(gridRow(container, '["K1"]')).toBeDefined();
+    expect(screen.getByText("Delete row")).toBeDefined();
+    expect(screen.getByText("Not done as asked")).toBeDefined();
+    expect(audited()).toEqual([]);
+  });
+
+  it("can be sent again, and is cleared when it lands", async () => {
+    const container = openAfterK1WasDeleted();
+    await edit(container, '["K1"]', "qty", "999");
+    await submit();
+    expect(screen.getByText("Not done as asked")).toBeDefined();
+
+    // The row is back.
+    database.part = before();
+    refreshed = 0;
+    await submit();
+
+    expect(screen.queryByText("qty column changed")).toBeNull();
+    expect(screen.queryByText("Not done as asked")).toBeNull();
+    expect(database.part[0]).toEqual({
+      code: "K1",
+      name: "picked",
+      qty: 999,
+    });
+    expect(audited()).toEqual(['qty: 10 -> 999 @ {"code":"K1"}']);
+  });
+});
+
+describe("a write that the database did as asked", () => {
+  it("is not doubted when the column edited is the key itself", async () => {
+    database.part = [{ code: "K1", name: "picked", qty: 10 }];
+    const container = open("part");
+    await edit(container, '["K1"]', "code", "K9");
+    await submit();
+
+    expect(message()).toBeNull();
+    expect(screen.queryByText("code column changed")).toBeNull();
+    expect(database.part).toEqual([{ code: "K9", name: "picked", qty: 10 }]);
+    expect(audited()).toEqual(['code: K1 -> K9 @ {"code":"K1"}']);
+  });
+
+  it("nor when the database spells the new key its own way", async () => {
+    database.part = [{ code: "K1", name: "picked", qty: 10 }];
+    instead = () =>
+      new Response(JSON.stringify([{ code: "k9  ", name: "picked", qty: 10 }]));
+    const container = open("part");
+    await edit(container, '["K1"]', "code", "K9");
+    await submit();
+
+    expect(message()).toBeNull();
+    expect(screen.queryByText("Not done as asked")).toBeNull();
+    expect(audited()).toHaveLength(1);
+  });
+
+  it("nor when one column of a two-column key is edited", async () => {
+    database.pair = [
+      { grp: "A", line: 1, name: "picked" },
+      { grp: "A", line: 2, name: "bystander" },
+    ];
+    const container = open("pair");
+    await edit(container, '["A","1"]', "grp", "B");
+    await submit();
+
+    expect(message()).toBeNull();
+    expect(database.pair).toEqual([
+      { grp: "B", line: 1, name: "picked" },
+      { grp: "A", line: 2, name: "bystander" },
+    ]);
+  });
+
+  it("nor when the answer does not carry the key", async () => {
+    database.part = [{ code: "K1", name: "picked", qty: 10 }];
+    instead = () => new Response(JSON.stringify([{ qty: 999 }]));
+    const container = open("part");
+    await edit(container, '["K1"]', "qty", "999");
+    await submit();
+
+    expect(message()).toBeNull();
+    expect(audited()).toEqual(['qty: 10 -> 999 @ {"code":"K1"}']);
+  });
+});
+
+describe("a write that would have reached more than one row", () => {
+  /** A table whose reported key is not unique. Only the first of the two rows is on screen. */
+  const twins = (): TableRow[] => [
+    { code: "DUP", name: "picked", qty: 10 },
+    { code: "DUP", name: "twin", qty: 20 },
+  ];
+
+  it("asks the server to refuse it", async () => {
+    database.part = twins();
+    const container = open("part", twins().slice(0, 1));
+    await edit(container, '["DUP"]', "qty", "999");
+    await submit();
+
+    expect(sent[0]?.prefer).toBe(
+      "return=representation, handling=strict, max-affected=1"
+    );
+  });
+
+  it("says so when the server refused, and nothing has changed", async () => {
+    database.part = twins();
+    const container = open("part", twins().slice(0, 1));
+    await edit(container, '["DUP"]', "qty", "999");
+    await submit();
+
+    expect(message()).toBe(
+      "Nothing was changed: the database refused, because this would have reached more than one row and it was meant for the one where code = DUP."
+    );
+    expect(screen.getByText("Not done as asked")).toBeDefined();
+    expect(database.part).toEqual(twins());
+    expect(audited()).toEqual([]);
+  });
+
+  it("says which rows were changed when the server is too old to refuse, and records each", async () => {
+    maxAffected = false;
+    database.pair = [
+      { grp: "A", line: 1, name: "picked" },
+      { grp: "A", line: 2, name: "other" },
+    ];
+    // What reached the server is not what was sent: something on the way cut the address
+    // short, as this application used to do by itself.
+    instead = (request) =>
+      writeRows(
+        database,
+        { ...request, url: "http://localhost:3001/pair?and=(grp.eq.A)" },
+        { maxAffected }
+      );
+    const container = open("pair");
+    await edit(container, '["A","1"]', "name", "renamed");
+    await submit();
+
+    expect(message()).toBe(
+      "The database changed 2 rows, and this was meant for one, the row where grp = A and line = 1. It changed: grp = A and line = 1; grp = A and line = 2."
+    );
+    expect(screen.getByText("name column changed")).toBeDefined();
+    expect(audited()).toEqual([
+      'name: picked -> renamed @ {"grp":"A","line":1}',
+      'name: unknown -> renamed @ {"grp":"A","line":2} (Not the row picked, which was the one where grp = A and line = 1.)',
+    ]);
+  });
+
+  it("says which rows were deleted when the server is too old to refuse, and records each", async () => {
+    maxAffected = false;
+    database.pair = [
+      { grp: "A", line: 1, name: "picked" },
+      { grp: "A", line: 2, name: "other" },
+    ];
+    instead = (request) =>
+      writeRows(
+        database,
+        { ...request, url: "http://localhost:3001/pair?and=(grp.eq.A)" },
+        { maxAffected }
+      );
+    const container = open("pair");
+    markForDeletion(container, '["A","1"]');
+    await submit();
+
+    expect(message()).toMatch(/^The database deleted 2 rows/);
+    expect(audited()).toEqual([
+      'ROW_DELETE: {"grp":"A","line":1,"name":"picked"} -> {} @ {"grp":"A","line":1} (ROW DELETED.)',
+      'ROW_DELETE: {"grp":"A","line":2,"name":"other"} -> {} @ {"grp":"A","line":2} (ROW DELETED. Not the row picked, which was the one where grp = A and line = 1.)',
+    ]);
+  });
+});
+
+describe("a write that reached one row with another key", () => {
+  it("names the row that was changed, in the message and in the change log", async () => {
+    database.part = [
+      { code: "A B", name: "neighbour", qty: 5 },
+      { code: "A+B", name: "picked", qty: 10 },
+    ];
+    // A proxy that decodes the address once more than it should.
+    instead = (request) =>
+      writeRows(database, { ...request, url: decodeURIComponent(request.url) });
+    const container = open("part");
+    await edit(container, '["A+B"]', "qty", "999");
+    await submit();
+
+    expect(message()).toBe(
+      "The database changed a row with a different key. This was meant for the row where code = A+B, and the row it changed is the one where code = A B."
+    );
+    expect(screen.getByText("qty column changed")).toBeDefined();
+    expect(screen.getByText("Not done as asked")).toBeDefined();
+    expect(audited()).toEqual([
+      'qty: unknown -> 999 @ {"code":"A B"} (Not the row picked, which was the one where code = A+B.)',
+    ]);
   });
 });

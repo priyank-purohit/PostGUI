@@ -19,6 +19,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { TableRow } from "../api/schemas";
+import { writeRows } from "../testUtils/postgrest";
 import DataTable, { type DataTableProps } from "./DataTable";
 
 // `configModel.ts` reads this global once, when it is imported, so it has to be set first.
@@ -49,16 +50,24 @@ beforeEach(() => {
   const held = new Promise<void>((resolve) => {
     release = resolve;
   });
+  // What the server holds. A write answers with the rows it wrote, as PostgREST does.
+  const database: Record<string, TableRow[]> = {
+    actor: [
+      { actor_id: 1, first_name: "PENELOPE" },
+      { actor_id: 2, first_name: "NICK" },
+    ],
+  };
   globalThis.fetch = async (input, init) => {
     const url = typeof input === "string" ? input : new Request(input).url;
     const body: unknown =
       typeof init?.body === "string" ? JSON.parse(init.body) : null;
     const method = init?.method ?? "GET";
     sent.push({ method, url, body });
-    if (method !== "POST") {
-      await held;
+    if (method === "POST") {
+      return new Response("[]");
     }
-    return new Response("[]");
+    await held;
+    return writeRows(database, { method, url, body, prefer: null });
   };
 });
 

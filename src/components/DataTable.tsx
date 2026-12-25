@@ -23,7 +23,11 @@ import {
   failureOf,
   type PostgrestErrorBody,
 } from "../api/errors";
-import { describeFailure } from "../api/messages";
+import {
+  describeFailure,
+  describeWriteMiss,
+  type WriteMiss,
+} from "../api/messages";
 import type { JsonValue, PrimaryKeyEntry, TableRow } from "../api/schemas";
 import * as lib from "../utils/library";
 import type { QueryField } from "../utils/library";
@@ -64,6 +68,11 @@ export interface PendingChange {
   delete?: boolean;
   error?: boolean;
   errorResp?: PostgrestErrorBody | null;
+  /**
+   * Why the change was not made, when no error body says it: the database answered 200 and
+   * had changed no row, or not the one this names.
+   */
+  errorText?: string | null;
 }
 
 /** column -> row id -> change. `DELETE_COLUMN` holds the row deletions. */
@@ -349,6 +358,63 @@ function rowUrl(
   return `${databaseUrl}/${encodeURIComponent(table)}?${filter}`;
 }
 
+/** `actor_id = 1 and film_id = 2` -- a row's key, for a person. */
+export function keyText(primaryKey: Record<string, JsonValue>): string {
+  return Object.entries(primaryKey)
+    .map(([column, value]) => `${column} = ${asText(value)}`)
+    .join(" and ");
+}
+
+/**
+ * True when `row` is the row `key` names.
+ *
+ * `edited` is the column a PATCH has just written, when that column is part of the key: the
+ * row comes back with the new value there, and the database may have spelled it its own way.
+ * A column the answer does not carry is not held against it.
+ */
+function hasKey(
+  row: TableRow,
+  key: Record<string, JsonValue>,
+  edited: string | null
+): boolean {
+  return Object.entries(key).every(
+    ([column, value]) =>
+      column === edited ||
+      row[column] === undefined ||
+      asText(row[column]) === asText(value)
+  );
+}
+
+/**
+ * What a write meant for one row did instead, or `null` when it did what was asked.
+ *
+ * PostgREST answers a PATCH or a DELETE with the rows it wrote, and answers 200 whether
+ * that is the row that was meant, another, several or none. Nothing read the answer before,
+ * so every one of those was shown, and written to the change log, as the change asked for.
+ */
+function missOf(
+  answered: TableRow[],
+  key: Record<string, JsonValue>,
+  edited: string | null
+): WriteMiss | null {
+  const [only] = answered;
+  if (only === undefined) {
+    return { kind: "none" };
+  }
+  if (answered.length === 1 && hasKey(only, key, edited)) {
+    return null;
+  }
+  return {
+    kind: "others",
+    rows: answered.map((row) => keyText(primaryKeyOf(row, Object.keys(key)))),
+  };
+}
+
+/** True for PostgREST's refusal of a write that matched more than one row. */
+function reachedSeveralRows(failure: ApiFailure | null): boolean {
+  return failure?.kind === "http" && failure.body?.code === "PGRST124";
+}
+
 /**
  * Puts a change's original value back into the row it came from, and says whether it did.
  *
@@ -426,6 +492,7 @@ type GridAction =
       column: string;
       rowId: string;
       errorResp: PostgrestErrorBody | null;
+      errorText: string | null;
     };
 
 function rowsFrom({
@@ -596,7 +663,7 @@ function gridReducer(state: GridState, action: GridAction): GridState {
       };
 
     case "changeRejected": {
-      const { table, column, rowId, errorResp } = action;
+      const { table, column, rowId, errorResp, errorText } = action;
       const change = changeAt(state.changes, table, column, rowId);
       return change === undefined
         ? state
@@ -606,6 +673,7 @@ function gridReducer(state: GridState, action: GridAction): GridState {
               ...change,
               error: true,
               errorResp,
+              errorText,
             }),
           };
     }
@@ -845,6 +913,77 @@ export default function DataTable(props: DataTableProps): React.ReactElement {
     );
   };
 
+  /**
+   * A write that was sent and did not do what was asked. The change stays in the card,
+   * marked, with the reason beside it.
+   */
+  const writeFailed = (
+    column: string,
+    rowId: string,
+    message: string,
+    errorResp: PostgrestErrorBody | null,
+    errorText: string | null
+  ): void => {
+    dispatch({
+      type: "changeRejected",
+      table,
+      column,
+      rowId,
+      errorResp,
+      errorText,
+    });
+    flash(message);
+  };
+
+  /**
+   * A write that the server refused or that never reached it.
+   *
+   * `PGRST124` is the refusal `patchRow` and `deleteRow` ask for: the filter matched more
+   * than one row, and nothing was written.
+   */
+  const writeRefused = (
+    action: "change" | "delete",
+    column: string,
+    rowId: string,
+    primaryKey: Record<string, JsonValue>,
+    error: unknown
+  ): void => {
+    const failure = failureOf(error);
+    if (reachedSeveralRows(failure)) {
+      const message = describeWriteMiss(action, keyText(primaryKey), {
+        kind: "refused",
+      });
+      writeFailed(column, rowId, message, null, message);
+      return;
+    }
+    writeFailed(
+      column,
+      rowId,
+      failure !== null
+        ? describeFailure(failure, "rows")
+        : action === "delete"
+          ? "Row delete request failed."
+          : "Database update failed.",
+      failure === null ? null : errorBodyOf(failure),
+      null
+    );
+  };
+
+  /**
+   * Records rows that a write changed and was not meant for.
+   *
+   * They did change, so the log says so, under their own keys. The value such a row held
+   * before is not known: the answer carries the row as it is now.
+   */
+  const auditOthers = (
+    answered: TableRow[],
+    primaryKey: Record<string, JsonValue>,
+    entry: (row: TableRow, picked: boolean) => Promise<void>
+  ): Promise<unknown> =>
+    Promise.all(
+      answered.map((row) => entry(row, hasKey(row, primaryKey, null)))
+    );
+
   const submitPatch = (
     url: string,
     columnChanged: string,
@@ -853,8 +992,31 @@ export default function DataTable(props: DataTableProps): React.ReactElement {
     oldValue: JsonValue | undefined,
     newValue: JsonInput
   ): Promise<unknown> => {
+    const where = keyText(primaryKey);
+    const edited = columnChanged in primaryKey ? columnChanged : null;
+
     return patchRow(url, { [columnChanged]: newValue }, { token: writeToken })
-      .then(() => {
+      .then((answered) => {
+        const miss = missOf(answered, primaryKey, edited);
+        const changeTimeStamp = new Date(Date.now()).toISOString();
+        if (miss !== null) {
+          const message = describeWriteMiss("change", where, miss);
+          writeFailed(columnChanged, keyChanged, message, null, message);
+          return auditOthers(answered, primaryKey, (row, picked) =>
+            postReqToChangeLog(
+              dbIndex,
+              changeTimeStamp,
+              table,
+              primaryKeyOf(row, Object.keys(primaryKey)),
+              columnChanged,
+              picked ? oldValue : "unknown",
+              row[columnChanged],
+              picked
+                ? ""
+                : `Not the row picked, which was the one where ${where}.`
+            )
+          );
+        }
         // Nothing to restore: the new value is the truth now.
         dispatch({
           type: "changeRemoved",
@@ -865,7 +1027,7 @@ export default function DataTable(props: DataTableProps): React.ReactElement {
         });
         return postReqToChangeLog(
           dbIndex,
-          new Date(Date.now()).toISOString(),
+          changeTimeStamp,
           table,
           primaryKey,
           columnChanged,
@@ -875,20 +1037,8 @@ export default function DataTable(props: DataTableProps): React.ReactElement {
         );
       })
       .catch((error: unknown) => {
-        const failure = failureOf(error);
         console.error(`PATCH ERROR RESP:${String(error)}`);
-        dispatch({
-          type: "changeRejected",
-          table,
-          column: columnChanged,
-          rowId: keyChanged,
-          errorResp: failure === null ? null : errorBodyOf(failure),
-        });
-        flash(
-          failure !== null
-            ? describeFailure(failure, "rows")
-            : "Database update failed."
-        );
+        writeRefused("change", columnChanged, keyChanged, primaryKey, error);
       });
   };
 
@@ -898,14 +1048,36 @@ export default function DataTable(props: DataTableProps): React.ReactElement {
     change: PendingChange
   ): Promise<unknown> => {
     const deletedRow = rows.find((row) => rowIds.get(row) === keyChanged);
+    const { primaryKey } = change;
+    const where = keyText(primaryKey);
 
     return deleteRow(url, { token: writeToken })
-      .then(() =>
-        postReqToChangeLog(
+      .then((answered) => {
+        const miss = missOf(answered, primaryKey, null);
+        const changeTimeStamp = new Date(Date.now()).toISOString();
+        if (miss !== null) {
+          const message = describeWriteMiss("delete", where, miss);
+          writeFailed(DELETE_COLUMN, keyChanged, message, null, message);
+          return auditOthers(answered, primaryKey, (row, picked) =>
+            postReqToChangeLog(
+              dbIndex,
+              changeTimeStamp,
+              table,
+              primaryKeyOf(row, Object.keys(primaryKey)),
+              "ROW_DELETE",
+              JSON.stringify(row),
+              "{}",
+              picked
+                ? "ROW DELETED."
+                : `ROW DELETED. Not the row picked, which was the one where ${where}.`
+            )
+          );
+        }
+        return postReqToChangeLog(
           dbIndex,
-          new Date(Date.now()).toISOString(),
+          changeTimeStamp,
           table,
-          change.primaryKey,
+          primaryKey,
           "ROW_DELETE",
           deletedRow === undefined
             ? "Error finding old row..."
@@ -914,23 +1086,11 @@ export default function DataTable(props: DataTableProps): React.ReactElement {
           "ROW DELETED."
         ).then(() => {
           dispatch({ type: "rowDeleted", table, rowId: keyChanged });
-        })
-      )
-      .catch((error: unknown) => {
-        const failure = failureOf(error);
-        console.error(`ERROR RESP: ${String(error)}`);
-        dispatch({
-          type: "changeRejected",
-          table,
-          column: DELETE_COLUMN,
-          rowId: keyChanged,
-          errorResp: failure === null ? null : errorBodyOf(failure),
         });
-        flash(
-          failure !== null
-            ? describeFailure(failure, "rows")
-            : "Row delete request failed."
-        );
+      })
+      .catch((error: unknown) => {
+        console.error(`ERROR RESP: ${String(error)}`);
+        writeRefused("delete", DELETE_COLUMN, keyChanged, primaryKey, error);
       });
   };
 

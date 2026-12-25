@@ -19,7 +19,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { TableRow } from "../api/schemas";
-import { PRIMARY_KEYS } from "../testUtils/postgrest";
+import { PRIMARY_KEYS, writeRows } from "../testUtils/postgrest";
 import DataTable, { type DataTableProps } from "./DataTable";
 
 /** Fresh objects per test: the component edits rows in place. */
@@ -55,15 +55,21 @@ let restoreFetch: typeof globalThis.fetch;
 let sent: Sent[];
 /** What the next write answers with. */
 let respond: (request: Sent) => Response | Promise<Response>;
+/** The rows the server holds. A PATCH or a DELETE answers with the ones it wrote. */
+let database: Record<string, TableRow[]>;
+
+/** The server's answer when nothing is in its way. An audit row is answered with `[]`. */
+function written(request: Sent): Response {
+  return request.method === "POST"
+    ? new Response("[]", { status: 200 })
+    : writeRows(database, { ...request, prefer: null });
+}
 
 beforeEach(() => {
   restoreFetch = globalThis.fetch;
   sent = [];
-  respond = () =>
-    new Response("[]", {
-      status: 200,
-      headers: { "Content-Type": "application/json" },
-    });
+  database = { actor: actorRows() };
+  respond = written;
   globalThis.fetch = (input, init) => {
     const url =
       typeof input === "string"
@@ -441,7 +447,7 @@ describe("submitting", () => {
             JSON.stringify({ code: "23514", message: "check violated" }),
             { status: 400, headers: { "Content-Type": "application/json" } }
           )
-        : new Response("[]", { status: 200 });
+        : written(request);
     let refreshed = 0;
     const { container } = render(
       <DataTable
@@ -536,13 +542,13 @@ describe("props that change while a write is in flight", () => {
   /** Holds the PATCH until the returned function is called. */
   function holdPatch(): () => void {
     let release = (): void => undefined;
-    const held = new Promise<Response>((resolve) => {
-      release = () => {
-        resolve(new Response("[]", { status: 200 }));
-      };
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
     });
     respond = (request) =>
-      request.method === "PATCH" ? held : new Response("[]", { status: 200 });
+      request.method === "PATCH"
+        ? held.then(() => written(request))
+        : written(request);
     return () => {
       release();
     };
@@ -607,7 +613,7 @@ describe("the message about a rejected write", () => {
         ? new Response(JSON.stringify({ message: "check violated" }), {
             status: 400,
           })
-        : new Response("[]", { status: 200 });
+        : written(request);
   });
 
   afterEach(() => {

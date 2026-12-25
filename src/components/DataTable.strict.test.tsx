@@ -10,7 +10,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { StrictMode } from "react";
 import { afterEach, beforeEach, expect, it } from "vitest";
 
-import { PRIMARY_KEYS } from "../testUtils/postgrest";
+import { PRIMARY_KEYS, writeRows } from "../testUtils/postgrest";
 import DataTable from "./DataTable";
 
 const originalFetch = globalThis.fetch;
@@ -20,10 +20,19 @@ let refreshed: number;
 beforeEach(() => {
   sent = [];
   refreshed = 0;
+  // The row the server holds. A write answers with it, as PostgREST does.
+  const database = {
+    actor: [{ actor_id: 1, first_name: "PENELOPE", last_name: "GUINESS" }],
+  };
   globalThis.fetch = (input, init) => {
     const url = typeof input === "string" ? input : new Request(input).url;
-    sent.push(`${init?.method ?? "GET"} ${new URL(url).pathname}`);
-    return Promise.resolve(new Response("[]"));
+    const method = init?.method ?? "GET";
+    sent.push(`${method} ${new URL(url).pathname}`);
+    return Promise.resolve(
+      method === "POST"
+        ? new Response("[]")
+        : writeRows(database, { method, url, body: null, prefer: null })
+    );
   };
 });
 

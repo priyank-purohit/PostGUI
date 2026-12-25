@@ -1,14 +1,18 @@
 /**
  * A write that the database accepts and does not apply.
  *
- * `DataTable` takes a row out of the grid as soon as its DELETE succeeds, and then asks
- * `RightPane` to read the rows again. A row-level security policy or a trigger can answer
- * 200 having deleted nothing, and then the second read is the only thing that says so.
+ * A row-level security policy or a trigger can answer a DELETE with 200 having deleted
+ * nothing. PostgREST says so in the answer, which lists no row, and `DataTable` reads it:
+ * the row stays, the user is told, and no audit row is written. Until that answer was read
+ * the row was taken out of the grid and the deletion was written to the change log.
  *
- * Its answer is identical to the first, and the grid has to act on it anyway. It can,
- * because `queryRows` resolves with the rows it has just parsed. TanStack Query does swap an
- * identical answer for the array it already holds, but only in its cache: a pane that read
- * the rows from there would hand the grid nothing new, and the row would stay hidden.
+ * The second test is the other half. `DataTable` takes a row out of the grid when the
+ * answer says it was deleted, and then asks `RightPane` to read the rows again. If the row
+ * is there after all, the second read is the only thing that says so, and its answer is
+ * identical to the first. The grid has to act on it anyway. It can, because `queryRows`
+ * resolves with the rows it has just parsed. TanStack Query does swap an identical answer
+ * for the array it already holds, but only in its cache: a pane that read the rows from
+ * there would hand the grid nothing new, and the row would stay hidden.
  */
 import { QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -46,6 +50,8 @@ const props: RightPaneProps = {
 
 const originalFetch = globalThis.fetch;
 let sent: string[];
+/** What a DELETE answers with: the rows the database says it deleted. */
+let deleted: unknown[];
 
 // The grid is a lazy chunk, and on a busy machine loading it for the first time takes longer
 // than the second `findBy` waits.
@@ -56,12 +62,15 @@ beforeAll(async () => {
 beforeEach(() => {
   queryClient.clear();
   sent = [];
+  deleted = [];
   globalThis.fetch = (input, init) => {
     const url = typeof input === "string" ? input : new Request(input).url;
     const method = init?.method ?? "GET";
     sent.push(`${method} ${new URL(url).pathname}`);
     return Promise.resolve(
-      method === "DELETE" ? new Response("[]") : routeRequest(url)
+      method === "DELETE"
+        ? new Response(JSON.stringify(deleted))
+        : routeRequest(url)
     );
   };
 });
@@ -77,7 +86,8 @@ function rowIds(): string[] {
     .filter((id) => id !== "");
 }
 
-it("shows a row again when the DELETE that removed it turns out to have done nothing", async () => {
+/** Opens `actor`, marks NICK for deletion and submits. */
+async function deleteNick(): Promise<void> {
   render(
     <QueryClientProvider client={queryClient}>
       <RightPane {...props} />
@@ -94,6 +104,30 @@ it("shows a row again when the DELETE that removed it turns out to have done not
   fireEvent.click(within(nick).getByRole("checkbox"));
   fireEvent.click(screen.getByText("Submit"));
   fireEvent.click(screen.getByText("Are you sure?"));
+}
+
+it("says so when the DELETE answers that it deleted nothing, and writes no audit row", async () => {
+  await deleteNick();
+
+  // The first read, the delete, and the read that follows every Submit. No audit row.
+  await waitFor(() => {
+    expect(sent).toEqual(["GET /actor", "DELETE /actor", "GET /actor"]);
+  });
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(sent).toHaveLength(3);
+
+  expect(rowIds()).toEqual(['["1"]', '["2"]']);
+  expect(document.getElementById("message-id")?.textContent).toMatch(
+    /^Nothing was deleted: the database reported no row deleted where actor_id = 2\./
+  );
+  // The change is still listed, with the reason beside it.
+  expect(screen.getByText("Delete row")).toBeDefined();
+  expect(screen.getByText("Not done as asked")).toBeDefined();
+});
+
+it("shows a row again when the DELETE answered with it and it is still there", async () => {
+  deleted = [{ actor_id: 2, first_name: "NICK", last_name: "WAHLBERG" }];
+  await deleteNick();
 
   // The first read, the delete, its audit row, and the read that finds the row still there.
   await waitFor(() => {

@@ -71,7 +71,7 @@ import React, { Fragment, useCallback, useRef, useState } from "react";
 
 import type { JsonValue, PrimaryKeyEntry, TableRow } from "../api/schemas";
 import type { QueryField } from "../utils/library";
-import { asText, type ChangesByTable } from "./DataTable";
+import { asText, type ChangesByTable, keyText } from "./DataTable";
 import NewRow from "./NewRow";
 
 /** How long a button waits for a confirming second press. */
@@ -119,13 +119,6 @@ function primaryKeysFor(
     }
   }
   return [];
-}
-
-/** `actor_id = 1 and film_id = 2` -- the row a change applies to, for a human. */
-function primaryKeyStringify(primaryKey: Record<string, JsonValue>): string {
-  return Object.entries(primaryKey)
-    .map(([column, value]) => `${column} = ${asText(value)}`)
-    .join(" and ");
 }
 
 /**
@@ -223,11 +216,12 @@ export default function EditCard(props: EditCardProps): React.ReactElement {
             delete: markForDeletion,
             error,
             errorResp,
+            errorText,
             newValue,
             oldValue,
             primaryKey,
           } = change;
-          const where = primaryKeyStringify(primaryKey);
+          const where = keyText(primaryKey);
 
           return (
             // A keyed fragment, not a `<span>`: this is inside a `<ul>`. Keyed on the
@@ -246,9 +240,11 @@ export default function EditCard(props: EditCardProps): React.ReactElement {
               */}
               <ListItem
                 title={
-                  error === true && errorResp
-                    ? `${errorResp.code ?? ""}: ${errorResp.message ?? ""}`
-                    : ""
+                  error !== true
+                    ? ""
+                    : errorResp
+                      ? `${errorResp.code ?? ""}: ${errorResp.message ?? ""}`
+                      : (errorText ?? "")
                 }
                 secondaryAction={
                   <IconButton
@@ -297,6 +293,19 @@ export default function EditCard(props: EditCardProps): React.ReactElement {
                   <ListItemText
                     primary={`PostgreSQL Error Code: ${errorResp.code}`}
                     secondary={`Error: ${errorResp.message}`}
+                  />
+                </ListItem>
+              )}
+
+              {/*
+                The database answered 200 and had not done it. There is no error code to
+                show, so the sentence the snackbar showed for five seconds stays here.
+              */}
+              {error === true && errorText && (
+                <ListItem>
+                  <ListItemText
+                    primary="Not done as asked"
+                    secondary={errorText}
                   />
                 </ListItem>
               )}
