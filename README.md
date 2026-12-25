@@ -120,6 +120,8 @@ Basic authentication system gets you started with the “database-first” appro
 
 Edit Content feature allows authenticated users to change the table contents if a primary key is defined for the table. A record of database changes is also kept in a separate table.
 
+A row is found by its primary key. If the database answers that it changed no row, because the row was removed meanwhile or a policy or trigger left it alone, PostGUI says so and records nothing. A row whose key is a number too long for a browser to hold exactly (a `bigint` above 9007199254740991, or a number of more than 15 digits) is shown but cannot be edited or deleted, and the edit card says why.
+
 
 
 <a name="usecases"></a>
