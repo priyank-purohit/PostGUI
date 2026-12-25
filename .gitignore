@@ -35,7 +35,8 @@ coverage
 # Compiled binary addons (http://nodejs.org/api/addons.html)
 build/Release
 
-# Compiled build dir (npm serve)
+# Vite's build output (CRA's was `build`; kept ignored so an old tree stays clean)
+dist
 build
 
 # Dependency directories
@@ -50,3 +51,19 @@ jspm_packages
 
 #Webstorm dir
 .idea
+
+# Claude Code local working data (config + skill ARE tracked)
+.claude/screenshots
+.claude/.run
+.claude/settings.local.json
+.claude/worktrees
+
+# Pagila sample data, fetched on demand by .claude/scripts/backend.sh
+.claude/backend/sql/10-pagila-schema.sql
+.claude/backend/sql/11-pagila-data.sql
+
+# Playwright
+/test-results
+/playwright-report
+/blob-report
+/.playwright

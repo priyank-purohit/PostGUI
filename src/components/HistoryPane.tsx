@@ -1,589 +1,423 @@
-import React, { Component } from 'react';
+/**
+ * The query history pane, rebuilt on route history.
+ *
+ * ## What it was
+ *
+ * 604 lines of TypeScript that were really untyped JavaScript: `newHistoryItem: any`,
+ * `historyArray: Array<any>`, `deleteHistoryDialogVisibilityStyles: any`, a
+ * `styleSheet: any`, and 117 of the repository's 586 remaining lint warnings -- the
+ * largest single block left after batch 8.
+ *
+ * It maintained the history itself, from a prop. `RightPane` called
+ * `addToHistory(url, rules)`; `App` put the pair in `state.newHistoryItem`; this
+ * component's `componentDidUpdate` compared the prop against its own copy of it,
+ * pushed it onto `state.historyArray`, and wrote the array to `localStorage` from a
+ * `setState` callback. What it stored was the *PostgREST* URL, so every fact it wanted
+ * to show had to be recovered by regular expression -- the table name by stripping the
+ * database's base URL, the database by testing whether that URL was a substring. And
+ * clicking an entry could not navigate, because there was nowhere to navigate to: it
+ * called `changeTable` and `changeRules` and relied on the two landing in an order
+ * neither of them controlled.
+ *
+ * ## What it is
+ *
+ * The application has routes now, so a history entry is a route: `{ dbIndex, table,
+ * query }`. `Screen` hands down the route the user is looking at and this component
+ * records it; `utils/queryHistory.ts` owns the storage, the schema, and the conversion
+ * of the `[url, rules]` pairs written before this batch. Clicking an entry *navigates*,
+ * which means the browser's own Back button undoes it, and the share button copies the
+ * href the router builds for it rather than reassembling one out of string pieces.
+ *
+ * Three defects went with the rewrite, all of them visible:
+ *
+ * - **The share button also opened the entry, and was mouse-only.** The link icon was a
+ *   `<div>` with an `onClick` *inside* the `ListItemButton`, so React fired both
+ *   handlers -- copying a link loaded that query as a side effect -- and a `<div>` takes
+ *   no focus, so there was no way to share a query from the keyboard. It is an
+ *   `IconButton` beside the row now.
+ * - **A failed copy said nothing at all.** `document.execCommand("Copy")` returns a
+ *   boolean, the snackbar was shown only when it was `true`, and the `else` branch did
+ *   not exist. `navigator.clipboard.writeText` rejects, so a refusal is reportable --
+ *   which is the change batch 8 declared it could not make here without turning this
+ *   handler async. It is async.
+ * - **The column rename rewrote the wrong text.** The display line was assembled into
+ *   one string and then repaired with `displayStr.replace(columnName, displayName)`,
+ *   which rewrites the first occurrence *anywhere* in the line, value included.
+ *   `queryLines` renames the field where the field is.
+ */
+import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { Divider } from '@material-ui/core';
-import Button from '@material-ui/core/Button';
-import amber from '@material-ui/core/colors/amber';
-import Drawer from '@material-ui/core/Drawer';
-import IconButton from '@material-ui/core/IconButton';
-import List from '@material-ui/core/List';
-import ListItem from '@material-ui/core/ListItem';
-import ListItemIcon from '@material-ui/core/ListItemIcon';
-import ListItemText from '@material-ui/core/ListItemText';
-import ListSubheader from '@material-ui/core/ListSubheader';
-import Snackbar from '@material-ui/core/Snackbar';
-import Tooltip from '@material-ui/core/Tooltip';
-import CloseIcon from '@material-ui/icons/Close';
-import DeleteIcon from '@material-ui/icons/Delete';
-import LinkIcon from '@material-ui/icons/Link';
+import Button from "@mui/material/Button";
+import Divider from "@mui/material/Divider";
+import Drawer from "@mui/material/Drawer";
+import IconButton from "@mui/material/IconButton";
+import List from "@mui/material/List";
+import ListItem from "@mui/material/ListItem";
+import ListItemButton from "@mui/material/ListItemButton";
+import ListItemText from "@mui/material/ListItemText";
+import ListSubheader from "@mui/material/ListSubheader";
+import Snackbar from "@mui/material/Snackbar";
+import Tooltip from "@mui/material/Tooltip";
+import { amber } from "@mui/material/colors";
+import CloseIcon from "@mui/icons-material/Close";
+import DeleteIcon from "@mui/icons-material/Delete";
+import LinkIcon from "@mui/icons-material/Link";
 
+import { debounce } from "../utils/debounce";
+import { copyText } from "../utils/download";
+import * as lib from "../utils/library";
+import {
+  clearHistory,
+  queryLines,
+  readHistory,
+  recordVisit,
+  writeHistory,
+  type HistoryEntry,
+  type QueryLine,
+} from "../utils/queryHistory";
 
-let _ = require("lodash");
-let lib = require("../utils/library.ts");
-let displayLengthCutoff = 50;
+/** Where a one-line summary is cut off. The 2019 number. */
+const DISPLAY_LENGTH_CUTOFF = 50;
 
-interface HistoryPaneProps {
+/** How many summary lines an entry shows before it is hovered. The 2019 number. */
+const COLLAPSED_LINES = 4;
+
+/**
+ * How long the pointer has to rest on an entry before the rest of its rules appear.
+ *
+ * `_.debounce(..., 300)` in the 2019 constructor, kept: without it, dragging the pointer
+ * down a long list re-renders every row on the way past.
+ */
+const HOVER_DELAY_MS = 300;
+
+export interface HistoryPaneProps {
+  /** The database whose entries are shown. */
   dbIndex: number;
-  historyPaneVisibility: boolean;
-  newHistoryItem: any;
-
-  closeHistoryPane: Function;
-  changeTable: Function;
-  changeRules: Function;
-  publicDBStatus: Function;
+  open: boolean;
+  /**
+   * The route on screen, or `null` when there is no table to record.
+   *
+   * Must be referentially stable for an unchanged route -- `Screen` memoises it -- because
+   * this is recorded from an effect keyed on its identity.
+   */
+  current: Nullable<HistoryEntry>;
+  onClose: () => void;
+  /** Navigates to an entry. Real navigation: Back undoes it. */
+  onOpen: (entry: HistoryEntry) => void;
+  /** The absolute URL of an entry, for the share button. */
+  hrefFor: (entry: HistoryEntry) => string;
 }
 
-interface HistoryPaneState {
-  newHistoryItem: any;
-  displayIndex: number;
-  historyArray: Array<any>;
-  deleteHistoryDialogVisibilityStyles: any;
-  snackBarVisibility: boolean;
-  snackBarMessage: string;
+function entryKey(entry: HistoryEntry): string {
+  return `${String(entry.dbIndex)}|${entry.table}|${JSON.stringify(entry.query)}`;
 }
 
-export default class HistoryPane extends Component<
-  HistoryPaneProps,
-  HistoryPaneState
-> {
-  changeDisplayIndexDebounce: Function;
-  timer: any;
+function truncate(text: string): string {
+  return text.length > DISPLAY_LENGTH_CUTOFF
+    ? `${text.slice(0, DISPLAY_LENGTH_CUTOFF)}...`
+    : text;
+}
 
-  constructor(props: HistoryPaneProps) {
-    super(props);
-
-    let localHistoryArray: any = JSON.parse(
-      localStorage.getItem("localHistory") || "[]"
-    );
-    localHistoryArray =
-      JSON.stringify(localHistoryArray) === "[]" ? null : localHistoryArray;
-
-    // historyArray will have the latest URL at the end ... i.e. 0 position is the earliest query, and the highest position index is the latest query...
-    // TODO: Need to make historyArray db specific!!!
-    this.state = {
-      newHistoryItem: this.props.newHistoryItem,
-      displayIndex: -1,
-      historyArray: localHistoryArray ? localHistoryArray : [],
-      deleteHistoryDialogVisibilityStyles: styleSheet.hide,
-      snackBarVisibility: false,
-      snackBarMessage: "Unknown error occured",
-    };
-    this.changeDisplayIndexDebounce = _.debounce(
-      (value: number) => this.setState({ displayIndex: value }),
-      300
-    );
-
-    this.closeDrawer = this.closeDrawer.bind(this);
-    this.showDeleteHistoryDialog = this.showDeleteHistoryDialog.bind(this);
-    this.deleteHistory = this.deleteHistory.bind(this);
+/**
+ * The lines under the table name, as one block of pre-wrapped text.
+ *
+ * Collapsed to the first few until the pointer rests on the entry, which is what the
+ * 2019 pane did by rendering every line and setting `display: none` on the ones past the
+ * fourth. Slicing says the same thing and also lets the entry admit how much it is
+ * hiding.
+ */
+function summaryText(
+  lines: ReadonlyArray<QueryLine>,
+  expanded: boolean
+): string {
+  if (lines.length === 0) {
+    return "Get random rows...";
   }
+  const visible = expanded ? lines : lines.slice(0, COLLAPSED_LINES);
+  const hidden = lines.length - visible.length;
+  return (
+    visible
+      .map((line) => `${"   ".repeat(line.depth)}${truncate(line.text)}`)
+      .join("\n") + (hidden > 0 ? `\n... ${String(hidden)} more` : "")
+  );
+}
 
-  // Keeps track of the incoming queries in an array
-  componentWillReceiveProps(newProps: HistoryPaneProps) {
-    // If the incoming newHistoryItem isn't already the current state.newHistoryItem AND it actually exists THEN
-    if (
-      this.state.newHistoryItem !== newProps.newHistoryItem &&
-      newProps.newHistoryItem !== [] &&
-      newProps.newHistoryItem !== undefined &&
-      newProps.newHistoryItem !== null &&
-      newProps.newHistoryItem
-    ) {
-      // Check if the new item already exists in the historyArray
-      if (
-        lib.inArray(newProps.newHistoryItem, this.state.historyArray) === false
-      ) {
-        // doesn't exist, so insert it at highestIndex+1 position (i.e. 0th index is oldest)
-        var arrayvar = this.state.historyArray.slice();
-        arrayvar.push(newProps.newHistoryItem);
+export function HistoryPane(props: HistoryPaneProps): React.ReactElement {
+  const { current, dbIndex, hrefFor, onClose, onOpen, open } = props;
 
-        this.setState(
-          {
-            newHistoryItem: newProps.newHistoryItem,
-            historyArray: arrayvar,
-          },
-          () => {
-            try {
-              localStorage.setItem(
-                "localHistory",
-                JSON.stringify(this.state.historyArray)
-              );
-            } catch (e) {
-              console.error(e);
-            }
-          }
-        );
-      } else {
-        // already exists, move it to "top" (which in this case is the highest index...)
-        this.setState(
-          {
-            newHistoryItem: newProps.newHistoryItem,
-            historyArray: lib.moveArrayElementFromTo(
-              this.state.historyArray,
-              lib.elementPositionInArray(
-                newProps.newHistoryItem,
-                this.state.historyArray
-              ),
-              this.state.historyArray.length - 1
-            ),
-          },
-          () => {
-            try {
-              localStorage.setItem(
-                "localHistory",
-                JSON.stringify(this.state.historyArray)
-              );
-            } catch (e) {
-              console.error(e);
-            }
-          }
-        );
-      }
+  const [entries, setEntries] = useState<Array<HistoryEntry>>(readHistory);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [expandedKey, setExpandedKey] = useState<Nullable<string>>(null);
+  const [message, setMessage] = useState<Nullable<string>>(null);
+
+  /**
+   * Record the route on screen.
+   *
+   * One effect, keyed on the entry's identity, replacing a `componentDidUpdate` that
+   * compared a prop against a mirror of it in state and then wrote `localStorage` from
+   * two separate `setState` callbacks. `recordVisit` is pure and returns a new array;
+   * `lib.moveArrayElementFromTo` spliced the caller's array in place and handed the same
+   * object back to `setState`.
+   */
+  useEffect(() => {
+    if (current === null) {
+      return;
     }
-  }
-
-  // Loads the History Item in the Query Builder
-  handleHistoryItemClick(index: number) {
-    let url = this.state.historyArray[index][0];
-    let rules = this.state.historyArray[index][1];
-
-    this.props.changeTable(this.extractTableNameFromURL(url, true));
-    this.props.changeRules(rules);
-  }
-
-  // Inserts shareable URL to clipboard
-  handleLinkIconClick(index: number) {
-    let error = false,
-      insertSuccess = false;
-
-    let url = this.state.historyArray[index][0];
-    let rules = this.state.historyArray[index][1];
-
-    // Extract the table name from URL
-    let tableRx = /\/\w+/g;
-    let tableName;
-    let tableNameRegExp = tableRx.exec(
-      url.replace(lib.getDbConfig(this.props.dbIndex, "url"), "")
-    );
-    if (tableNameRegExp) {
-      tableName = tableNameRegExp[0].replace(/\//g, "");
-    } else {
-      tableName = null;
-      error = true;
-    }
-
-    // Create the URL needed for sharing
-    let shareUrl = "";
-    if (!error) {
-      shareUrl =
-        window.location.origin +
-        "/queryBuilder/db/" +
-        this.props.dbIndex +
-        "/table/" +
-        tableName;
-      if (rules !== null) {
-        shareUrl += "?query=" + encodeURIComponent(JSON.stringify(rules));
-      }
-
-      // Insert to clipboard
-      insertSuccess = this.insertToClipboard(shareUrl);
-    }
-
-    // if no errors, show a successfully inserted message to user...
-    if (!error && insertSuccess) {
-      this.setState(
-        {
-          snackBarVisibility: true,
-          snackBarMessage: "Link copied!",
-        },
-        () => {
-          this.timer = setTimeout(() => {
-            this.setState({
-              snackBarVisibility: false,
-              snackBarMessage: "Unknown error",
-            });
-          }, 2500);
-        }
-      );
-    }
-  }
-
-  insertToClipboard(str: string) {
-    //based on https://stackoverflow.com/a/12693636
-    document.oncopy = function (event) {
-      if (event && event.clipboardData) {
-        event.clipboardData.setData("Text", str);
-        event.preventDefault();
-      }
-    };
-    let copySuccess = document.execCommand("Copy");
-    document.oncopy = null;
-    return copySuccess;
-  }
-
-  closeDrawer() {
-    this.props.closeHistoryPane();
-  }
-
-  extractTableNameFromURL(url: string, getRaw = false) {
-    let rawTableName = url
-      .replace(lib.getDbConfig(this.props.dbIndex, "url"), "")
-      .replace(/\?.*/, "")
-      .replace(/\s/g, "")
-      .replace("/", "");
-
-    if (getRaw) {
-      return rawTableName;
-    }
-
-    let tableRename = lib.getTableConfig(
-      this.props.dbIndex,
-      rawTableName,
-      "rename"
-    );
-    let displayName = tableRename ? tableRename : rawTableName;
-
-    return displayName;
-  }
-
-  cleanUpRules(url: string) {
-    return url
-      .replace(lib.getDbConfig(this.props.dbIndex, "url"), "")
-      .replace(/.*\?/, "")
-      .replace(/&/g, "\n")
-      .replace(/,/g, ",\n")
-      .replace(/limit=\d*/g, "");
-  }
-
-  recursiveRulesExtraction(rules: any, condition: any, depth = 0) {
-    let rulesArray: Array<any> = [];
-    if (rules.length > 1) {
-      rulesArray = [[Array(depth).join("\t") + condition]];
-    }
-    for (let i = 0; i < rules.length; i++) {
-      let potentialName = rules[i]["field"];
-      if (potentialName !== null && potentialName !== undefined) {
-        rulesArray.push([
-          Array(depth + 1).join("\t") + potentialName,
-          rules[i]["operator"],
-          rules[i]["value"],
-        ]);
-      } else {
-        // Check if it's a GROUP by looking for "condition" key
-        if (rules[i]["condition"] === "AND" || rules[i]["condition"] === "OR") {
-          let subGroupRules = this.recursiveRulesExtraction(
-            rules[i]["rules"],
-            rules[i]["condition"],
-            depth + 1
-          );
-          for (let ii = 0; ii < subGroupRules.length; ii++) {
-            if (subGroupRules[ii] !== null && subGroupRules[ii] !== undefined) {
-              rulesArray.push(subGroupRules[ii]);
-            }
-          }
-        }
-      }
-    }
-    return rulesArray;
-  }
-
-  changeDisplayIndex(newDisplayIndex: number) {
-    this.changeDisplayIndexDebounce(newDisplayIndex);
-  }
-
-  showDeleteHistoryDialog() {
-    if (this.state.deleteHistoryDialogVisibilityStyles === null) {
-      this.setState({
-        deleteHistoryDialogVisibilityStyles: styleSheet.hide,
-      });
-    } else {
-      this.setState({
-        deleteHistoryDialogVisibilityStyles: null,
-      });
-    }
-  }
-
-  deleteHistory() {
-    this.setState({ historyArray: [] }, () => {
-      try {
-        localStorage.setItem("localHistory", "[]");
-      } catch (e) {
-        console.error(e);
-      }
+    setEntries((previous) => {
+      const next = recordVisit(previous, current);
+      writeHistory(next);
+      return next;
     });
-    this.showDeleteHistoryDialog();
-  }
+  }, [current]);
 
-  render() {
-    const historyPanelItemsList = (
+  const expandSoon = useMemo(
+    () =>
+      debounce((key: string) => {
+        setExpandedKey(key);
+      }, HOVER_DELAY_MS),
+    []
+  );
+  useEffect(
+    () => () => {
+      expandSoon.cancel();
+    },
+    [expandSoon]
+  );
+
+  const handleShare = useCallback(
+    async (entry: HistoryEntry): Promise<void> => {
+      const copied = await copyText(hrefFor(entry));
+      setMessage(
+        copied
+          ? "Link copied!"
+          : "PostGUI could not reach the clipboard. Check the browser's permissions for this page."
+      );
+    },
+    [hrefFor]
+  );
+
+  const handleDeleteAll = useCallback(() => {
+    clearHistory();
+    setEntries([]);
+    setConfirmingDelete(false);
+  }, []);
+
+  /** Newest first, and only this database's. */
+  const shown = useMemo(
+    () => entries.filter((entry) => entry.dbIndex === dbIndex).reverse(),
+    [entries, dbIndex]
+  );
+
+  return (
+    /*
+      `aria-labelledby`, because a `Drawer` is a `role="dialog"` and axe's
+      `aria-dialog-name` rates an unnamed one serious: it announced as "dialog" with no
+      indication of what had just slid in from the right. The subheader below already says
+      "Query History"; pointing at it is better than repeating the string.
+    */
+    <Drawer
+      anchor="right"
+      open={open}
+      onClose={onClose}
+      // On the paper, not on the `Drawer`: MUI puts `role="dialog"` on the paper and
+      // forwards unknown props to the modal root, so `aria-labelledby` on the Drawer
+      // itself lands one element too far out and axe still sees an unnamed dialog.
+      slotProps={{ paper: { "aria-labelledby": "history-pane-title" } }}
+    >
       <div style={styleSheet.list}>
         <List
           dense
           subheader={
-            <ListSubheader style={styleSheet.subheaderBackgroundColour}>
-              Query History
+            <ListSubheader component="li" style={styleSheet.subheader}>
+              {/*
+                An `<h2>` inside the subheader rather than the subheader itself: the
+                subheader also holds the two icon buttons, and a heading whose accessible
+                name is "Query History Close Delete" is not a heading anyone wants read out.
+              */}
+              <h2 id="history-pane-title" style={styleSheet.subheaderHeading}>
+                Query History
+              </h2>
               <IconButton
-                onClick={this.closeDrawer}
-                style={{ float: "right" }}
+                onClick={onClose}
+                style={styleSheet.floatRight}
                 aria-label="Close"
+                size="large"
               >
                 <CloseIcon />
               </IconButton>
               <IconButton
-                onClick={this.showDeleteHistoryDialog}
-                style={{ float: "right" }}
+                onClick={() => {
+                  setConfirmingDelete((on) => !on);
+                }}
+                style={styleSheet.floatRight}
                 aria-label="Delete"
+                size="large"
               >
                 <DeleteIcon />
               </IconButton>
             </ListSubheader>
           }
         >
-          {/* Delete History Button and Dialog */}
-          <div
-            style={{
-              ...this.state.deleteHistoryDialogVisibilityStyles,
-              ...{ height: "100px", float: "right" },
-            }}
-          >
-            <ListSubheader>Delete history?</ListSubheader>
-            <Button
-              onClick={this.deleteHistory}
-              variant="contained"
-              style={{ margin: "5px" }}
-            >
-              Yes
-            </Button>
-            <Button
-              onClick={this.showDeleteHistoryDialog}
-              variant="contained"
-              style={{ margin: "5px", background: amber[500] }}
-            >
-              No
-            </Button>
-          </div>
+          {confirmingDelete && (
+            // `<li>`, because the parent is a `<ul>`: axe's `list` rule, the same
+            // content-model fix batch 11 applied to `DbSchema` and `DbPicker`.
+            <li style={styleSheet.confirmDelete}>
+              <ListSubheader component="div">Delete history?</ListSubheader>
+              <Button
+                onClick={handleDeleteAll}
+                variant="contained"
+                style={styleSheet.confirmButton}
+              >
+                Yes
+              </Button>
+              <Button
+                onClick={() => {
+                  setConfirmingDelete(false);
+                }}
+                variant="contained"
+                style={styleSheet.declineButton}
+              >
+                No
+              </Button>
+            </li>
+          )}
 
-          <Divider />
+          {/*
+            Wrapped in a bare `<li>`, which took three attempts and is worth writing down.
 
-          {/* History Items List */}
-          {this.state.historyArray
-            .slice(0)
-            .reverse()
-            .map((item) => {
-              // Item[0] is the URL
-              // Item[1] are the rules?
+            A `<ul>`'s only legal children are `<li>`, `<script>` and `<template>`, and
+            axe's `list` rule enforces it. `<Divider/>` renders `<hr role="separator">`, so
+            it failed; `component="li"` makes it an `<li role="separator">`, which is not a
+            list item any more and fails the same rule; `role="presentation"` on top of that
+            also fails, because axe only accepts a child with *no* role or
+            `role="listitem"`. A plain `<li>` containing the `<hr>` satisfies both the
+            content model and the rule, and the `<hr>` keeps the separator semantics it
+            should have.
+          */}
+          <li style={styleSheet.dividerItem}>
+            <Divider />
+          </li>
 
-              // Display the current item iff it belongs to currently active db
-              if (
-                item[0].indexOf(lib.getDbConfig(this.props.dbIndex, "url")) >= 0
-              ) {
-                let tableName = this.extractTableNameFromURL(item[0]);
-                if (tableName.length > displayLengthCutoff) {
-                  tableName =
-                    tableName.substring(0, displayLengthCutoff) + "...";
-                }
-
-                // If there are rules are present, then display it with limited number of rows for rules
-                if (item[0] && item[1]) {
-                  let rules = this.recursiveRulesExtraction(
-                    item[1]["rules"],
-                    item[1]["condition"],
-                    0
-                  );
-                  let index = lib.elementPositionInArray(
-                    item,
-                    this.state.historyArray
-                  );
-
-                  // When user hovers over a history item, show rest of the lines
-                  let classNames = styleSheet.hide;
-                  if (this.state.displayIndex === index) {
-                    classNames = null;
-                  }
-
-                  return (
-                    <ListItem
-                      button
-                      key={index}
-                      onMouseEnter={this.changeDisplayIndex.bind(this, index)}
-                      onClick={this.handleHistoryItemClick.bind(this, index)}
-                    >
-                      {/* Clicking on this edit button should load the history item in the Query Builder */}
-                      <Tooltip
-                        id="tooltip-bottom"
-                        title={"Copy shareable link"}
-                        placement="bottom"
-                      >
-                        <ListItemIcon
-                          style={styleSheet.noStyleButton}
-                          onClick={this.handleLinkIconClick.bind(this, index)}
-                        >
-                          <LinkIcon />
-                        </ListItemIcon>
-                      </Tooltip>
-
-                      {/* Nicely formatted history item */}
-                      <>
-                        <ListItemText primary={tableName} />
-                        {rules.map((rule) => {
-                          let displayStr = "";
-                          let columnName = "";
-                          let displayName = "";
-                          let rawOperator = "";
-                          let niceOperator = "";
-                          for (let i = 0; i < rule.length; i++) {
-                            displayStr += " " + rule[i] + " ";
-                            // if there are more than 1 rules (i.e. it's not AND/OR only) then extract column name
-                            if (i === 1) {
-                              columnName = rule[0].replace(/\s/g, "");
-                              rawOperator = rule[1].replace(/\s/g, "");
-                              niceOperator = lib.translateOperatorToHuman(
-                                rawOperator
-                              );
-                            }
-                          }
-
-                          // find column's rename rules from config
-                          if (columnName) {
-                            let columnRename = lib.getColumnConfig(
-                              this.props.dbIndex,
-                              this.extractTableNameFromURL(item[0], true),
-                              columnName,
-                              "rename"
-                            );
-                            displayName = columnRename
-                              ? columnRename
-                              : columnName;
-                          }
-
-                          displayStr = displayStr
-                            .replace(columnName, displayName)
-                            .replace(rawOperator, niceOperator)
-                            .replace(/\t/g, " . . ");
-                          let currRuleIndexInRules = lib.elementPositionInArray(
-                            rule,
-                            rules
-                          );
-
-                          if (displayStr.length > displayLengthCutoff) {
-                            displayStr =
-                              displayStr.substring(0, displayLengthCutoff) +
-                              "...";
-                          }
-
-                          return (
-                            <ListItemText
-                              secondary={displayStr}
-                              key={index + rule}
-                              style={
-                                currRuleIndexInRules > 3 ? classNames : null
-                              }
-                            />
-                          );
-                        })}
-                      </>
-                    </ListItem>
-                  );
-                } else {
-                  // If only table name is present, then display just a table name
-                  let index = lib.elementPositionInArray(
-                    item,
-                    this.state.historyArray
+          {shown.map((entry) => {
+            const key = entryKey(entry);
+            const tableName = truncate(
+              lib.getTableConfig(dbIndex, entry.table, "rename") ?? entry.table
+            );
+            const lines =
+              entry.query === null
+                ? []
+                : queryLines(
+                    entry.query,
+                    (column) =>
+                      lib.getColumnConfig(
+                        dbIndex,
+                        entry.table,
+                        column,
+                        "rename"
+                      ) ?? column
                   );
 
-                  return (
-                    <ListItem
-                      button
-                      key={index}
-                      onMouseEnter={this.changeDisplayIndex.bind(this, index)}
-                      onClick={this.handleHistoryItemClick.bind(this, index)}
-                    >
-                      <Tooltip
-                        id="tooltip-bottom"
-                        title={"Copy shareable link"}
-                        placement="bottom"
-                      >
-                        <ListItemIcon
-                          style={styleSheet.noStyleButton}
-                          onClick={this.handleLinkIconClick.bind(this, index)}
-                        >
-                          <LinkIcon />
-                        </ListItemIcon>
-                      </Tooltip>
+            return (
+              /*
+               * The share control is a sibling of the row, not a child of it.
+               *
+               * In 2019 it was a `ListItemIcon` -- a `<div>` -- with an `onClick`,
+               * inside the `ListItemButton`. Two consequences, both real: the click
+               * reached the row as well, so copying a link also loaded that query, and
+               * a `<div>` is not focusable, so the only way to share a query was with a
+               * mouse. `ListItem disablePadding` is a flex row, so a real `IconButton`
+               * ahead of the `ListItemButton` keeps the icon exactly where it was and
+               * makes it reachable from the keyboard, with its own accessible name
+               * rather than one glued onto the front of the row's.
+               */
+              <ListItem key={key} disablePadding>
+                <Tooltip title="Copy shareable link" placement="bottom">
+                  <IconButton
+                    style={styleSheet.linkIcon}
+                    aria-label={`Copy a shareable link to ${entry.table}`}
+                    onClick={() => {
+                      void handleShare(entry);
+                    }}
+                  >
+                    <LinkIcon />
+                  </IconButton>
+                </Tooltip>
+                <ListItemButton
+                  onMouseEnter={() => {
+                    expandSoon(key);
+                  }}
+                  onClick={() => {
+                    onOpen(entry);
+                  }}
+                >
+                  {/*
+                    One `ListItemText`, not one per line.
 
-                      <>
-                        <ListItemText primary={tableName} />
-                        <ListItemText
-                          secondary={"Get random rows..."}
-                          key={index + tableName}
-                        />
-                      </>
-                    </ListItem>
-                  );
-                }
-              } else {
-                return null;
-              }
-            })}
+                    The 2019 markup put the table name and every rule line in the list
+                    item as *siblings*, which makes them flex children laid out in a
+                    row: a nested query printed its table name on top of its first rule.
+                    Primary over secondary is what MUI's list item is for.
+                  */}
+                  <ListItemText
+                    primary={tableName}
+                    secondary={summaryText(lines, expandedKey === key)}
+                    slotProps={{ secondary: { style: styleSheet.summary } }}
+                  />
+                </ListItemButton>
+              </ListItem>
+            );
+          })}
         </List>
+
         <Snackbar
           anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
-          open={this.state.snackBarVisibility}
+          open={message !== null}
+          autoHideDuration={2500}
           onClose={() => {
-            this.setState({ snackBarVisibility: false });
+            setMessage(null);
           }}
-          ContentProps={{ "aria-describedby": "message-id" }}
-          message={<span id="message-id">{this.state.snackBarMessage}</span>}
+          message={<span id="history-message">{message}</span>}
           action={[
             <IconButton
               key="close"
               aria-label="Close"
               color="secondary"
-              style={styleSheet.close}
               onClick={() => {
-                this.setState({ snackBarVisibility: false });
+                setMessage(null);
               }}
+              size="large"
             >
-              {" "}
-              <CloseIcon />{" "}
+              <CloseIcon />
             </IconButton>,
           ]}
+          slotProps={{ content: { "aria-describedby": "history-message" } }}
         />
       </div>
-    );
-
-    return (
-      <Drawer
-        anchor="right"
-        open={this.props.historyPaneVisibility}
-        onClose={this.closeDrawer}
-      >
-        <div tabIndex={0} role="button">
-          {historyPanelItemsList}
-        </div>
-      </Drawer>
-    );
-  }
+    </Drawer>
+  );
 }
 
-const styleSheet: any = {
-  root: {
-    width: "30%",
-    height: "100%",
-    float: "right",
+export default HistoryPane;
+
+const styleSheet = {
+  list: { width: 400 },
+  subheader: { background: amber[500] },
+  /**
+   * The pane's `<h2>`, which must contribute no typography of its own -- `ListSubheader`
+   * supplies that. Same four resets as `DbSchema`'s.
+   */
+  subheaderHeading: {
+    margin: 0,
+    display: "inline",
+    font: "inherit",
+    color: "inherit",
   },
-  list: {
-    width: 400,
-  },
-  listFull: {
-    width: "auto",
-  },
-  noStyleButton: {
-    border: "none",
-    fill: amber[700],
-  },
-  subheaderBackgroundColour: {
-    background: amber[500],
-  },
-  hide: {
-    display: "none",
-  },
-};
+  floatRight: { float: "right" },
+  linkIcon: { color: amber[700] },
+  confirmDelete: { height: "100px", float: "right", listStyle: "none" },
+  dividerItem: { listStyle: "none" },
+  confirmButton: { margin: "5px" },
+  declineButton: { margin: "5px", background: amber[500] },
+  // `pre-line` is what makes the newlines in `summaryText` newlines.
+  summary: { whiteSpace: "pre-line" },
+} as const satisfies Record<string, React.CSSProperties>;

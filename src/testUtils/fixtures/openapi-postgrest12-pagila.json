@@ -1,0 +1,3818 @@
+{
+  "swagger": "2.0",
+  "info": {
+    "description": "",
+    "title": "standard public schema",
+    "version": "12.2.3 (519615d)"
+  },
+  "host": "127.0.0.1:3001",
+  "basePath": "/",
+  "schemes": ["http"],
+  "consumes": [
+    "application/json",
+    "application/vnd.pgrst.object+json;nulls=stripped",
+    "application/vnd.pgrst.object+json",
+    "text/csv"
+  ],
+  "produces": [
+    "application/json",
+    "application/vnd.pgrst.object+json;nulls=stripped",
+    "application/vnd.pgrst.object+json",
+    "text/csv"
+  ],
+  "paths": {
+    "/": {
+      "get": {
+        "produces": ["application/openapi+json", "application/json"],
+        "responses": { "200": { "description": "OK" } },
+        "summary": "OpenAPI description (this document)",
+        "tags": ["Introspection"]
+      }
+    },
+    "/sales_by_store": {
+      "get": {
+        "parameters": [
+          { "$ref": "#/parameters/rowFilter.sales_by_store.store" },
+          { "$ref": "#/parameters/rowFilter.sales_by_store.manager" },
+          { "$ref": "#/parameters/rowFilter.sales_by_store.total_sales" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/order" },
+          { "$ref": "#/parameters/range" },
+          { "$ref": "#/parameters/rangeUnit" },
+          { "$ref": "#/parameters/offset" },
+          { "$ref": "#/parameters/limit" },
+          { "$ref": "#/parameters/preferCount" }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "items": { "$ref": "#/definitions/sales_by_store" },
+              "type": "array"
+            }
+          },
+          "206": { "description": "Partial Content" }
+        },
+        "tags": ["sales_by_store"]
+      }
+    },
+    "/actor": {
+      "get": {
+        "parameters": [
+          { "$ref": "#/parameters/rowFilter.actor.actor_id" },
+          { "$ref": "#/parameters/rowFilter.actor.first_name" },
+          { "$ref": "#/parameters/rowFilter.actor.last_name" },
+          { "$ref": "#/parameters/rowFilter.actor.last_update" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/order" },
+          { "$ref": "#/parameters/range" },
+          { "$ref": "#/parameters/rangeUnit" },
+          { "$ref": "#/parameters/offset" },
+          { "$ref": "#/parameters/limit" },
+          { "$ref": "#/parameters/preferCount" }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "items": { "$ref": "#/definitions/actor" },
+              "type": "array"
+            }
+          },
+          "206": { "description": "Partial Content" }
+        },
+        "tags": ["actor"]
+      },
+      "post": {
+        "parameters": [
+          { "$ref": "#/parameters/body.actor" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/preferPost" }
+        ],
+        "responses": { "201": { "description": "Created" } },
+        "tags": ["actor"]
+      },
+      "delete": {
+        "parameters": [
+          { "$ref": "#/parameters/rowFilter.actor.actor_id" },
+          { "$ref": "#/parameters/rowFilter.actor.first_name" },
+          { "$ref": "#/parameters/rowFilter.actor.last_name" },
+          { "$ref": "#/parameters/rowFilter.actor.last_update" },
+          { "$ref": "#/parameters/preferReturn" }
+        ],
+        "responses": { "204": { "description": "No Content" } },
+        "tags": ["actor"]
+      },
+      "patch": {
+        "parameters": [
+          { "$ref": "#/parameters/rowFilter.actor.actor_id" },
+          { "$ref": "#/parameters/rowFilter.actor.first_name" },
+          { "$ref": "#/parameters/rowFilter.actor.last_name" },
+          { "$ref": "#/parameters/rowFilter.actor.last_update" },
+          { "$ref": "#/parameters/body.actor" },
+          { "$ref": "#/parameters/preferReturn" }
+        ],
+        "responses": { "204": { "description": "No Content" } },
+        "tags": ["actor"]
+      }
+    },
+    "/customer_list": {
+      "get": {
+        "parameters": [
+          { "$ref": "#/parameters/rowFilter.customer_list.id" },
+          { "$ref": "#/parameters/rowFilter.customer_list.name" },
+          { "$ref": "#/parameters/rowFilter.customer_list.address" },
+          { "$ref": "#/parameters/rowFilter.customer_list.zip code" },
+          { "$ref": "#/parameters/rowFilter.customer_list.phone" },
+          { "$ref": "#/parameters/rowFilter.customer_list.city" },
+          { "$ref": "#/parameters/rowFilter.customer_list.country" },
+          { "$ref": "#/parameters/rowFilter.customer_list.notes" },
+          { "$ref": "#/parameters/rowFilter.customer_list.sid" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/order" },
+          { "$ref": "#/parameters/range" },
+          { "$ref": "#/parameters/rangeUnit" },
+          { "$ref": "#/parameters/offset" },
+          { "$ref": "#/parameters/limit" },
+          { "$ref": "#/parameters/preferCount" }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "items": { "$ref": "#/definitions/customer_list" },
+              "type": "array"
+            }
+          },
+          "206": { "description": "Partial Content" }
+        },
+        "tags": ["customer_list"]
+      }
+    },
+    "/nicer_but_slower_film_list": {
+      "get": {
+        "parameters": [
+          { "$ref": "#/parameters/rowFilter.nicer_but_slower_film_list.fid" },
+          { "$ref": "#/parameters/rowFilter.nicer_but_slower_film_list.title" },
+          {
+            "$ref": "#/parameters/rowFilter.nicer_but_slower_film_list.description"
+          },
+          {
+            "$ref": "#/parameters/rowFilter.nicer_but_slower_film_list.category"
+          },
+          { "$ref": "#/parameters/rowFilter.nicer_but_slower_film_list.price" },
+          {
+            "$ref": "#/parameters/rowFilter.nicer_but_slower_film_list.length"
+          },
+          {
+            "$ref": "#/parameters/rowFilter.nicer_but_slower_film_list.rating"
+          },
+          {
+            "$ref": "#/parameters/rowFilter.nicer_but_slower_film_list.actors"
+          },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/order" },
+          { "$ref": "#/parameters/range" },
+          { "$ref": "#/parameters/rangeUnit" },
+          { "$ref": "#/parameters/offset" },
+          { "$ref": "#/parameters/limit" },
+          { "$ref": "#/parameters/preferCount" }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "items": { "$ref": "#/definitions/nicer_but_slower_film_list" },
+              "type": "array"
+            }
+          },
+          "206": { "description": "Partial Content" }
+        },
+        "tags": ["nicer_but_slower_film_list"]
+      }
+    },
+    "/film_actor": {
+      "get": {
+        "parameters": [
+          { "$ref": "#/parameters/rowFilter.film_actor.actor_id" },
+          { "$ref": "#/parameters/rowFilter.film_actor.film_id" },
+          { "$ref": "#/parameters/rowFilter.film_actor.last_update" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/order" },
+          { "$ref": "#/parameters/range" },
+          { "$ref": "#/parameters/rangeUnit" },
+          { "$ref": "#/parameters/offset" },
+          { "$ref": "#/parameters/limit" },
+          { "$ref": "#/parameters/preferCount" }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "items": { "$ref": "#/definitions/film_actor" },
+              "type": "array"
+            }
+          },
+          "206": { "description": "Partial Content" }
+        },
+        "tags": ["film_actor"]
+      },
+      "post": {
+        "parameters": [
+          { "$ref": "#/parameters/body.film_actor" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/preferPost" }
+        ],
+        "responses": { "201": { "description": "Created" } },
+        "tags": ["film_actor"]
+      },
+      "delete": {
+        "parameters": [
+          { "$ref": "#/parameters/rowFilter.film_actor.actor_id" },
+          { "$ref": "#/parameters/rowFilter.film_actor.film_id" },
+          { "$ref": "#/parameters/rowFilter.film_actor.last_update" },
+          { "$ref": "#/parameters/preferReturn" }
+        ],
+        "responses": { "204": { "description": "No Content" } },
+        "tags": ["film_actor"]
+      },
+      "patch": {
+        "parameters": [
+          { "$ref": "#/parameters/rowFilter.film_actor.actor_id" },
+          { "$ref": "#/parameters/rowFilter.film_actor.film_id" },
+          { "$ref": "#/parameters/rowFilter.film_actor.last_update" },
+          { "$ref": "#/parameters/body.film_actor" },
+          { "$ref": "#/parameters/preferReturn" }
+        ],
+        "responses": { "204": { "description": "No Content" } },
+        "tags": ["film_actor"]
+      }
+    },
+    "/payment": {
+      "get": {
+        "parameters": [
+          { "$ref": "#/parameters/rowFilter.payment.payment_id" },
+          { "$ref": "#/parameters/rowFilter.payment.customer_id" },
+          { "$ref": "#/parameters/rowFilter.payment.staff_id" },
+          { "$ref": "#/parameters/rowFilter.payment.rental_id" },
+          { "$ref": "#/parameters/rowFilter.payment.amount" },
+          { "$ref": "#/parameters/rowFilter.payment.payment_date" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/order" },
+          { "$ref": "#/parameters/range" },
+          { "$ref": "#/parameters/rangeUnit" },
+          { "$ref": "#/parameters/offset" },
+          { "$ref": "#/parameters/limit" },
+          { "$ref": "#/parameters/preferCount" }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "items": { "$ref": "#/definitions/payment" },
+              "type": "array"
+            }
+          },
+          "206": { "description": "Partial Content" }
+        },
+        "tags": ["payment"]
+      },
+      "post": {
+        "parameters": [
+          { "$ref": "#/parameters/body.payment" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/preferPost" }
+        ],
+        "responses": { "201": { "description": "Created" } },
+        "tags": ["payment"]
+      },
+      "delete": {
+        "parameters": [
+          { "$ref": "#/parameters/rowFilter.payment.payment_id" },
+          { "$ref": "#/parameters/rowFilter.payment.customer_id" },
+          { "$ref": "#/parameters/rowFilter.payment.staff_id" },
+          { "$ref": "#/parameters/rowFilter.payment.rental_id" },
+          { "$ref": "#/parameters/rowFilter.payment.amount" },
+          { "$ref": "#/parameters/rowFilter.payment.payment_date" },
+          { "$ref": "#/parameters/preferReturn" }
+        ],
+        "responses": { "204": { "description": "No Content" } },
+        "tags": ["payment"]
+      },
+      "patch": {
+        "parameters": [
+          { "$ref": "#/parameters/rowFilter.payment.payment_id" },
+          { "$ref": "#/parameters/rowFilter.payment.customer_id" },
+          { "$ref": "#/parameters/rowFilter.payment.staff_id" },
+          { "$ref": "#/parameters/rowFilter.payment.rental_id" },
+          { "$ref": "#/parameters/rowFilter.payment.amount" },
+          { "$ref": "#/parameters/rowFilter.payment.payment_date" },
+          { "$ref": "#/parameters/body.payment" },
+          { "$ref": "#/parameters/preferReturn" }
+        ],
+        "responses": { "204": { "description": "No Content" } },
+        "tags": ["payment"]
+      }
+    },
+    "/staff_list": {
+      "get": {
+        "parameters": [
+          { "$ref": "#/parameters/rowFilter.staff_list.id" },
+          { "$ref": "#/parameters/rowFilter.staff_list.name" },
+          { "$ref": "#/parameters/rowFilter.staff_list.address" },
+          { "$ref": "#/parameters/rowFilter.staff_list.zip code" },
+          { "$ref": "#/parameters/rowFilter.staff_list.phone" },
+          { "$ref": "#/parameters/rowFilter.staff_list.city" },
+          { "$ref": "#/parameters/rowFilter.staff_list.country" },
+          { "$ref": "#/parameters/rowFilter.staff_list.sid" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/order" },
+          { "$ref": "#/parameters/range" },
+          { "$ref": "#/parameters/rangeUnit" },
+          { "$ref": "#/parameters/offset" },
+          { "$ref": "#/parameters/limit" },
+          { "$ref": "#/parameters/preferCount" }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "items": { "$ref": "#/definitions/staff_list" },
+              "type": "array"
+            }
+          },
+          "206": { "description": "Partial Content" }
+        },
+        "tags": ["staff_list"]
+      }
+    },
+    "/store": {
+      "get": {
+        "parameters": [
+          { "$ref": "#/parameters/rowFilter.store.store_id" },
+          { "$ref": "#/parameters/rowFilter.store.manager_staff_id" },
+          { "$ref": "#/parameters/rowFilter.store.address_id" },
+          { "$ref": "#/parameters/rowFilter.store.last_update" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/order" },
+          { "$ref": "#/parameters/range" },
+          { "$ref": "#/parameters/rangeUnit" },
+          { "$ref": "#/parameters/offset" },
+          { "$ref": "#/parameters/limit" },
+          { "$ref": "#/parameters/preferCount" }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "items": { "$ref": "#/definitions/store" },
+              "type": "array"
+            }
+          },
+          "206": { "description": "Partial Content" }
+        },
+        "tags": ["store"]
+      },
+      "post": {
+        "parameters": [
+          { "$ref": "#/parameters/body.store" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/preferPost" }
+        ],
+        "responses": { "201": { "description": "Created" } },
+        "tags": ["store"]
+      },
+      "delete": {
+        "parameters": [
+          { "$ref": "#/parameters/rowFilter.store.store_id" },
+          { "$ref": "#/parameters/rowFilter.store.manager_staff_id" },
+          { "$ref": "#/parameters/rowFilter.store.address_id" },
+          { "$ref": "#/parameters/rowFilter.store.last_update" },
+          { "$ref": "#/parameters/preferReturn" }
+        ],
+        "responses": { "204": { "description": "No Content" } },
+        "tags": ["store"]
+      },
+      "patch": {
+        "parameters": [
+          { "$ref": "#/parameters/rowFilter.store.store_id" },
+          { "$ref": "#/parameters/rowFilter.store.manager_staff_id" },
+          { "$ref": "#/parameters/rowFilter.store.address_id" },
+          { "$ref": "#/parameters/rowFilter.store.last_update" },
+          { "$ref": "#/parameters/body.store" },
+          { "$ref": "#/parameters/preferReturn" }
+        ],
+        "responses": { "204": { "description": "No Content" } },
+        "tags": ["store"]
+      }
+    },
+    "/category": {
+      "get": {
+        "parameters": [
+          { "$ref": "#/parameters/rowFilter.category.category_id" },
+          { "$ref": "#/parameters/rowFilter.category.name" },
+          { "$ref": "#/parameters/rowFilter.category.last_update" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/order" },
+          { "$ref": "#/parameters/range" },
+          { "$ref": "#/parameters/rangeUnit" },
+          { "$ref": "#/parameters/offset" },
+          { "$ref": "#/parameters/limit" },
+          { "$ref": "#/parameters/preferCount" }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "items": { "$ref": "#/definitions/category" },
+              "type": "array"
+            }
+          },
+          "206": { "description": "Partial Content" }
+        },
+        "tags": ["category"]
+      },
+      "post": {
+        "parameters": [
+          { "$ref": "#/parameters/body.category" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/preferPost" }
+        ],
+        "responses": { "201": { "description": "Created" } },
+        "tags": ["category"]
+      },
+      "delete": {
+        "parameters": [
+          { "$ref": "#/parameters/rowFilter.category.category_id" },
+          { "$ref": "#/parameters/rowFilter.category.name" },
+          { "$ref": "#/parameters/rowFilter.category.last_update" },
+          { "$ref": "#/parameters/preferReturn" }
+        ],
+        "responses": { "204": { "description": "No Content" } },
+        "tags": ["category"]
+      },
+      "patch": {
+        "parameters": [
+          { "$ref": "#/parameters/rowFilter.category.category_id" },
+          { "$ref": "#/parameters/rowFilter.category.name" },
+          { "$ref": "#/parameters/rowFilter.category.last_update" },
+          { "$ref": "#/parameters/body.category" },
+          { "$ref": "#/parameters/preferReturn" }
+        ],
+        "responses": { "204": { "description": "No Content" } },
+        "tags": ["category"]
+      }
+    },
+    "/staff": {
+      "get": {
+        "parameters": [
+          { "$ref": "#/parameters/rowFilter.staff.staff_id" },
+          { "$ref": "#/parameters/rowFilter.staff.first_name" },
+          { "$ref": "#/parameters/rowFilter.staff.last_name" },
+          { "$ref": "#/parameters/rowFilter.staff.address_id" },
+          { "$ref": "#/parameters/rowFilter.staff.email" },
+          { "$ref": "#/parameters/rowFilter.staff.store_id" },
+          { "$ref": "#/parameters/rowFilter.staff.active" },
+          { "$ref": "#/parameters/rowFilter.staff.username" },
+          { "$ref": "#/parameters/rowFilter.staff.password" },
+          { "$ref": "#/parameters/rowFilter.staff.last_update" },
+          { "$ref": "#/parameters/rowFilter.staff.picture" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/order" },
+          { "$ref": "#/parameters/range" },
+          { "$ref": "#/parameters/rangeUnit" },
+          { "$ref": "#/parameters/offset" },
+          { "$ref": "#/parameters/limit" },
+          { "$ref": "#/parameters/preferCount" }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "items": { "$ref": "#/definitions/staff" },
+              "type": "array"
+            }
+          },
+          "206": { "description": "Partial Content" }
+        },
+        "tags": ["staff"]
+      },
+      "post": {
+        "parameters": [
+          { "$ref": "#/parameters/body.staff" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/preferPost" }
+        ],
+        "responses": { "201": { "description": "Created" } },
+        "tags": ["staff"]
+      },
+      "delete": {
+        "parameters": [
+          { "$ref": "#/parameters/rowFilter.staff.staff_id" },
+          { "$ref": "#/parameters/rowFilter.staff.first_name" },
+          { "$ref": "#/parameters/rowFilter.staff.last_name" },
+          { "$ref": "#/parameters/rowFilter.staff.address_id" },
+          { "$ref": "#/parameters/rowFilter.staff.email" },
+          { "$ref": "#/parameters/rowFilter.staff.store_id" },
+          { "$ref": "#/parameters/rowFilter.staff.active" },
+          { "$ref": "#/parameters/rowFilter.staff.username" },
+          { "$ref": "#/parameters/rowFilter.staff.password" },
+          { "$ref": "#/parameters/rowFilter.staff.last_update" },
+          { "$ref": "#/parameters/rowFilter.staff.picture" },
+          { "$ref": "#/parameters/preferReturn" }
+        ],
+        "responses": { "204": { "description": "No Content" } },
+        "tags": ["staff"]
+      },
+      "patch": {
+        "parameters": [
+          { "$ref": "#/parameters/rowFilter.staff.staff_id" },
+          { "$ref": "#/parameters/rowFilter.staff.first_name" },
+          { "$ref": "#/parameters/rowFilter.staff.last_name" },
+          { "$ref": "#/parameters/rowFilter.staff.address_id" },
+          { "$ref": "#/parameters/rowFilter.staff.email" },
+          { "$ref": "#/parameters/rowFilter.staff.store_id" },
+          { "$ref": "#/parameters/rowFilter.staff.active" },
+          { "$ref": "#/parameters/rowFilter.staff.username" },
+          { "$ref": "#/parameters/rowFilter.staff.password" },
+          { "$ref": "#/parameters/rowFilter.staff.last_update" },
+          { "$ref": "#/parameters/rowFilter.staff.picture" },
+          { "$ref": "#/parameters/body.staff" },
+          { "$ref": "#/parameters/preferReturn" }
+        ],
+        "responses": { "204": { "description": "No Content" } },
+        "tags": ["staff"]
+      }
+    },
+    "/sales_by_film_category": {
+      "get": {
+        "parameters": [
+          { "$ref": "#/parameters/rowFilter.sales_by_film_category.category" },
+          {
+            "$ref": "#/parameters/rowFilter.sales_by_film_category.total_sales"
+          },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/order" },
+          { "$ref": "#/parameters/range" },
+          { "$ref": "#/parameters/rangeUnit" },
+          { "$ref": "#/parameters/offset" },
+          { "$ref": "#/parameters/limit" },
+          { "$ref": "#/parameters/preferCount" }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "items": { "$ref": "#/definitions/sales_by_film_category" },
+              "type": "array"
+            }
+          },
+          "206": { "description": "Partial Content" }
+        },
+        "tags": ["sales_by_film_category"]
+      }
+    },
+    "/film_category": {
+      "get": {
+        "parameters": [
+          { "$ref": "#/parameters/rowFilter.film_category.film_id" },
+          { "$ref": "#/parameters/rowFilter.film_category.category_id" },
+          { "$ref": "#/parameters/rowFilter.film_category.last_update" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/order" },
+          { "$ref": "#/parameters/range" },
+          { "$ref": "#/parameters/rangeUnit" },
+          { "$ref": "#/parameters/offset" },
+          { "$ref": "#/parameters/limit" },
+          { "$ref": "#/parameters/preferCount" }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "items": { "$ref": "#/definitions/film_category" },
+              "type": "array"
+            }
+          },
+          "206": { "description": "Partial Content" }
+        },
+        "tags": ["film_category"]
+      },
+      "post": {
+        "parameters": [
+          { "$ref": "#/parameters/body.film_category" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/preferPost" }
+        ],
+        "responses": { "201": { "description": "Created" } },
+        "tags": ["film_category"]
+      },
+      "delete": {
+        "parameters": [
+          { "$ref": "#/parameters/rowFilter.film_category.film_id" },
+          { "$ref": "#/parameters/rowFilter.film_category.category_id" },
+          { "$ref": "#/parameters/rowFilter.film_category.last_update" },
+          { "$ref": "#/parameters/preferReturn" }
+        ],
+        "responses": { "204": { "description": "No Content" } },
+        "tags": ["film_category"]
+      },
+      "patch": {
+        "parameters": [
+          { "$ref": "#/parameters/rowFilter.film_category.film_id" },
+          { "$ref": "#/parameters/rowFilter.film_category.category_id" },
+          { "$ref": "#/parameters/rowFilter.film_category.last_update" },
+          { "$ref": "#/parameters/body.film_category" },
+          { "$ref": "#/parameters/preferReturn" }
+        ],
+        "responses": { "204": { "description": "No Content" } },
+        "tags": ["film_category"]
+      }
+    },
+    "/film": {
+      "get": {
+        "parameters": [
+          { "$ref": "#/parameters/rowFilter.film.film_id" },
+          { "$ref": "#/parameters/rowFilter.film.title" },
+          { "$ref": "#/parameters/rowFilter.film.description" },
+          { "$ref": "#/parameters/rowFilter.film.release_year" },
+          { "$ref": "#/parameters/rowFilter.film.language_id" },
+          { "$ref": "#/parameters/rowFilter.film.original_language_id" },
+          { "$ref": "#/parameters/rowFilter.film.rental_duration" },
+          { "$ref": "#/parameters/rowFilter.film.rental_rate" },
+          { "$ref": "#/parameters/rowFilter.film.length" },
+          { "$ref": "#/parameters/rowFilter.film.replacement_cost" },
+          { "$ref": "#/parameters/rowFilter.film.rating" },
+          { "$ref": "#/parameters/rowFilter.film.last_update" },
+          { "$ref": "#/parameters/rowFilter.film.special_features" },
+          { "$ref": "#/parameters/rowFilter.film.fulltext" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/order" },
+          { "$ref": "#/parameters/range" },
+          { "$ref": "#/parameters/rangeUnit" },
+          { "$ref": "#/parameters/offset" },
+          { "$ref": "#/parameters/limit" },
+          { "$ref": "#/parameters/preferCount" }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "items": { "$ref": "#/definitions/film" },
+              "type": "array"
+            }
+          },
+          "206": { "description": "Partial Content" }
+        },
+        "tags": ["film"]
+      },
+      "post": {
+        "parameters": [
+          { "$ref": "#/parameters/body.film" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/preferPost" }
+        ],
+        "responses": { "201": { "description": "Created" } },
+        "tags": ["film"]
+      },
+      "delete": {
+        "parameters": [
+          { "$ref": "#/parameters/rowFilter.film.film_id" },
+          { "$ref": "#/parameters/rowFilter.film.title" },
+          { "$ref": "#/parameters/rowFilter.film.description" },
+          { "$ref": "#/parameters/rowFilter.film.release_year" },
+          { "$ref": "#/parameters/rowFilter.film.language_id" },
+          { "$ref": "#/parameters/rowFilter.film.original_language_id" },
+          { "$ref": "#/parameters/rowFilter.film.rental_duration" },
+          { "$ref": "#/parameters/rowFilter.film.rental_rate" },
+          { "$ref": "#/parameters/rowFilter.film.length" },
+          { "$ref": "#/parameters/rowFilter.film.replacement_cost" },
+          { "$ref": "#/parameters/rowFilter.film.rating" },
+          { "$ref": "#/parameters/rowFilter.film.last_update" },
+          { "$ref": "#/parameters/rowFilter.film.special_features" },
+          { "$ref": "#/parameters/rowFilter.film.fulltext" },
+          { "$ref": "#/parameters/preferReturn" }
+        ],
+        "responses": { "204": { "description": "No Content" } },
+        "tags": ["film"]
+      },
+      "patch": {
+        "parameters": [
+          { "$ref": "#/parameters/rowFilter.film.film_id" },
+          { "$ref": "#/parameters/rowFilter.film.title" },
+          { "$ref": "#/parameters/rowFilter.film.description" },
+          { "$ref": "#/parameters/rowFilter.film.release_year" },
+          { "$ref": "#/parameters/rowFilter.film.language_id" },
+          { "$ref": "#/parameters/rowFilter.film.original_language_id" },
+          { "$ref": "#/parameters/rowFilter.film.rental_duration" },
+          { "$ref": "#/parameters/rowFilter.film.rental_rate" },
+          { "$ref": "#/parameters/rowFilter.film.length" },
+          { "$ref": "#/parameters/rowFilter.film.replacement_cost" },
+          { "$ref": "#/parameters/rowFilter.film.rating" },
+          { "$ref": "#/parameters/rowFilter.film.last_update" },
+          { "$ref": "#/parameters/rowFilter.film.special_features" },
+          { "$ref": "#/parameters/rowFilter.film.fulltext" },
+          { "$ref": "#/parameters/body.film" },
+          { "$ref": "#/parameters/preferReturn" }
+        ],
+        "responses": { "204": { "description": "No Content" } },
+        "tags": ["film"]
+      }
+    },
+    "/language": {
+      "get": {
+        "parameters": [
+          { "$ref": "#/parameters/rowFilter.language.language_id" },
+          { "$ref": "#/parameters/rowFilter.language.name" },
+          { "$ref": "#/parameters/rowFilter.language.last_update" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/order" },
+          { "$ref": "#/parameters/range" },
+          { "$ref": "#/parameters/rangeUnit" },
+          { "$ref": "#/parameters/offset" },
+          { "$ref": "#/parameters/limit" },
+          { "$ref": "#/parameters/preferCount" }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "items": { "$ref": "#/definitions/language" },
+              "type": "array"
+            }
+          },
+          "206": { "description": "Partial Content" }
+        },
+        "tags": ["language"]
+      },
+      "post": {
+        "parameters": [
+          { "$ref": "#/parameters/body.language" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/preferPost" }
+        ],
+        "responses": { "201": { "description": "Created" } },
+        "tags": ["language"]
+      },
+      "delete": {
+        "parameters": [
+          { "$ref": "#/parameters/rowFilter.language.language_id" },
+          { "$ref": "#/parameters/rowFilter.language.name" },
+          { "$ref": "#/parameters/rowFilter.language.last_update" },
+          { "$ref": "#/parameters/preferReturn" }
+        ],
+        "responses": { "204": { "description": "No Content" } },
+        "tags": ["language"]
+      },
+      "patch": {
+        "parameters": [
+          { "$ref": "#/parameters/rowFilter.language.language_id" },
+          { "$ref": "#/parameters/rowFilter.language.name" },
+          { "$ref": "#/parameters/rowFilter.language.last_update" },
+          { "$ref": "#/parameters/body.language" },
+          { "$ref": "#/parameters/preferReturn" }
+        ],
+        "responses": { "204": { "description": "No Content" } },
+        "tags": ["language"]
+      }
+    },
+    "/rental": {
+      "get": {
+        "parameters": [
+          { "$ref": "#/parameters/rowFilter.rental.rental_id" },
+          { "$ref": "#/parameters/rowFilter.rental.rental_date" },
+          { "$ref": "#/parameters/rowFilter.rental.inventory_id" },
+          { "$ref": "#/parameters/rowFilter.rental.customer_id" },
+          { "$ref": "#/parameters/rowFilter.rental.return_date" },
+          { "$ref": "#/parameters/rowFilter.rental.staff_id" },
+          { "$ref": "#/parameters/rowFilter.rental.last_update" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/order" },
+          { "$ref": "#/parameters/range" },
+          { "$ref": "#/parameters/rangeUnit" },
+          { "$ref": "#/parameters/offset" },
+          { "$ref": "#/parameters/limit" },
+          { "$ref": "#/parameters/preferCount" }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "items": { "$ref": "#/definitions/rental" },
+              "type": "array"
+            }
+          },
+          "206": { "description": "Partial Content" }
+        },
+        "tags": ["rental"]
+      },
+      "post": {
+        "parameters": [
+          { "$ref": "#/parameters/body.rental" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/preferPost" }
+        ],
+        "responses": { "201": { "description": "Created" } },
+        "tags": ["rental"]
+      },
+      "delete": {
+        "parameters": [
+          { "$ref": "#/parameters/rowFilter.rental.rental_id" },
+          { "$ref": "#/parameters/rowFilter.rental.rental_date" },
+          { "$ref": "#/parameters/rowFilter.rental.inventory_id" },
+          { "$ref": "#/parameters/rowFilter.rental.customer_id" },
+          { "$ref": "#/parameters/rowFilter.rental.return_date" },
+          { "$ref": "#/parameters/rowFilter.rental.staff_id" },
+          { "$ref": "#/parameters/rowFilter.rental.last_update" },
+          { "$ref": "#/parameters/preferReturn" }
+        ],
+        "responses": { "204": { "description": "No Content" } },
+        "tags": ["rental"]
+      },
+      "patch": {
+        "parameters": [
+          { "$ref": "#/parameters/rowFilter.rental.rental_id" },
+          { "$ref": "#/parameters/rowFilter.rental.rental_date" },
+          { "$ref": "#/parameters/rowFilter.rental.inventory_id" },
+          { "$ref": "#/parameters/rowFilter.rental.customer_id" },
+          { "$ref": "#/parameters/rowFilter.rental.return_date" },
+          { "$ref": "#/parameters/rowFilter.rental.staff_id" },
+          { "$ref": "#/parameters/rowFilter.rental.last_update" },
+          { "$ref": "#/parameters/body.rental" },
+          { "$ref": "#/parameters/preferReturn" }
+        ],
+        "responses": { "204": { "description": "No Content" } },
+        "tags": ["rental"]
+      }
+    },
+    "/customer": {
+      "get": {
+        "parameters": [
+          { "$ref": "#/parameters/rowFilter.customer.customer_id" },
+          { "$ref": "#/parameters/rowFilter.customer.store_id" },
+          { "$ref": "#/parameters/rowFilter.customer.first_name" },
+          { "$ref": "#/parameters/rowFilter.customer.last_name" },
+          { "$ref": "#/parameters/rowFilter.customer.email" },
+          { "$ref": "#/parameters/rowFilter.customer.address_id" },
+          { "$ref": "#/parameters/rowFilter.customer.activebool" },
+          { "$ref": "#/parameters/rowFilter.customer.create_date" },
+          { "$ref": "#/parameters/rowFilter.customer.last_update" },
+          { "$ref": "#/parameters/rowFilter.customer.active" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/order" },
+          { "$ref": "#/parameters/range" },
+          { "$ref": "#/parameters/rangeUnit" },
+          { "$ref": "#/parameters/offset" },
+          { "$ref": "#/parameters/limit" },
+          { "$ref": "#/parameters/preferCount" }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "items": { "$ref": "#/definitions/customer" },
+              "type": "array"
+            }
+          },
+          "206": { "description": "Partial Content" }
+        },
+        "tags": ["customer"]
+      },
+      "post": {
+        "parameters": [
+          { "$ref": "#/parameters/body.customer" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/preferPost" }
+        ],
+        "responses": { "201": { "description": "Created" } },
+        "tags": ["customer"]
+      },
+      "delete": {
+        "parameters": [
+          { "$ref": "#/parameters/rowFilter.customer.customer_id" },
+          { "$ref": "#/parameters/rowFilter.customer.store_id" },
+          { "$ref": "#/parameters/rowFilter.customer.first_name" },
+          { "$ref": "#/parameters/rowFilter.customer.last_name" },
+          { "$ref": "#/parameters/rowFilter.customer.email" },
+          { "$ref": "#/parameters/rowFilter.customer.address_id" },
+          { "$ref": "#/parameters/rowFilter.customer.activebool" },
+          { "$ref": "#/parameters/rowFilter.customer.create_date" },
+          { "$ref": "#/parameters/rowFilter.customer.last_update" },
+          { "$ref": "#/parameters/rowFilter.customer.active" },
+          { "$ref": "#/parameters/preferReturn" }
+        ],
+        "responses": { "204": { "description": "No Content" } },
+        "tags": ["customer"]
+      },
+      "patch": {
+        "parameters": [
+          { "$ref": "#/parameters/rowFilter.customer.customer_id" },
+          { "$ref": "#/parameters/rowFilter.customer.store_id" },
+          { "$ref": "#/parameters/rowFilter.customer.first_name" },
+          { "$ref": "#/parameters/rowFilter.customer.last_name" },
+          { "$ref": "#/parameters/rowFilter.customer.email" },
+          { "$ref": "#/parameters/rowFilter.customer.address_id" },
+          { "$ref": "#/parameters/rowFilter.customer.activebool" },
+          { "$ref": "#/parameters/rowFilter.customer.create_date" },
+          { "$ref": "#/parameters/rowFilter.customer.last_update" },
+          { "$ref": "#/parameters/rowFilter.customer.active" },
+          { "$ref": "#/parameters/body.customer" },
+          { "$ref": "#/parameters/preferReturn" }
+        ],
+        "responses": { "204": { "description": "No Content" } },
+        "tags": ["customer"]
+      }
+    },
+    "/address": {
+      "get": {
+        "parameters": [
+          { "$ref": "#/parameters/rowFilter.address.address_id" },
+          { "$ref": "#/parameters/rowFilter.address.address" },
+          { "$ref": "#/parameters/rowFilter.address.address2" },
+          { "$ref": "#/parameters/rowFilter.address.district" },
+          { "$ref": "#/parameters/rowFilter.address.city_id" },
+          { "$ref": "#/parameters/rowFilter.address.postal_code" },
+          { "$ref": "#/parameters/rowFilter.address.phone" },
+          { "$ref": "#/parameters/rowFilter.address.last_update" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/order" },
+          { "$ref": "#/parameters/range" },
+          { "$ref": "#/parameters/rangeUnit" },
+          { "$ref": "#/parameters/offset" },
+          { "$ref": "#/parameters/limit" },
+          { "$ref": "#/parameters/preferCount" }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "items": { "$ref": "#/definitions/address" },
+              "type": "array"
+            }
+          },
+          "206": { "description": "Partial Content" }
+        },
+        "tags": ["address"]
+      },
+      "post": {
+        "parameters": [
+          { "$ref": "#/parameters/body.address" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/preferPost" }
+        ],
+        "responses": { "201": { "description": "Created" } },
+        "tags": ["address"]
+      },
+      "delete": {
+        "parameters": [
+          { "$ref": "#/parameters/rowFilter.address.address_id" },
+          { "$ref": "#/parameters/rowFilter.address.address" },
+          { "$ref": "#/parameters/rowFilter.address.address2" },
+          { "$ref": "#/parameters/rowFilter.address.district" },
+          { "$ref": "#/parameters/rowFilter.address.city_id" },
+          { "$ref": "#/parameters/rowFilter.address.postal_code" },
+          { "$ref": "#/parameters/rowFilter.address.phone" },
+          { "$ref": "#/parameters/rowFilter.address.last_update" },
+          { "$ref": "#/parameters/preferReturn" }
+        ],
+        "responses": { "204": { "description": "No Content" } },
+        "tags": ["address"]
+      },
+      "patch": {
+        "parameters": [
+          { "$ref": "#/parameters/rowFilter.address.address_id" },
+          { "$ref": "#/parameters/rowFilter.address.address" },
+          { "$ref": "#/parameters/rowFilter.address.address2" },
+          { "$ref": "#/parameters/rowFilter.address.district" },
+          { "$ref": "#/parameters/rowFilter.address.city_id" },
+          { "$ref": "#/parameters/rowFilter.address.postal_code" },
+          { "$ref": "#/parameters/rowFilter.address.phone" },
+          { "$ref": "#/parameters/rowFilter.address.last_update" },
+          { "$ref": "#/parameters/body.address" },
+          { "$ref": "#/parameters/preferReturn" }
+        ],
+        "responses": { "204": { "description": "No Content" } },
+        "tags": ["address"]
+      }
+    },
+    "/country": {
+      "get": {
+        "parameters": [
+          { "$ref": "#/parameters/rowFilter.country.country_id" },
+          { "$ref": "#/parameters/rowFilter.country.country" },
+          { "$ref": "#/parameters/rowFilter.country.last_update" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/order" },
+          { "$ref": "#/parameters/range" },
+          { "$ref": "#/parameters/rangeUnit" },
+          { "$ref": "#/parameters/offset" },
+          { "$ref": "#/parameters/limit" },
+          { "$ref": "#/parameters/preferCount" }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "items": { "$ref": "#/definitions/country" },
+              "type": "array"
+            }
+          },
+          "206": { "description": "Partial Content" }
+        },
+        "tags": ["country"]
+      },
+      "post": {
+        "parameters": [
+          { "$ref": "#/parameters/body.country" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/preferPost" }
+        ],
+        "responses": { "201": { "description": "Created" } },
+        "tags": ["country"]
+      },
+      "delete": {
+        "parameters": [
+          { "$ref": "#/parameters/rowFilter.country.country_id" },
+          { "$ref": "#/parameters/rowFilter.country.country" },
+          { "$ref": "#/parameters/rowFilter.country.last_update" },
+          { "$ref": "#/parameters/preferReturn" }
+        ],
+        "responses": { "204": { "description": "No Content" } },
+        "tags": ["country"]
+      },
+      "patch": {
+        "parameters": [
+          { "$ref": "#/parameters/rowFilter.country.country_id" },
+          { "$ref": "#/parameters/rowFilter.country.country" },
+          { "$ref": "#/parameters/rowFilter.country.last_update" },
+          { "$ref": "#/parameters/body.country" },
+          { "$ref": "#/parameters/preferReturn" }
+        ],
+        "responses": { "204": { "description": "No Content" } },
+        "tags": ["country"]
+      }
+    },
+    "/actor_info": {
+      "get": {
+        "parameters": [
+          { "$ref": "#/parameters/rowFilter.actor_info.actor_id" },
+          { "$ref": "#/parameters/rowFilter.actor_info.first_name" },
+          { "$ref": "#/parameters/rowFilter.actor_info.last_name" },
+          { "$ref": "#/parameters/rowFilter.actor_info.film_info" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/order" },
+          { "$ref": "#/parameters/range" },
+          { "$ref": "#/parameters/rangeUnit" },
+          { "$ref": "#/parameters/offset" },
+          { "$ref": "#/parameters/limit" },
+          { "$ref": "#/parameters/preferCount" }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "items": { "$ref": "#/definitions/actor_info" },
+              "type": "array"
+            }
+          },
+          "206": { "description": "Partial Content" }
+        },
+        "tags": ["actor_info"]
+      }
+    },
+    "/film_list": {
+      "get": {
+        "parameters": [
+          { "$ref": "#/parameters/rowFilter.film_list.fid" },
+          { "$ref": "#/parameters/rowFilter.film_list.title" },
+          { "$ref": "#/parameters/rowFilter.film_list.description" },
+          { "$ref": "#/parameters/rowFilter.film_list.category" },
+          { "$ref": "#/parameters/rowFilter.film_list.price" },
+          { "$ref": "#/parameters/rowFilter.film_list.length" },
+          { "$ref": "#/parameters/rowFilter.film_list.rating" },
+          { "$ref": "#/parameters/rowFilter.film_list.actors" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/order" },
+          { "$ref": "#/parameters/range" },
+          { "$ref": "#/parameters/rangeUnit" },
+          { "$ref": "#/parameters/offset" },
+          { "$ref": "#/parameters/limit" },
+          { "$ref": "#/parameters/preferCount" }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "items": { "$ref": "#/definitions/film_list" },
+              "type": "array"
+            }
+          },
+          "206": { "description": "Partial Content" }
+        },
+        "tags": ["film_list"]
+      }
+    },
+    "/inventory": {
+      "get": {
+        "parameters": [
+          { "$ref": "#/parameters/rowFilter.inventory.inventory_id" },
+          { "$ref": "#/parameters/rowFilter.inventory.film_id" },
+          { "$ref": "#/parameters/rowFilter.inventory.store_id" },
+          { "$ref": "#/parameters/rowFilter.inventory.last_update" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/order" },
+          { "$ref": "#/parameters/range" },
+          { "$ref": "#/parameters/rangeUnit" },
+          { "$ref": "#/parameters/offset" },
+          { "$ref": "#/parameters/limit" },
+          { "$ref": "#/parameters/preferCount" }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "items": { "$ref": "#/definitions/inventory" },
+              "type": "array"
+            }
+          },
+          "206": { "description": "Partial Content" }
+        },
+        "tags": ["inventory"]
+      },
+      "post": {
+        "parameters": [
+          { "$ref": "#/parameters/body.inventory" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/preferPost" }
+        ],
+        "responses": { "201": { "description": "Created" } },
+        "tags": ["inventory"]
+      },
+      "delete": {
+        "parameters": [
+          { "$ref": "#/parameters/rowFilter.inventory.inventory_id" },
+          { "$ref": "#/parameters/rowFilter.inventory.film_id" },
+          { "$ref": "#/parameters/rowFilter.inventory.store_id" },
+          { "$ref": "#/parameters/rowFilter.inventory.last_update" },
+          { "$ref": "#/parameters/preferReturn" }
+        ],
+        "responses": { "204": { "description": "No Content" } },
+        "tags": ["inventory"]
+      },
+      "patch": {
+        "parameters": [
+          { "$ref": "#/parameters/rowFilter.inventory.inventory_id" },
+          { "$ref": "#/parameters/rowFilter.inventory.film_id" },
+          { "$ref": "#/parameters/rowFilter.inventory.store_id" },
+          { "$ref": "#/parameters/rowFilter.inventory.last_update" },
+          { "$ref": "#/parameters/body.inventory" },
+          { "$ref": "#/parameters/preferReturn" }
+        ],
+        "responses": { "204": { "description": "No Content" } },
+        "tags": ["inventory"]
+      }
+    },
+    "/city": {
+      "get": {
+        "parameters": [
+          { "$ref": "#/parameters/rowFilter.city.city_id" },
+          { "$ref": "#/parameters/rowFilter.city.city" },
+          { "$ref": "#/parameters/rowFilter.city.country_id" },
+          { "$ref": "#/parameters/rowFilter.city.last_update" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/order" },
+          { "$ref": "#/parameters/range" },
+          { "$ref": "#/parameters/rangeUnit" },
+          { "$ref": "#/parameters/offset" },
+          { "$ref": "#/parameters/limit" },
+          { "$ref": "#/parameters/preferCount" }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "items": { "$ref": "#/definitions/city" },
+              "type": "array"
+            }
+          },
+          "206": { "description": "Partial Content" }
+        },
+        "tags": ["city"]
+      },
+      "post": {
+        "parameters": [
+          { "$ref": "#/parameters/body.city" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/preferPost" }
+        ],
+        "responses": { "201": { "description": "Created" } },
+        "tags": ["city"]
+      },
+      "delete": {
+        "parameters": [
+          { "$ref": "#/parameters/rowFilter.city.city_id" },
+          { "$ref": "#/parameters/rowFilter.city.city" },
+          { "$ref": "#/parameters/rowFilter.city.country_id" },
+          { "$ref": "#/parameters/rowFilter.city.last_update" },
+          { "$ref": "#/parameters/preferReturn" }
+        ],
+        "responses": { "204": { "description": "No Content" } },
+        "tags": ["city"]
+      },
+      "patch": {
+        "parameters": [
+          { "$ref": "#/parameters/rowFilter.city.city_id" },
+          { "$ref": "#/parameters/rowFilter.city.city" },
+          { "$ref": "#/parameters/rowFilter.city.country_id" },
+          { "$ref": "#/parameters/rowFilter.city.last_update" },
+          { "$ref": "#/parameters/body.city" },
+          { "$ref": "#/parameters/preferReturn" }
+        ],
+        "responses": { "204": { "description": "No Content" } },
+        "tags": ["city"]
+      }
+    },
+    "/rental_by_category": {
+      "get": {
+        "parameters": [
+          { "$ref": "#/parameters/rowFilter.rental_by_category.category" },
+          { "$ref": "#/parameters/rowFilter.rental_by_category.total_sales" },
+          { "$ref": "#/parameters/select" },
+          { "$ref": "#/parameters/order" },
+          { "$ref": "#/parameters/range" },
+          { "$ref": "#/parameters/rangeUnit" },
+          { "$ref": "#/parameters/offset" },
+          { "$ref": "#/parameters/limit" },
+          { "$ref": "#/parameters/preferCount" }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "items": { "$ref": "#/definitions/rental_by_category" },
+              "type": "array"
+            }
+          },
+          "206": { "description": "Partial Content" }
+        },
+        "tags": ["rental_by_category"]
+      }
+    },
+    "/rpc/url_decode": {
+      "get": {
+        "parameters": [
+          {
+            "format": "text",
+            "in": "query",
+            "name": "data",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "produces": [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        "responses": { "200": { "description": "OK" } },
+        "tags": ["(rpc) url_decode"]
+      },
+      "post": {
+        "parameters": [
+          {
+            "in": "body",
+            "name": "args",
+            "required": true,
+            "schema": {
+              "properties": { "data": { "format": "text", "type": "string" } },
+              "required": ["data"],
+              "type": "object"
+            }
+          },
+          { "$ref": "#/parameters/preferParams" }
+        ],
+        "produces": [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        "responses": { "200": { "description": "OK" } },
+        "tags": ["(rpc) url_decode"]
+      }
+    },
+    "/rpc/film_not_in_stock": {
+      "get": {
+        "parameters": [
+          {
+            "format": "integer",
+            "in": "query",
+            "name": "p_film_id",
+            "required": true,
+            "type": "integer"
+          },
+          {
+            "format": "integer",
+            "in": "query",
+            "name": "p_store_id",
+            "required": true,
+            "type": "integer"
+          }
+        ],
+        "produces": [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        "responses": { "200": { "description": "OK" } },
+        "tags": ["(rpc) film_not_in_stock"]
+      },
+      "post": {
+        "parameters": [
+          {
+            "in": "body",
+            "name": "args",
+            "required": true,
+            "schema": {
+              "properties": {
+                "p_film_id": { "format": "integer", "type": "integer" },
+                "p_store_id": { "format": "integer", "type": "integer" }
+              },
+              "required": ["p_film_id", "p_store_id"],
+              "type": "object"
+            }
+          },
+          { "$ref": "#/parameters/preferParams" }
+        ],
+        "produces": [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        "responses": { "200": { "description": "OK" } },
+        "tags": ["(rpc) film_not_in_stock"]
+      }
+    },
+    "/rpc/gen_random_uuid": {
+      "get": {
+        "produces": [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        "responses": { "200": { "description": "OK" } },
+        "tags": ["(rpc) gen_random_uuid"]
+      },
+      "post": {
+        "parameters": [
+          {
+            "in": "body",
+            "name": "args",
+            "required": true,
+            "schema": { "type": "object" }
+          },
+          { "$ref": "#/parameters/preferParams" }
+        ],
+        "produces": [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        "responses": { "200": { "description": "OK" } },
+        "tags": ["(rpc) gen_random_uuid"]
+      }
+    },
+    "/rpc/verify": {
+      "get": {
+        "parameters": [
+          {
+            "format": "text",
+            "in": "query",
+            "name": "token",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "format": "text",
+            "in": "query",
+            "name": "secret",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "format": "text",
+            "in": "query",
+            "name": "algorithm",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "produces": [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        "responses": { "200": { "description": "OK" } },
+        "tags": ["(rpc) verify"]
+      },
+      "post": {
+        "parameters": [
+          {
+            "in": "body",
+            "name": "args",
+            "required": true,
+            "schema": {
+              "properties": {
+                "algorithm": { "format": "text", "type": "string" },
+                "secret": { "format": "text", "type": "string" },
+                "token": { "format": "text", "type": "string" }
+              },
+              "required": ["token", "secret"],
+              "type": "object"
+            }
+          },
+          { "$ref": "#/parameters/preferParams" }
+        ],
+        "produces": [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        "responses": { "200": { "description": "OK" } },
+        "tags": ["(rpc) verify"]
+      }
+    },
+    "/rpc/pgp_key_id": {
+      "get": {
+        "parameters": [
+          {
+            "format": "bytea",
+            "in": "query",
+            "name": "",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "produces": [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        "responses": { "200": { "description": "OK" } },
+        "tags": ["(rpc) pgp_key_id"]
+      },
+      "post": {
+        "parameters": [
+          {
+            "in": "body",
+            "name": "args",
+            "required": true,
+            "schema": {
+              "properties": { "": { "format": "bytea", "type": "string" } },
+              "required": [""],
+              "type": "object"
+            }
+          },
+          { "$ref": "#/parameters/preferParams" }
+        ],
+        "produces": [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        "responses": { "200": { "description": "OK" } },
+        "tags": ["(rpc) pgp_key_id"]
+      }
+    },
+    "/rpc/algorithm_sign": {
+      "get": {
+        "parameters": [
+          {
+            "format": "text",
+            "in": "query",
+            "name": "signables",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "format": "text",
+            "in": "query",
+            "name": "secret",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "format": "text",
+            "in": "query",
+            "name": "algorithm",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "produces": [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        "responses": { "200": { "description": "OK" } },
+        "tags": ["(rpc) algorithm_sign"]
+      },
+      "post": {
+        "parameters": [
+          {
+            "in": "body",
+            "name": "args",
+            "required": true,
+            "schema": {
+              "properties": {
+                "algorithm": { "format": "text", "type": "string" },
+                "secret": { "format": "text", "type": "string" },
+                "signables": { "format": "text", "type": "string" }
+              },
+              "required": ["signables", "secret", "algorithm"],
+              "type": "object"
+            }
+          },
+          { "$ref": "#/parameters/preferParams" }
+        ],
+        "produces": [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        "responses": { "200": { "description": "OK" } },
+        "tags": ["(rpc) algorithm_sign"]
+      }
+    },
+    "/rpc/primary_keys": {
+      "get": {
+        "produces": [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        "responses": { "200": { "description": "OK" } },
+        "tags": ["(rpc) primary_keys"]
+      },
+      "post": {
+        "parameters": [
+          {
+            "in": "body",
+            "name": "args",
+            "required": true,
+            "schema": { "type": "object" }
+          },
+          { "$ref": "#/parameters/preferParams" }
+        ],
+        "produces": [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        "responses": { "200": { "description": "OK" } },
+        "tags": ["(rpc) primary_keys"]
+      }
+    },
+    "/rpc/get_customer_balance": {
+      "get": {
+        "parameters": [
+          {
+            "format": "integer",
+            "in": "query",
+            "name": "p_customer_id",
+            "required": true,
+            "type": "integer"
+          },
+          {
+            "format": "timestamp with time zone",
+            "in": "query",
+            "name": "p_effective_date",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "produces": [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        "responses": { "200": { "description": "OK" } },
+        "tags": ["(rpc) get_customer_balance"]
+      },
+      "post": {
+        "parameters": [
+          {
+            "in": "body",
+            "name": "args",
+            "required": true,
+            "schema": {
+              "properties": {
+                "p_customer_id": { "format": "integer", "type": "integer" },
+                "p_effective_date": {
+                  "format": "timestamp with time zone",
+                  "type": "string"
+                }
+              },
+              "required": ["p_customer_id", "p_effective_date"],
+              "type": "object"
+            }
+          },
+          { "$ref": "#/parameters/preferParams" }
+        ],
+        "produces": [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        "responses": { "200": { "description": "OK" } },
+        "tags": ["(rpc) get_customer_balance"]
+      }
+    },
+    "/rpc/dearmor": {
+      "get": {
+        "parameters": [
+          {
+            "format": "text",
+            "in": "query",
+            "name": "",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "produces": [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        "responses": { "200": { "description": "OK" } },
+        "tags": ["(rpc) dearmor"]
+      },
+      "post": {
+        "parameters": [
+          {
+            "in": "body",
+            "name": "args",
+            "required": true,
+            "schema": {
+              "properties": { "": { "format": "text", "type": "string" } },
+              "required": [""],
+              "type": "object"
+            }
+          },
+          { "$ref": "#/parameters/preferParams" }
+        ],
+        "produces": [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        "responses": { "200": { "description": "OK" } },
+        "tags": ["(rpc) dearmor"]
+      }
+    },
+    "/rpc/inventory_in_stock": {
+      "get": {
+        "parameters": [
+          {
+            "format": "integer",
+            "in": "query",
+            "name": "p_inventory_id",
+            "required": true,
+            "type": "integer"
+          }
+        ],
+        "produces": [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        "responses": { "200": { "description": "OK" } },
+        "tags": ["(rpc) inventory_in_stock"]
+      },
+      "post": {
+        "parameters": [
+          {
+            "in": "body",
+            "name": "args",
+            "required": true,
+            "schema": {
+              "properties": {
+                "p_inventory_id": { "format": "integer", "type": "integer" }
+              },
+              "required": ["p_inventory_id"],
+              "type": "object"
+            }
+          },
+          { "$ref": "#/parameters/preferParams" }
+        ],
+        "produces": [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        "responses": { "200": { "description": "OK" } },
+        "tags": ["(rpc) inventory_in_stock"]
+      }
+    },
+    "/rpc/rewards_report": {
+      "get": {
+        "parameters": [
+          {
+            "format": "integer",
+            "in": "query",
+            "name": "min_monthly_purchases",
+            "required": true,
+            "type": "integer"
+          },
+          {
+            "format": "numeric",
+            "in": "query",
+            "name": "min_dollar_amount_purchased",
+            "required": true,
+            "type": "number"
+          }
+        ],
+        "produces": [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        "responses": { "200": { "description": "OK" } },
+        "tags": ["(rpc) rewards_report"]
+      },
+      "post": {
+        "parameters": [
+          {
+            "in": "body",
+            "name": "args",
+            "required": true,
+            "schema": {
+              "properties": {
+                "min_dollar_amount_purchased": {
+                  "format": "numeric",
+                  "type": "number"
+                },
+                "min_monthly_purchases": {
+                  "format": "integer",
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "min_monthly_purchases",
+                "min_dollar_amount_purchased"
+              ],
+              "type": "object"
+            }
+          },
+          { "$ref": "#/parameters/preferParams" }
+        ],
+        "produces": [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        "responses": { "200": { "description": "OK" } },
+        "tags": ["(rpc) rewards_report"]
+      }
+    },
+    "/rpc/foreign_keys": {
+      "get": {
+        "produces": [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        "responses": { "200": { "description": "OK" } },
+        "tags": ["(rpc) foreign_keys"]
+      },
+      "post": {
+        "parameters": [
+          {
+            "in": "body",
+            "name": "args",
+            "required": true,
+            "schema": { "type": "object" }
+          },
+          { "$ref": "#/parameters/preferParams" }
+        ],
+        "produces": [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        "responses": { "200": { "description": "OK" } },
+        "tags": ["(rpc) foreign_keys"]
+      }
+    },
+    "/rpc/gen_salt": {
+      "get": {
+        "parameters": [
+          {
+            "format": "text",
+            "in": "query",
+            "name": "",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "produces": [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        "responses": { "200": { "description": "OK" } },
+        "tags": ["(rpc) gen_salt"]
+      },
+      "post": {
+        "parameters": [
+          {
+            "in": "body",
+            "name": "args",
+            "required": true,
+            "schema": {
+              "properties": { "": { "format": "text", "type": "string" } },
+              "required": [""],
+              "type": "object"
+            }
+          },
+          { "$ref": "#/parameters/preferParams" }
+        ],
+        "produces": [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        "responses": { "200": { "description": "OK" } },
+        "tags": ["(rpc) gen_salt"]
+      }
+    },
+    "/rpc/pgp_armor_headers": {
+      "get": {
+        "parameters": [
+          {
+            "format": "text",
+            "in": "query",
+            "name": "",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "produces": [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        "responses": { "200": { "description": "OK" } },
+        "tags": ["(rpc) pgp_armor_headers"]
+      },
+      "post": {
+        "parameters": [
+          {
+            "in": "body",
+            "name": "args",
+            "required": true,
+            "schema": {
+              "properties": { "": { "format": "text", "type": "string" } },
+              "required": [""],
+              "type": "object"
+            }
+          },
+          { "$ref": "#/parameters/preferParams" }
+        ],
+        "produces": [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        "responses": { "200": { "description": "OK" } },
+        "tags": ["(rpc) pgp_armor_headers"]
+      }
+    },
+    "/rpc/sign": {
+      "get": {
+        "parameters": [
+          {
+            "format": "json",
+            "in": "query",
+            "name": "payload",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "format": "text",
+            "in": "query",
+            "name": "secret",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "format": "text",
+            "in": "query",
+            "name": "algorithm",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "produces": [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        "responses": { "200": { "description": "OK" } },
+        "tags": ["(rpc) sign"]
+      },
+      "post": {
+        "parameters": [
+          {
+            "in": "body",
+            "name": "args",
+            "required": true,
+            "schema": {
+              "properties": {
+                "algorithm": { "format": "text", "type": "string" },
+                "payload": { "format": "json" },
+                "secret": { "format": "text", "type": "string" }
+              },
+              "required": ["payload", "secret"],
+              "type": "object"
+            }
+          },
+          { "$ref": "#/parameters/preferParams" }
+        ],
+        "produces": [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        "responses": { "200": { "description": "OK" } },
+        "tags": ["(rpc) sign"]
+      }
+    },
+    "/rpc/film_in_stock": {
+      "get": {
+        "parameters": [
+          {
+            "format": "integer",
+            "in": "query",
+            "name": "p_film_id",
+            "required": true,
+            "type": "integer"
+          },
+          {
+            "format": "integer",
+            "in": "query",
+            "name": "p_store_id",
+            "required": true,
+            "type": "integer"
+          }
+        ],
+        "produces": [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        "responses": { "200": { "description": "OK" } },
+        "tags": ["(rpc) film_in_stock"]
+      },
+      "post": {
+        "parameters": [
+          {
+            "in": "body",
+            "name": "args",
+            "required": true,
+            "schema": {
+              "properties": {
+                "p_film_id": { "format": "integer", "type": "integer" },
+                "p_store_id": { "format": "integer", "type": "integer" }
+              },
+              "required": ["p_film_id", "p_store_id"],
+              "type": "object"
+            }
+          },
+          { "$ref": "#/parameters/preferParams" }
+        ],
+        "produces": [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        "responses": { "200": { "description": "OK" } },
+        "tags": ["(rpc) film_in_stock"]
+      }
+    },
+    "/rpc/login": {
+      "get": {
+        "parameters": [
+          {
+            "format": "text",
+            "in": "query",
+            "name": "email",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "format": "text",
+            "in": "query",
+            "name": "pass",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "produces": [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        "responses": { "200": { "description": "OK" } },
+        "tags": ["(rpc) login"]
+      },
+      "post": {
+        "parameters": [
+          {
+            "in": "body",
+            "name": "args",
+            "required": true,
+            "schema": {
+              "properties": {
+                "email": { "format": "text", "type": "string" },
+                "pass": { "format": "text", "type": "string" }
+              },
+              "required": ["email", "pass"],
+              "type": "object"
+            }
+          },
+          { "$ref": "#/parameters/preferParams" }
+        ],
+        "produces": [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        "responses": { "200": { "description": "OK" } },
+        "tags": ["(rpc) login"]
+      }
+    },
+    "/rpc/url_encode": {
+      "get": {
+        "parameters": [
+          {
+            "format": "bytea",
+            "in": "query",
+            "name": "data",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "produces": [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        "responses": { "200": { "description": "OK" } },
+        "tags": ["(rpc) url_encode"]
+      },
+      "post": {
+        "parameters": [
+          {
+            "in": "body",
+            "name": "args",
+            "required": true,
+            "schema": {
+              "properties": { "data": { "format": "bytea", "type": "string" } },
+              "required": ["data"],
+              "type": "object"
+            }
+          },
+          { "$ref": "#/parameters/preferParams" }
+        ],
+        "produces": [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        "responses": { "200": { "description": "OK" } },
+        "tags": ["(rpc) url_encode"]
+      }
+    },
+    "/rpc/inventory_held_by_customer": {
+      "get": {
+        "parameters": [
+          {
+            "format": "integer",
+            "in": "query",
+            "name": "p_inventory_id",
+            "required": true,
+            "type": "integer"
+          }
+        ],
+        "produces": [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        "responses": { "200": { "description": "OK" } },
+        "tags": ["(rpc) inventory_held_by_customer"]
+      },
+      "post": {
+        "parameters": [
+          {
+            "in": "body",
+            "name": "args",
+            "required": true,
+            "schema": {
+              "properties": {
+                "p_inventory_id": { "format": "integer", "type": "integer" }
+              },
+              "required": ["p_inventory_id"],
+              "type": "object"
+            }
+          },
+          { "$ref": "#/parameters/preferParams" }
+        ],
+        "produces": [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        "responses": { "200": { "description": "OK" } },
+        "tags": ["(rpc) inventory_held_by_customer"]
+      }
+    },
+    "/rpc/fips_mode": {
+      "get": {
+        "produces": [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        "responses": { "200": { "description": "OK" } },
+        "tags": ["(rpc) fips_mode"]
+      },
+      "post": {
+        "parameters": [
+          {
+            "in": "body",
+            "name": "args",
+            "required": true,
+            "schema": { "type": "object" }
+          },
+          { "$ref": "#/parameters/preferParams" }
+        ],
+        "produces": [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        "responses": { "200": { "description": "OK" } },
+        "tags": ["(rpc) fips_mode"]
+      }
+    },
+    "/rpc/armor": {
+      "get": {
+        "parameters": [
+          {
+            "format": "bytea",
+            "in": "query",
+            "name": "",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "produces": [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        "responses": { "200": { "description": "OK" } },
+        "tags": ["(rpc) armor"]
+      },
+      "post": {
+        "parameters": [
+          {
+            "in": "body",
+            "name": "args",
+            "required": true,
+            "schema": {
+              "properties": { "": { "format": "bytea", "type": "string" } },
+              "required": [""],
+              "type": "object"
+            }
+          },
+          { "$ref": "#/parameters/preferParams" }
+        ],
+        "produces": [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        "responses": { "200": { "description": "OK" } },
+        "tags": ["(rpc) armor"]
+      }
+    }
+  },
+  "definitions": {
+    "sales_by_store": {
+      "properties": {
+        "store": { "format": "text", "type": "string" },
+        "manager": { "format": "text", "type": "string" },
+        "total_sales": { "format": "numeric", "type": "number" }
+      },
+      "type": "object"
+    },
+    "actor": {
+      "required": ["actor_id", "first_name", "last_name", "last_update"],
+      "properties": {
+        "actor_id": {
+          "description": "Note:\nThis is a Primary Key.<pk/>",
+          "format": "integer",
+          "type": "integer"
+        },
+        "first_name": { "format": "text", "type": "string" },
+        "last_name": { "format": "text", "type": "string" },
+        "last_update": {
+          "default": "now()",
+          "format": "timestamp with time zone",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "customer_list": {
+      "properties": {
+        "id": {
+          "description": "Note:\nThis is a Primary Key.<pk/>",
+          "format": "integer",
+          "type": "integer"
+        },
+        "name": { "format": "text", "type": "string" },
+        "address": { "format": "text", "type": "string" },
+        "zip code": { "format": "text", "type": "string" },
+        "phone": { "format": "text", "type": "string" },
+        "city": { "format": "text", "type": "string" },
+        "country": { "format": "text", "type": "string" },
+        "notes": { "format": "text", "type": "string" },
+        "sid": {
+          "description": "Note:\nThis is a Foreign Key to `store.store_id`.<fk table='store' column='store_id'/>",
+          "format": "integer",
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "nicer_but_slower_film_list": {
+      "properties": {
+        "fid": {
+          "description": "Note:\nThis is a Primary Key.<pk/>",
+          "format": "integer",
+          "type": "integer"
+        },
+        "title": { "format": "text", "type": "string" },
+        "description": { "format": "text", "type": "string" },
+        "category": { "format": "text", "type": "string" },
+        "price": { "format": "numeric", "type": "number" },
+        "length": { "format": "smallint", "type": "integer" },
+        "rating": {
+          "enum": ["G", "PG", "PG-13", "R", "NC-17"],
+          "format": "public.mpaa_rating",
+          "type": "string"
+        },
+        "actors": { "format": "text", "type": "string" }
+      },
+      "type": "object"
+    },
+    "film_actor": {
+      "required": ["actor_id", "film_id", "last_update"],
+      "properties": {
+        "actor_id": {
+          "description": "Note:\nThis is a Primary Key.<pk/>\nThis is a Foreign Key to `actor.actor_id`.<fk table='actor' column='actor_id'/>",
+          "format": "integer",
+          "type": "integer"
+        },
+        "film_id": {
+          "description": "Note:\nThis is a Primary Key.<pk/>\nThis is a Foreign Key to `film.film_id`.<fk table='film' column='film_id'/>",
+          "format": "integer",
+          "type": "integer"
+        },
+        "last_update": {
+          "default": "now()",
+          "format": "timestamp with time zone",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "payment": {
+      "required": [
+        "payment_id",
+        "customer_id",
+        "staff_id",
+        "rental_id",
+        "amount",
+        "payment_date"
+      ],
+      "properties": {
+        "payment_id": {
+          "description": "Note:\nThis is a Primary Key.<pk/>",
+          "format": "integer",
+          "type": "integer"
+        },
+        "customer_id": { "format": "integer", "type": "integer" },
+        "staff_id": { "format": "integer", "type": "integer" },
+        "rental_id": { "format": "integer", "type": "integer" },
+        "amount": { "format": "numeric", "type": "number" },
+        "payment_date": {
+          "description": "Note:\nThis is a Primary Key.<pk/>",
+          "format": "timestamp with time zone",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "staff_list": {
+      "properties": {
+        "id": {
+          "description": "Note:\nThis is a Primary Key.<pk/>",
+          "format": "integer",
+          "type": "integer"
+        },
+        "name": { "format": "text", "type": "string" },
+        "address": { "format": "text", "type": "string" },
+        "zip code": { "format": "text", "type": "string" },
+        "phone": { "format": "text", "type": "string" },
+        "city": { "format": "text", "type": "string" },
+        "country": { "format": "text", "type": "string" },
+        "sid": {
+          "description": "Note:\nThis is a Foreign Key to `store.store_id`.<fk table='store' column='store_id'/>",
+          "format": "integer",
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "store": {
+      "required": ["store_id", "manager_staff_id", "address_id", "last_update"],
+      "properties": {
+        "store_id": {
+          "description": "Note:\nThis is a Primary Key.<pk/>",
+          "format": "integer",
+          "type": "integer"
+        },
+        "manager_staff_id": { "format": "integer", "type": "integer" },
+        "address_id": {
+          "description": "Note:\nThis is a Foreign Key to `address.address_id`.<fk table='address' column='address_id'/>",
+          "format": "integer",
+          "type": "integer"
+        },
+        "last_update": {
+          "default": "now()",
+          "format": "timestamp with time zone",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "category": {
+      "required": ["category_id", "name", "last_update"],
+      "properties": {
+        "category_id": {
+          "description": "Note:\nThis is a Primary Key.<pk/>",
+          "format": "integer",
+          "type": "integer"
+        },
+        "name": { "format": "text", "type": "string" },
+        "last_update": {
+          "default": "now()",
+          "format": "timestamp with time zone",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "staff": {
+      "required": [
+        "staff_id",
+        "first_name",
+        "last_name",
+        "address_id",
+        "store_id",
+        "active",
+        "username",
+        "last_update"
+      ],
+      "properties": {
+        "staff_id": {
+          "description": "Note:\nThis is a Primary Key.<pk/>",
+          "format": "integer",
+          "type": "integer"
+        },
+        "first_name": { "format": "text", "type": "string" },
+        "last_name": { "format": "text", "type": "string" },
+        "address_id": {
+          "description": "Note:\nThis is a Foreign Key to `address.address_id`.<fk table='address' column='address_id'/>",
+          "format": "integer",
+          "type": "integer"
+        },
+        "email": { "format": "text", "type": "string" },
+        "store_id": {
+          "description": "Note:\nThis is a Foreign Key to `store.store_id`.<fk table='store' column='store_id'/>",
+          "format": "integer",
+          "type": "integer"
+        },
+        "active": { "default": true, "format": "boolean", "type": "boolean" },
+        "username": { "format": "text", "type": "string" },
+        "password": { "format": "text", "type": "string" },
+        "last_update": {
+          "default": "now()",
+          "format": "timestamp with time zone",
+          "type": "string"
+        },
+        "picture": { "format": "bytea", "type": "string" }
+      },
+      "type": "object"
+    },
+    "sales_by_film_category": {
+      "properties": {
+        "category": { "format": "text", "type": "string" },
+        "total_sales": { "format": "numeric", "type": "number" }
+      },
+      "type": "object"
+    },
+    "film_category": {
+      "required": ["film_id", "category_id", "last_update"],
+      "properties": {
+        "film_id": {
+          "description": "Note:\nThis is a Primary Key.<pk/>\nThis is a Foreign Key to `film.film_id`.<fk table='film' column='film_id'/>",
+          "format": "integer",
+          "type": "integer"
+        },
+        "category_id": {
+          "description": "Note:\nThis is a Primary Key.<pk/>\nThis is a Foreign Key to `category.category_id`.<fk table='category' column='category_id'/>",
+          "format": "integer",
+          "type": "integer"
+        },
+        "last_update": {
+          "default": "now()",
+          "format": "timestamp with time zone",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "film": {
+      "required": [
+        "film_id",
+        "title",
+        "language_id",
+        "rental_duration",
+        "rental_rate",
+        "replacement_cost",
+        "last_update",
+        "fulltext"
+      ],
+      "properties": {
+        "film_id": {
+          "description": "Note:\nThis is a Primary Key.<pk/>",
+          "format": "integer",
+          "type": "integer"
+        },
+        "title": { "format": "text", "type": "string" },
+        "description": { "format": "text", "type": "string" },
+        "release_year": { "format": "integer", "type": "integer" },
+        "language_id": {
+          "description": "Note:\nThis is a Foreign Key to `language.language_id`.<fk table='language' column='language_id'/>",
+          "format": "integer",
+          "type": "integer"
+        },
+        "original_language_id": {
+          "description": "Note:\nThis is a Foreign Key to `language.language_id`.<fk table='language' column='language_id'/>",
+          "format": "integer",
+          "type": "integer"
+        },
+        "rental_duration": {
+          "default": 3,
+          "format": "smallint",
+          "type": "integer"
+        },
+        "rental_rate": {
+          "default": 4.99,
+          "format": "numeric",
+          "type": "number"
+        },
+        "length": { "format": "smallint", "type": "integer" },
+        "replacement_cost": {
+          "default": 19.99,
+          "format": "numeric",
+          "type": "number"
+        },
+        "rating": {
+          "default": "G",
+          "enum": ["G", "PG", "PG-13", "R", "NC-17"],
+          "format": "public.mpaa_rating",
+          "type": "string"
+        },
+        "last_update": {
+          "default": "now()",
+          "format": "timestamp with time zone",
+          "type": "string"
+        },
+        "special_features": {
+          "format": "text[]",
+          "items": { "type": "string" },
+          "type": "array"
+        },
+        "fulltext": { "format": "tsvector", "type": "string" }
+      },
+      "type": "object"
+    },
+    "language": {
+      "required": ["language_id", "name", "last_update"],
+      "properties": {
+        "language_id": {
+          "description": "Note:\nThis is a Primary Key.<pk/>",
+          "format": "integer",
+          "type": "integer"
+        },
+        "name": { "format": "text", "type": "string" },
+        "last_update": {
+          "default": "now()",
+          "format": "timestamp with time zone",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "rental": {
+      "required": [
+        "rental_id",
+        "rental_date",
+        "inventory_id",
+        "customer_id",
+        "staff_id",
+        "last_update"
+      ],
+      "properties": {
+        "rental_id": {
+          "description": "Note:\nThis is a Primary Key.<pk/>",
+          "format": "integer",
+          "type": "integer"
+        },
+        "rental_date": {
+          "format": "timestamp with time zone",
+          "type": "string"
+        },
+        "inventory_id": {
+          "description": "Note:\nThis is a Foreign Key to `inventory.inventory_id`.<fk table='inventory' column='inventory_id'/>",
+          "format": "integer",
+          "type": "integer"
+        },
+        "customer_id": {
+          "description": "Note:\nThis is a Foreign Key to `customer.customer_id`.<fk table='customer' column='customer_id'/>",
+          "format": "integer",
+          "type": "integer"
+        },
+        "return_date": {
+          "format": "timestamp with time zone",
+          "type": "string"
+        },
+        "staff_id": {
+          "description": "Note:\nThis is a Foreign Key to `staff.staff_id`.<fk table='staff' column='staff_id'/>",
+          "format": "integer",
+          "type": "integer"
+        },
+        "last_update": {
+          "default": "now()",
+          "format": "timestamp with time zone",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "customer": {
+      "required": [
+        "customer_id",
+        "store_id",
+        "first_name",
+        "last_name",
+        "address_id",
+        "activebool",
+        "create_date"
+      ],
+      "properties": {
+        "customer_id": {
+          "description": "Note:\nThis is a Primary Key.<pk/>",
+          "format": "integer",
+          "type": "integer"
+        },
+        "store_id": {
+          "description": "Note:\nThis is a Foreign Key to `store.store_id`.<fk table='store' column='store_id'/>",
+          "format": "integer",
+          "type": "integer"
+        },
+        "first_name": { "format": "text", "type": "string" },
+        "last_name": { "format": "text", "type": "string" },
+        "email": { "format": "text", "type": "string" },
+        "address_id": {
+          "description": "Note:\nThis is a Foreign Key to `address.address_id`.<fk table='address' column='address_id'/>",
+          "format": "integer",
+          "type": "integer"
+        },
+        "activebool": {
+          "default": true,
+          "format": "boolean",
+          "type": "boolean"
+        },
+        "create_date": {
+          "default": "CURRENT_DATE",
+          "format": "date",
+          "type": "string"
+        },
+        "last_update": {
+          "default": "now()",
+          "format": "timestamp with time zone",
+          "type": "string"
+        },
+        "active": { "format": "integer", "type": "integer" }
+      },
+      "type": "object"
+    },
+    "address": {
+      "required": [
+        "address_id",
+        "address",
+        "district",
+        "city_id",
+        "phone",
+        "last_update"
+      ],
+      "properties": {
+        "address_id": {
+          "description": "Note:\nThis is a Primary Key.<pk/>",
+          "format": "integer",
+          "type": "integer"
+        },
+        "address": { "format": "text", "type": "string" },
+        "address2": { "format": "text", "type": "string" },
+        "district": { "format": "text", "type": "string" },
+        "city_id": {
+          "description": "Note:\nThis is a Foreign Key to `city.city_id`.<fk table='city' column='city_id'/>",
+          "format": "integer",
+          "type": "integer"
+        },
+        "postal_code": { "format": "text", "type": "string" },
+        "phone": { "format": "text", "type": "string" },
+        "last_update": {
+          "default": "now()",
+          "format": "timestamp with time zone",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "country": {
+      "required": ["country_id", "country", "last_update"],
+      "properties": {
+        "country_id": {
+          "description": "Note:\nThis is a Primary Key.<pk/>",
+          "format": "integer",
+          "type": "integer"
+        },
+        "country": { "format": "text", "type": "string" },
+        "last_update": {
+          "default": "now()",
+          "format": "timestamp with time zone",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "actor_info": {
+      "properties": {
+        "actor_id": {
+          "description": "Note:\nThis is a Primary Key.<pk/>",
+          "format": "integer",
+          "type": "integer"
+        },
+        "first_name": { "format": "text", "type": "string" },
+        "last_name": { "format": "text", "type": "string" },
+        "film_info": { "format": "jsonb" }
+      },
+      "type": "object"
+    },
+    "film_list": {
+      "properties": {
+        "fid": {
+          "description": "Note:\nThis is a Primary Key.<pk/>",
+          "format": "integer",
+          "type": "integer"
+        },
+        "title": { "format": "text", "type": "string" },
+        "description": { "format": "text", "type": "string" },
+        "category": { "format": "text", "type": "string" },
+        "price": { "format": "numeric", "type": "number" },
+        "length": { "format": "smallint", "type": "integer" },
+        "rating": {
+          "enum": ["G", "PG", "PG-13", "R", "NC-17"],
+          "format": "public.mpaa_rating",
+          "type": "string"
+        },
+        "actors": { "format": "text", "type": "string" }
+      },
+      "type": "object"
+    },
+    "inventory": {
+      "required": ["inventory_id", "film_id", "store_id", "last_update"],
+      "properties": {
+        "inventory_id": {
+          "description": "Note:\nThis is a Primary Key.<pk/>",
+          "format": "integer",
+          "type": "integer"
+        },
+        "film_id": {
+          "description": "Note:\nThis is a Foreign Key to `film.film_id`.<fk table='film' column='film_id'/>",
+          "format": "integer",
+          "type": "integer"
+        },
+        "store_id": {
+          "description": "Note:\nThis is a Foreign Key to `store.store_id`.<fk table='store' column='store_id'/>",
+          "format": "integer",
+          "type": "integer"
+        },
+        "last_update": {
+          "default": "now()",
+          "format": "timestamp with time zone",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "city": {
+      "required": ["city_id", "city", "country_id", "last_update"],
+      "properties": {
+        "city_id": {
+          "description": "Note:\nThis is a Primary Key.<pk/>",
+          "format": "integer",
+          "type": "integer"
+        },
+        "city": { "format": "text", "type": "string" },
+        "country_id": {
+          "description": "Note:\nThis is a Foreign Key to `country.country_id`.<fk table='country' column='country_id'/>",
+          "format": "integer",
+          "type": "integer"
+        },
+        "last_update": {
+          "default": "now()",
+          "format": "timestamp with time zone",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "rental_by_category": {
+      "properties": {
+        "category": { "format": "text", "type": "string" },
+        "total_sales": { "format": "numeric", "type": "number" }
+      },
+      "type": "object"
+    }
+  },
+  "parameters": {
+    "preferParams": {
+      "name": "Prefer",
+      "description": "Preference",
+      "required": false,
+      "enum": ["params=single-object"],
+      "in": "header",
+      "type": "string"
+    },
+    "preferReturn": {
+      "name": "Prefer",
+      "description": "Preference",
+      "required": false,
+      "enum": ["return=representation", "return=minimal", "return=none"],
+      "in": "header",
+      "type": "string"
+    },
+    "preferCount": {
+      "name": "Prefer",
+      "description": "Preference",
+      "required": false,
+      "enum": ["count=none"],
+      "in": "header",
+      "type": "string"
+    },
+    "preferPost": {
+      "name": "Prefer",
+      "description": "Preference",
+      "required": false,
+      "enum": [
+        "return=representation",
+        "return=minimal",
+        "return=none",
+        "resolution=ignore-duplicates",
+        "resolution=merge-duplicates"
+      ],
+      "in": "header",
+      "type": "string"
+    },
+    "select": {
+      "name": "select",
+      "description": "Filtering Columns",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "on_conflict": {
+      "name": "on_conflict",
+      "description": "On Conflict",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "order": {
+      "name": "order",
+      "description": "Ordering",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "range": {
+      "name": "Range",
+      "description": "Limiting and Pagination",
+      "required": false,
+      "in": "header",
+      "type": "string"
+    },
+    "rangeUnit": {
+      "name": "Range-Unit",
+      "description": "Limiting and Pagination",
+      "required": false,
+      "default": "items",
+      "in": "header",
+      "type": "string"
+    },
+    "offset": {
+      "name": "offset",
+      "description": "Limiting and Pagination",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "limit": {
+      "name": "limit",
+      "description": "Limiting and Pagination",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "body.sales_by_store": {
+      "name": "sales_by_store",
+      "description": "sales_by_store",
+      "required": false,
+      "in": "body",
+      "schema": { "$ref": "#/definitions/sales_by_store" }
+    },
+    "rowFilter.sales_by_store.store": {
+      "name": "store",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.sales_by_store.manager": {
+      "name": "manager",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.sales_by_store.total_sales": {
+      "name": "total_sales",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "body.actor": {
+      "name": "actor",
+      "description": "actor",
+      "required": false,
+      "in": "body",
+      "schema": { "$ref": "#/definitions/actor" }
+    },
+    "rowFilter.actor.actor_id": {
+      "name": "actor_id",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.actor.first_name": {
+      "name": "first_name",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.actor.last_name": {
+      "name": "last_name",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.actor.last_update": {
+      "name": "last_update",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "body.customer_list": {
+      "name": "customer_list",
+      "description": "customer_list",
+      "required": false,
+      "in": "body",
+      "schema": { "$ref": "#/definitions/customer_list" }
+    },
+    "rowFilter.customer_list.id": {
+      "name": "id",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.customer_list.name": {
+      "name": "name",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.customer_list.address": {
+      "name": "address",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.customer_list.zip code": {
+      "name": "zip code",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.customer_list.phone": {
+      "name": "phone",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.customer_list.city": {
+      "name": "city",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.customer_list.country": {
+      "name": "country",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.customer_list.notes": {
+      "name": "notes",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.customer_list.sid": {
+      "name": "sid",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "body.nicer_but_slower_film_list": {
+      "name": "nicer_but_slower_film_list",
+      "description": "nicer_but_slower_film_list",
+      "required": false,
+      "in": "body",
+      "schema": { "$ref": "#/definitions/nicer_but_slower_film_list" }
+    },
+    "rowFilter.nicer_but_slower_film_list.fid": {
+      "name": "fid",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.nicer_but_slower_film_list.title": {
+      "name": "title",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.nicer_but_slower_film_list.description": {
+      "name": "description",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.nicer_but_slower_film_list.category": {
+      "name": "category",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.nicer_but_slower_film_list.price": {
+      "name": "price",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.nicer_but_slower_film_list.length": {
+      "name": "length",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.nicer_but_slower_film_list.rating": {
+      "name": "rating",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.nicer_but_slower_film_list.actors": {
+      "name": "actors",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "body.film_actor": {
+      "name": "film_actor",
+      "description": "film_actor",
+      "required": false,
+      "in": "body",
+      "schema": { "$ref": "#/definitions/film_actor" }
+    },
+    "rowFilter.film_actor.actor_id": {
+      "name": "actor_id",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.film_actor.film_id": {
+      "name": "film_id",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.film_actor.last_update": {
+      "name": "last_update",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "body.payment": {
+      "name": "payment",
+      "description": "payment",
+      "required": false,
+      "in": "body",
+      "schema": { "$ref": "#/definitions/payment" }
+    },
+    "rowFilter.payment.payment_id": {
+      "name": "payment_id",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.payment.customer_id": {
+      "name": "customer_id",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.payment.staff_id": {
+      "name": "staff_id",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.payment.rental_id": {
+      "name": "rental_id",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.payment.amount": {
+      "name": "amount",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.payment.payment_date": {
+      "name": "payment_date",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "body.staff_list": {
+      "name": "staff_list",
+      "description": "staff_list",
+      "required": false,
+      "in": "body",
+      "schema": { "$ref": "#/definitions/staff_list" }
+    },
+    "rowFilter.staff_list.id": {
+      "name": "id",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.staff_list.name": {
+      "name": "name",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.staff_list.address": {
+      "name": "address",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.staff_list.zip code": {
+      "name": "zip code",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.staff_list.phone": {
+      "name": "phone",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.staff_list.city": {
+      "name": "city",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.staff_list.country": {
+      "name": "country",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.staff_list.sid": {
+      "name": "sid",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "body.store": {
+      "name": "store",
+      "description": "store",
+      "required": false,
+      "in": "body",
+      "schema": { "$ref": "#/definitions/store" }
+    },
+    "rowFilter.store.store_id": {
+      "name": "store_id",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.store.manager_staff_id": {
+      "name": "manager_staff_id",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.store.address_id": {
+      "name": "address_id",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.store.last_update": {
+      "name": "last_update",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "body.category": {
+      "name": "category",
+      "description": "category",
+      "required": false,
+      "in": "body",
+      "schema": { "$ref": "#/definitions/category" }
+    },
+    "rowFilter.category.category_id": {
+      "name": "category_id",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.category.name": {
+      "name": "name",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.category.last_update": {
+      "name": "last_update",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "body.staff": {
+      "name": "staff",
+      "description": "staff",
+      "required": false,
+      "in": "body",
+      "schema": { "$ref": "#/definitions/staff" }
+    },
+    "rowFilter.staff.staff_id": {
+      "name": "staff_id",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.staff.first_name": {
+      "name": "first_name",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.staff.last_name": {
+      "name": "last_name",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.staff.address_id": {
+      "name": "address_id",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.staff.email": {
+      "name": "email",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.staff.store_id": {
+      "name": "store_id",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.staff.active": {
+      "name": "active",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.staff.username": {
+      "name": "username",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.staff.password": {
+      "name": "password",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.staff.last_update": {
+      "name": "last_update",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.staff.picture": {
+      "name": "picture",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "body.sales_by_film_category": {
+      "name": "sales_by_film_category",
+      "description": "sales_by_film_category",
+      "required": false,
+      "in": "body",
+      "schema": { "$ref": "#/definitions/sales_by_film_category" }
+    },
+    "rowFilter.sales_by_film_category.category": {
+      "name": "category",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.sales_by_film_category.total_sales": {
+      "name": "total_sales",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "body.film_category": {
+      "name": "film_category",
+      "description": "film_category",
+      "required": false,
+      "in": "body",
+      "schema": { "$ref": "#/definitions/film_category" }
+    },
+    "rowFilter.film_category.film_id": {
+      "name": "film_id",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.film_category.category_id": {
+      "name": "category_id",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.film_category.last_update": {
+      "name": "last_update",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "body.film": {
+      "name": "film",
+      "description": "film",
+      "required": false,
+      "in": "body",
+      "schema": { "$ref": "#/definitions/film" }
+    },
+    "rowFilter.film.film_id": {
+      "name": "film_id",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.film.title": {
+      "name": "title",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.film.description": {
+      "name": "description",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.film.release_year": {
+      "name": "release_year",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.film.language_id": {
+      "name": "language_id",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.film.original_language_id": {
+      "name": "original_language_id",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.film.rental_duration": {
+      "name": "rental_duration",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.film.rental_rate": {
+      "name": "rental_rate",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.film.length": {
+      "name": "length",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.film.replacement_cost": {
+      "name": "replacement_cost",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.film.rating": {
+      "name": "rating",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.film.last_update": {
+      "name": "last_update",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.film.special_features": {
+      "name": "special_features",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.film.fulltext": {
+      "name": "fulltext",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "body.language": {
+      "name": "language",
+      "description": "language",
+      "required": false,
+      "in": "body",
+      "schema": { "$ref": "#/definitions/language" }
+    },
+    "rowFilter.language.language_id": {
+      "name": "language_id",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.language.name": {
+      "name": "name",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.language.last_update": {
+      "name": "last_update",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "body.rental": {
+      "name": "rental",
+      "description": "rental",
+      "required": false,
+      "in": "body",
+      "schema": { "$ref": "#/definitions/rental" }
+    },
+    "rowFilter.rental.rental_id": {
+      "name": "rental_id",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.rental.rental_date": {
+      "name": "rental_date",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.rental.inventory_id": {
+      "name": "inventory_id",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.rental.customer_id": {
+      "name": "customer_id",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.rental.return_date": {
+      "name": "return_date",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.rental.staff_id": {
+      "name": "staff_id",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.rental.last_update": {
+      "name": "last_update",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "body.customer": {
+      "name": "customer",
+      "description": "customer",
+      "required": false,
+      "in": "body",
+      "schema": { "$ref": "#/definitions/customer" }
+    },
+    "rowFilter.customer.customer_id": {
+      "name": "customer_id",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.customer.store_id": {
+      "name": "store_id",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.customer.first_name": {
+      "name": "first_name",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.customer.last_name": {
+      "name": "last_name",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.customer.email": {
+      "name": "email",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.customer.address_id": {
+      "name": "address_id",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.customer.activebool": {
+      "name": "activebool",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.customer.create_date": {
+      "name": "create_date",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.customer.last_update": {
+      "name": "last_update",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.customer.active": {
+      "name": "active",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "body.address": {
+      "name": "address",
+      "description": "address",
+      "required": false,
+      "in": "body",
+      "schema": { "$ref": "#/definitions/address" }
+    },
+    "rowFilter.address.address_id": {
+      "name": "address_id",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.address.address": {
+      "name": "address",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.address.address2": {
+      "name": "address2",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.address.district": {
+      "name": "district",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.address.city_id": {
+      "name": "city_id",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.address.postal_code": {
+      "name": "postal_code",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.address.phone": {
+      "name": "phone",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.address.last_update": {
+      "name": "last_update",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "body.country": {
+      "name": "country",
+      "description": "country",
+      "required": false,
+      "in": "body",
+      "schema": { "$ref": "#/definitions/country" }
+    },
+    "rowFilter.country.country_id": {
+      "name": "country_id",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.country.country": {
+      "name": "country",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.country.last_update": {
+      "name": "last_update",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "body.actor_info": {
+      "name": "actor_info",
+      "description": "actor_info",
+      "required": false,
+      "in": "body",
+      "schema": { "$ref": "#/definitions/actor_info" }
+    },
+    "rowFilter.actor_info.actor_id": {
+      "name": "actor_id",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.actor_info.first_name": {
+      "name": "first_name",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.actor_info.last_name": {
+      "name": "last_name",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.actor_info.film_info": {
+      "name": "film_info",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "body.film_list": {
+      "name": "film_list",
+      "description": "film_list",
+      "required": false,
+      "in": "body",
+      "schema": { "$ref": "#/definitions/film_list" }
+    },
+    "rowFilter.film_list.fid": {
+      "name": "fid",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.film_list.title": {
+      "name": "title",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.film_list.description": {
+      "name": "description",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.film_list.category": {
+      "name": "category",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.film_list.price": {
+      "name": "price",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.film_list.length": {
+      "name": "length",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.film_list.rating": {
+      "name": "rating",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.film_list.actors": {
+      "name": "actors",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "body.inventory": {
+      "name": "inventory",
+      "description": "inventory",
+      "required": false,
+      "in": "body",
+      "schema": { "$ref": "#/definitions/inventory" }
+    },
+    "rowFilter.inventory.inventory_id": {
+      "name": "inventory_id",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.inventory.film_id": {
+      "name": "film_id",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.inventory.store_id": {
+      "name": "store_id",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.inventory.last_update": {
+      "name": "last_update",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "body.city": {
+      "name": "city",
+      "description": "city",
+      "required": false,
+      "in": "body",
+      "schema": { "$ref": "#/definitions/city" }
+    },
+    "rowFilter.city.city_id": {
+      "name": "city_id",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.city.city": {
+      "name": "city",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.city.country_id": {
+      "name": "country_id",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.city.last_update": {
+      "name": "last_update",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "body.rental_by_category": {
+      "name": "rental_by_category",
+      "description": "rental_by_category",
+      "required": false,
+      "in": "body",
+      "schema": { "$ref": "#/definitions/rental_by_category" }
+    },
+    "rowFilter.rental_by_category.category": {
+      "name": "category",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    },
+    "rowFilter.rental_by_category.total_sales": {
+      "name": "total_sales",
+      "required": false,
+      "in": "query",
+      "type": "string"
+    }
+  },
+  "externalDocs": {
+    "description": "PostgREST Documentation",
+    "url": "https://postgrest.org/en/v12/references/api.html"
+  }
+}

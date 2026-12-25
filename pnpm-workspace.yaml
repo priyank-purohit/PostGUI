@@ -1,0 +1,6 @@
+# pnpm 10+ keeps install-time policy here rather than in package.json.
+
+# esbuild's postinstall only validates/links the platform binary that
+# @esbuild/<platform> already ships. Vite's bundler needs it.
+allowBuilds:
+  esbuild: true

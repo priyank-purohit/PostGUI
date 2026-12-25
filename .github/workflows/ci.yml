@@ -1,0 +1,134 @@
+# The four gates, and the end-to-end suite. Every command below has been run in a clean
+# container of the Ubuntu release `ubuntu-latest` names, on both Node versions in the matrix.
+#
+# Batch 2 replaced Create React App with Vite and npm with pnpm, which changed every step
+# in this file. Gone with it: `--legacy-peer-deps` (the 2019 peer tree that npm's default
+# resolver rejected), `CI=true` (react-scripts 3.x closed its dev server when stdin ended,
+# and turned build warnings into errors), and `NODE_OPTIONS=--openssl-legacy-provider`
+# (webpack 4 hashed with MD4, which OpenSSL 3 refuses).
+#
+# Batch 2 also added the lint step. Batch 1 could not have one -- the repo had no ESLint
+# config and no file was actually linted. It runs typescript-eslint's `strictTypeChecked` at
+# `--max-warnings 0`; see eslint.config.js.
+#
+# Batch 11 added the `e2e` job below. It is a separate job rather than a fifth step in
+# `build` because it needs something the four gates deliberately do not: a running
+# PostgreSQL and PostgREST with the pagila sample database in them. It also does not need
+# the Node matrix -- the browser is the variable it exercises, not the runtime -- so it
+# runs once, on the version the repo is developed against.
+#
+# The bundle budget has no step of its own: it is a Vite plugin (see `BUNDLE_BUDGET` in
+# vite.config.ts) and `pnpm build` fails when the initial load grows past it.
+#
+# The action versions are the ones that run on Node 24. GitHub removed Node 20 from its
+# runners in September 2026, and the `@v4` releases this file used until batch 13 ask for it.
+# `pnpm/action-setup` has to be v6 or later for a second reason: that is where pnpm 11
+# support starts.
+
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    # The steps take a minute or two in a container with two CPUs. The limit is there so a
+    # hung test cannot use up GitHub's default of six hours.
+    timeout-minutes: 10
+
+    strategy:
+      fail-fast: false
+      matrix:
+        # The two lines package.json's `engines` admits.
+        # 24 = the floor, and what the repo is developed against.
+        # 26 = the current LTS, and so what a fresh install of Node gives you.
+        node-version: [24.x, 26.x]
+
+    steps:
+      - uses: actions/checkout@v7
+
+      # Reads the version from package.json's `packageManager` field.
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: pnpm
+
+      # --frozen-lockfile is the point of committing pnpm-lock.yaml: the install fails
+      # rather than silently resolving something new. (It used to re-apply
+      # patches/jQuery-QueryBuilder@2.5.2.patch as well; batch 7 removed the plugin and
+      # the patch with it.)
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      # Vite never type-checks -- by design, not by breakage. This is the only place type
+      # errors surface, which is why it runs before anything else.
+      - name: Type check
+        run: pnpm typecheck
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Test
+        run: pnpm test
+
+      - name: Build
+        run: pnpm build
+
+  # -------------------------------------------------------------------------------------
+  # End to end: a real browser against a real PostgreSQL and a real PostgREST.
+  #
+  # ADR 0001 names Playwright and this stack. The Vitest tests run against a fake `fetch`
+  # and are the right shape for what they check; by construction they cannot tell you that
+  # the application works.
+  # -------------------------------------------------------------------------------------
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24.x
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      # Chromium only, and Playwright's own build of it. `--with-deps` installs the shared
+      # libraries a headless Chromium needs on a bare runner.
+      - name: Install Playwright's browser
+        run: pnpm exec playwright install --with-deps chromium
+
+      # The same script a developer runs locally: docker compose up, plus a one-time fetch
+      # of the pagila SQL, which is gitignored. It does not return until PostgREST answers,
+      # so nothing downstream has to poll.
+      - name: Start PostgreSQL + PostgREST + pagila
+        run: .claude/scripts/backend.sh up
+
+      # `test:e2e` is `pnpm build && playwright test`, and Playwright's `webServer` serves
+      # `dist/` with `pnpm preview`. The production build on purpose: it is the only way to
+      # exercise the code-split chunks batch 11 introduced.
+      - name: End-to-end tests
+        run: pnpm test:e2e
+
+      - name: Upload the Playwright report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+
+      - name: Backend logs on failure
+        if: failure()
+        run: .claude/scripts/backend.sh logs --tail=200

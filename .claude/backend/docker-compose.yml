@@ -1,0 +1,47 @@
+# Local dev backend for PostGUI: PostgreSQL + PostgREST + the pagila sample DB.
+#
+# Ports are deliberately NOT the defaults: this Mac also runs the d1g1t stacks,
+# which bind 5432. Postgres is published on 5434 instead. PostgREST must stay on
+# 3001 because src/data/config.json points there.
+name: postgui
+
+services:
+  db:
+    image: postgres:18-alpine
+    container_name: postgui-db
+    shm_size: 256mb
+    environment:
+      POSTGRES_DB: postgui
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      JWT_SECRET: ${JWT_SECRET:-postgui-local-dev-secret-do-not-use-in-production}
+      AUTHENTICATOR_PASSWORD: ${AUTHENTICATOR_PASSWORD:-authenticator}
+    ports:
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - postgui-pgdata:/var/lib/postgresql
+      - ./sql:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d postgui"]
+      interval: 2s
+      timeout: 3s
+      retries: 45
+
+  api:
+    image: postgrest/postgrest:v16.3
+    container_name: postgui-api
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGRST_DB_URI: postgres://authenticator:${AUTHENTICATOR_PASSWORD:-authenticator}@db:5432/postgui
+      PGRST_DB_SCHEMA: public
+      PGRST_DB_ANON_ROLE: anon
+      PGRST_JWT_SECRET: ${JWT_SECRET:-postgui-local-dev-secret-do-not-use-in-production}
+      PGRST_SERVER_PORT: 3000
+      PGRST_OPENAPI_SERVER_PROXY_URI: http://127.0.0.1:3001
+    ports:
+      - "127.0.0.1:3001:3000"
+
+volumes:
+  postgui-pgdata:

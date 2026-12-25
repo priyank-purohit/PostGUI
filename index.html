@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="shortcut icon" href="/icon.png" />
+    <title>PostgUI</title>
+
+    <!--
+      Deployment configuration, loaded before the application.
+
+      A classic script, not a module: classic scripts run in order and module scripts are
+      deferred, so `window.__POSTGUI_CONFIG__` is set before `src/index.tsx` evaluates and
+      `src/data/models/configModel.ts` can simply read it. The file in `public/` sets
+      nothing, so a plain `pnpm build` behaves exactly as it always has; the Docker image's
+      entrypoint replaces it. See docs/adr/0002-deployment.md.
+    -->
+    <script src="/postgui-config.js"></script>
+  </head>
+
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/index.tsx"></script>
+  </body>
+</html>

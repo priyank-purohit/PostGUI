@@ -1,19 +1,38 @@
 {
   "compilerOptions": {
-    "target": "es6",
-    "lib": ["dom", "dom.iterable", "esnext"],
-    "allowJs": true,
-    "skipLibCheck": true,
-    "esModuleInterop": true,
-    "allowSyntheticDefaultImports": true,
-    "strict": true,
-    "forceConsistentCasingInFileNames": true,
-    "module": "esnext",
-    "moduleResolution": "node",
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
     "resolveJsonModule": true,
     "isolatedModules": true,
     "noEmit": true,
-    "jsx": "preserve"
+    "jsx": "react-jsx",
+
+    // esbuild reads this from tsconfig, so it decides real emit semantics, not just what
+    // tsc thinks. babel-preset-react-app compiled class properties in loose mode
+    // (assignment), so `false` is what keeps a class property behaving exactly as it did
+    // under Create React App. There are no class components left, but `Auth`, `ApiError`
+    // and `ExportError` are classes: check their properties before flipping it.
+    "useDefineForClassFields": false,
+
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "forceConsistentCasingInFileNames": true,
+    "esModuleInterop": true,
+    "allowSyntheticDefaultImports": true,
+    "skipLibCheck": true,
+
+    "types": ["vite/client", "vitest/globals", "node"]
   },
-  "include": ["src"]
+  // `eslint.config.js` was here until batch 10, alongside `allowJs`. Nothing under src/
+  // is JavaScript any more, so `allowJs` is gone and the config file is no longer
+  // compilable by this program; typescript-eslint reaches it through
+  // `parserOptions.projectService.allowDefaultProject` instead, so it is still linted
+  // with type information.
+  // `e2e` and `playwright.config.ts` are in the program so that the end-to-end suite is
+  // held to the same standard as the application: `pnpm typecheck` checks it and
+  // `pnpm lint` lints it with type information. A test that does not compile is a test
+  // that was never going to catch anything.
+  "include": ["src", "e2e", "vite.config.ts", "playwright.config.ts"]
 }

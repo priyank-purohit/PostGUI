@@ -1,0 +1,254 @@
+[
+  {
+    "constraint_name": "address_city_id_fkey",
+    "table_name": "address",
+    "column_name": "city_id",
+    "foreign_table": "city",
+    "foreign_column": "city_id"
+  },
+  {
+    "constraint_name": "city_country_id_fkey",
+    "table_name": "city",
+    "column_name": "country_id",
+    "foreign_table": "country",
+    "foreign_column": "country_id"
+  },
+  {
+    "constraint_name": "customer_address_id_fkey",
+    "table_name": "customer",
+    "column_name": "address_id",
+    "foreign_table": "address",
+    "foreign_column": "address_id"
+  },
+  {
+    "constraint_name": "customer_store_id_fkey",
+    "table_name": "customer",
+    "column_name": "store_id",
+    "foreign_table": "store",
+    "foreign_column": "store_id"
+  },
+  {
+    "constraint_name": "film_actor_actor_id_fkey",
+    "table_name": "film_actor",
+    "column_name": "actor_id",
+    "foreign_table": "actor",
+    "foreign_column": "actor_id"
+  },
+  {
+    "constraint_name": "film_actor_film_id_fkey",
+    "table_name": "film_actor",
+    "column_name": "film_id",
+    "foreign_table": "film",
+    "foreign_column": "film_id"
+  },
+  {
+    "constraint_name": "film_category_category_id_fkey",
+    "table_name": "film_category",
+    "column_name": "category_id",
+    "foreign_table": "category",
+    "foreign_column": "category_id"
+  },
+  {
+    "constraint_name": "film_category_film_id_fkey",
+    "table_name": "film_category",
+    "column_name": "film_id",
+    "foreign_table": "film",
+    "foreign_column": "film_id"
+  },
+  {
+    "constraint_name": "film_language_id_fkey",
+    "table_name": "film",
+    "column_name": "language_id",
+    "foreign_table": "language",
+    "foreign_column": "language_id"
+  },
+  {
+    "constraint_name": "film_original_language_id_fkey",
+    "table_name": "film",
+    "column_name": "original_language_id",
+    "foreign_table": "language",
+    "foreign_column": "language_id"
+  },
+  {
+    "constraint_name": "inventory_film_id_fkey",
+    "table_name": "inventory",
+    "column_name": "film_id",
+    "foreign_table": "film",
+    "foreign_column": "film_id"
+  },
+  {
+    "constraint_name": "inventory_store_id_fkey",
+    "table_name": "inventory",
+    "column_name": "store_id",
+    "foreign_table": "store",
+    "foreign_column": "store_id"
+  },
+  {
+    "constraint_name": "payment_p2022_01_customer_id_fkey",
+    "table_name": "payment_p2022_01",
+    "column_name": "customer_id",
+    "foreign_table": "customer",
+    "foreign_column": "customer_id"
+  },
+  {
+    "constraint_name": "payment_p2022_01_rental_id_fkey",
+    "table_name": "payment_p2022_01",
+    "column_name": "rental_id",
+    "foreign_table": "rental",
+    "foreign_column": "rental_id"
+  },
+  {
+    "constraint_name": "payment_p2022_01_staff_id_fkey",
+    "table_name": "payment_p2022_01",
+    "column_name": "staff_id",
+    "foreign_table": "staff",
+    "foreign_column": "staff_id"
+  },
+  {
+    "constraint_name": "payment_p2022_02_customer_id_fkey",
+    "table_name": "payment_p2022_02",
+    "column_name": "customer_id",
+    "foreign_table": "customer",
+    "foreign_column": "customer_id"
+  },
+  {
+    "constraint_name": "payment_p2022_02_rental_id_fkey",
+    "table_name": "payment_p2022_02",
+    "column_name": "rental_id",
+    "foreign_table": "rental",
+    "foreign_column": "rental_id"
+  },
+  {
+    "constraint_name": "payment_p2022_02_staff_id_fkey",
+    "table_name": "payment_p2022_02",
+    "column_name": "staff_id",
+    "foreign_table": "staff",
+    "foreign_column": "staff_id"
+  },
+  {
+    "constraint_name": "payment_p2022_03_customer_id_fkey",
+    "table_name": "payment_p2022_03",
+    "column_name": "customer_id",
+    "foreign_table": "customer",
+    "foreign_column": "customer_id"
+  },
+  {
+    "constraint_name": "payment_p2022_03_rental_id_fkey",
+    "table_name": "payment_p2022_03",
+    "column_name": "rental_id",
+    "foreign_table": "rental",
+    "foreign_column": "rental_id"
+  },
+  {
+    "constraint_name": "payment_p2022_03_staff_id_fkey",
+    "table_name": "payment_p2022_03",
+    "column_name": "staff_id",
+    "foreign_table": "staff",
+    "foreign_column": "staff_id"
+  },
+  {
+    "constraint_name": "payment_p2022_04_customer_id_fkey",
+    "table_name": "payment_p2022_04",
+    "column_name": "customer_id",
+    "foreign_table": "customer",
+    "foreign_column": "customer_id"
+  },
+  {
+    "constraint_name": "payment_p2022_04_rental_id_fkey",
+    "table_name": "payment_p2022_04",
+    "column_name": "rental_id",
+    "foreign_table": "rental",
+    "foreign_column": "rental_id"
+  },
+  {
+    "constraint_name": "payment_p2022_04_staff_id_fkey",
+    "table_name": "payment_p2022_04",
+    "column_name": "staff_id",
+    "foreign_table": "staff",
+    "foreign_column": "staff_id"
+  },
+  {
+    "constraint_name": "payment_p2022_05_customer_id_fkey",
+    "table_name": "payment_p2022_05",
+    "column_name": "customer_id",
+    "foreign_table": "customer",
+    "foreign_column": "customer_id"
+  },
+  {
+    "constraint_name": "payment_p2022_05_rental_id_fkey",
+    "table_name": "payment_p2022_05",
+    "column_name": "rental_id",
+    "foreign_table": "rental",
+    "foreign_column": "rental_id"
+  },
+  {
+    "constraint_name": "payment_p2022_05_staff_id_fkey",
+    "table_name": "payment_p2022_05",
+    "column_name": "staff_id",
+    "foreign_table": "staff",
+    "foreign_column": "staff_id"
+  },
+  {
+    "constraint_name": "payment_p2022_06_customer_id_fkey",
+    "table_name": "payment_p2022_06",
+    "column_name": "customer_id",
+    "foreign_table": "customer",
+    "foreign_column": "customer_id"
+  },
+  {
+    "constraint_name": "payment_p2022_06_rental_id_fkey",
+    "table_name": "payment_p2022_06",
+    "column_name": "rental_id",
+    "foreign_table": "rental",
+    "foreign_column": "rental_id"
+  },
+  {
+    "constraint_name": "payment_p2022_06_staff_id_fkey",
+    "table_name": "payment_p2022_06",
+    "column_name": "staff_id",
+    "foreign_table": "staff",
+    "foreign_column": "staff_id"
+  },
+  {
+    "constraint_name": "rental_customer_id_fkey",
+    "table_name": "rental",
+    "column_name": "customer_id",
+    "foreign_table": "customer",
+    "foreign_column": "customer_id"
+  },
+  {
+    "constraint_name": "rental_inventory_id_fkey",
+    "table_name": "rental",
+    "column_name": "inventory_id",
+    "foreign_table": "inventory",
+    "foreign_column": "inventory_id"
+  },
+  {
+    "constraint_name": "rental_staff_id_fkey",
+    "table_name": "rental",
+    "column_name": "staff_id",
+    "foreign_table": "staff",
+    "foreign_column": "staff_id"
+  },
+  {
+    "constraint_name": "staff_address_id_fkey",
+    "table_name": "staff",
+    "column_name": "address_id",
+    "foreign_table": "address",
+    "foreign_column": "address_id"
+  },
+  {
+    "constraint_name": "staff_store_id_fkey",
+    "table_name": "staff",
+    "column_name": "store_id",
+    "foreign_table": "store",
+    "foreign_column": "store_id"
+  },
+  {
+    "constraint_name": "store_address_id_fkey",
+    "table_name": "store",
+    "column_name": "address_id",
+    "foreign_table": "address",
+    "foreign_column": "address_id"
+  }
+]

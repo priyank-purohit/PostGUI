@@ -1,0 +1,14 @@
+# Everything the build does not need. `node_modules` above all: the image installs its own
+# with `--frozen-lockfile`, and copying a macOS tree into a Linux container would ship the
+# wrong native binaries (esbuild's, for one) and silently break the build.
+node_modules
+dist
+dist-analyze
+.git
+.github
+.claude
+.vscode
+docs
+test-results
+playwright-report
+*.log
