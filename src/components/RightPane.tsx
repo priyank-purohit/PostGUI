@@ -421,10 +421,13 @@ export function RightPane(props: RightPaneProps): React.ReactElement {
     const filter = urlQuery === null ? null : buildFilterParam(urlQuery);
     const wantsPreview = preview || (urlQuery !== null && columns.length === 0);
     const limit = wantsPreview ? 10 : props.rowLimit;
+    // The name is encoded because a `#` in it ends the URL, and a `?` starts the query
+    // early: `part#old` was read as `part`, whose rows appeared under the wrong heading.
+    const tableUrl = `${databaseUrl}/${encodeURIComponent(table)}`;
     const target =
       filter === null || wantsPreview
-        ? `${databaseUrl}/${table}?limit=${String(limit)}`
-        : `${databaseUrl}/${table}?${filter}&limit=${String(limit)}`;
+        ? `${tableUrl}?limit=${String(limit)}`
+        : `${tableUrl}?${filter}&limit=${String(limit)}`;
 
     setUrl(target);
     latestRequestUrl.current = target;

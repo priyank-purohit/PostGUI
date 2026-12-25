@@ -390,6 +390,25 @@ describe("a key of two columns", () => {
   });
 });
 
+describe("a new row", () => {
+  it("is inserted into the table that is open, when a # in its name would end the URL", async () => {
+    database["part#old"] = parts("K1", null);
+    open("part#old");
+    fireEvent.click(screen.getByText("New Row"));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByText("Submit"));
+    fireEvent.click(within(dialog).getByText("Are you sure?"));
+
+    await waitFor(() => {
+      expect(sent.length).toBeGreaterThan(0);
+    });
+    expect(sent[0]).toMatchObject({
+      method: "POST",
+      url: "http://localhost:3001/part%23old",
+    });
+  });
+});
+
 describe("a table whose name ends the URL", () => {
   it("is written to under its own name, and not as an unfiltered write to another table", async () => {
     database.part = parts("K1", null);

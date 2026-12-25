@@ -261,7 +261,8 @@ export default function NewRow(props: NewRowProps): React.ReactElement {
     clearConfirmTimer();
     setConfirming(false);
 
-    const newRowURL = `${lib.getDbConfig(dbIndex, "url") ?? ""}/${table}`;
+    // Encoded: a `#` in the name ends the URL, and the row went into another table.
+    const newRowURL = `${lib.getDbConfig(dbIndex, "url") ?? ""}/${encodeURIComponent(table)}`;
     const postReqBody: Record<string, JsonInput> = {};
     for (const [column, input] of Object.entries(inputVals)) {
       postReqBody[column] = coerce(input.value, input.dataType);
