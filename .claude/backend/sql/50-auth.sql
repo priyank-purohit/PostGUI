@@ -1,9 +1,9 @@
 -- Adapted from scripts/Authentication.sql. Three deliberate deviations:
 --   1. the JWT secret comes from current_setting('app.jwt_secret') instead of being
 --      hardcoded in the function body (the shipped secret is public in git history)
---   2. jwt_token gains a "tokenExpiry" field. Auth.js:85 reads data.tokenExpiry, but
---      the shipped login() only ever returned {token}, so tokenExpiry was always
---      undefined and Auth.js silently fell back to its own 1-hour default.
+--   2. jwt_token gains a "tokenExpiry" field, which the shipped login() does not return.
+--      PostGUI accepts both, so a login that works here says nothing about the shipped
+--      answer: that is what Auth.test.ts and e2e/login.spec.ts are for.
 --   3. CREATE ROLE moved to 40-roles.sh so the check_role_exists trigger can pass.
 
 CREATE SCHEMA IF NOT EXISTS basic_auth;

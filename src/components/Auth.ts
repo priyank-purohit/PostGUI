@@ -22,39 +22,23 @@ const EMAIL_PATTERN =
   /^(([^<>()\]\\.,;:\s@"]+(\.[^<>()[\]\\.,;:\s@"]+)*)|(".+"))@((\[[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}])|(([a-zA-Z\-0-9]+\.)+[a-zA-Z]{2,}))$/; // From http://emailregex.com/
 
 /**
+ * How long a session is taken to last when `login()` does not say: the hour that the one in
+ * `scripts/Authentication.sql` gives its tokens.
+ */
+const ASSUMED_SESSION_MS = 60 * 60 * 1000;
+
+/**
  * Holds the credentials for one database and the JWT `/rpc/login` minted for them.
  *
- * ## Bug 1, and why it survived
+ * The `login()` in `scripts/Authentication.sql` returns a token and nothing else, so a
+ * missing `tokenExpiry` is the ordinary case and not a fault. Batch 3 took it for one, and
+ * 2.0.0 refused every login on a database that had been set up with that script. No test
+ * noticed, because the development database (`.claude/backend/sql/50-auth.sql`) does send a
+ * `tokenExpiry`; `Auth.test.ts` and `e2e/login.spec.ts` cover the answer without one now.
  *
- * The old `_loginPostRequest` did this:
- *
- * ```js
- * let data = rawResp.data[0];
- * this._setStatusTokenExpiry(true, data.token, data.tokenExpiry);
- * ```
- *
- * and `_setStatusTokenExpiry` ended with:
- *
- * ```js
- * this.jwtTokenExpiry = expiry >= 0 ? expiry : Date.now() + 60 * 60 * 1000;
- * ```
- *
- * `scripts/Authentication.sql` declares `login()` as returning `basic_auth.jwt_token`,
- * which is a one-column composite: `(token text)`. **It has never returned
- * `tokenExpiry`.** So `data.tokenExpiry` was `undefined`, `undefined >= 0` is `false`,
- * and the client quietly awarded itself a one-hour session on the strength of a field
- * the server never sent. A login that should have been reported as unusable instead
- * looked completely successful for exactly sixty minutes.
- *
- * There was a second, newer break in the same three lines: `rawResp.data[0]` assumes the
- * PostgREST 5-8 habit of wrapping a composite return in a one-element array. PostgREST
- * 9+ returns the bare object, so on any current server `data[0]` is `undefined` and
- * `data.token` throws a `TypeError` -- caught, swallowed into `console.error`, and
- * reported to the user as nothing at all.
- *
- * Both are gone. `api/client.login()` validates the response against
- * `loginResponseSchema`, which requires `tokenExpiry` and accepts either PostgREST
- * shape, and every failure arrives here as a sentence that names what actually happened.
+ * Every failure arrives here as a sentence that names what happened. In version 1 the answer
+ * was read as `rawResp.data[0]`, which is `undefined` on PostgREST 8 and later, and the
+ * error that caused went to the console and nowhere else.
  */
 export default class Auth {
   name: Nullable<string> = null;
@@ -153,12 +137,13 @@ export default class Auth {
         password: this.userPassword,
       });
 
-      // A well-formed response can still be unusable. Saying so is the difference
-      // between this and the old one-hour default.
-      if (session.tokenExpiry <= Date.now()) {
+      const expiry = session.tokenExpiry ?? Date.now() + ASSUMED_SESSION_MS;
+
+      // A well-formed response can still be unusable.
+      if (expiry <= Date.now()) {
         this.fail(
           `The database returned a session that had already expired (${new Date(
-            session.tokenExpiry
+            expiry
           ).toISOString()}). Check the server's clock and its login() function.`
         );
         return;
@@ -166,7 +151,7 @@ export default class Auth {
 
       this.isLoggedIn = true;
       this.jwtToken = session.token;
-      this.jwtTokenExpiry = session.tokenExpiry;
+      this.jwtTokenExpiry = expiry;
       this.lastError = null;
     } catch (error) {
       const failure = failureOf(error);

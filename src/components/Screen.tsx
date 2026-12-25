@@ -464,7 +464,7 @@ export function Screen(props: ScreenProps): React.ReactElement {
 
       {/*
         Bug 1's user-visible half. A failed login says why -- wrong password,
-        unreachable server, or a login() whose response carries no usable tokenExpiry --
+        unreachable server, or a login() whose response is not usable --
         instead of leaving the UI looking logged out for no stated reason.
       */}
       <Snackbar

@@ -153,7 +153,7 @@ Four things about it are worth knowing:
   is a design change to how this application decides what is on screen, not a lint fix --
   and batch 11 was already doing four other things. There were eight until batch 21, when
   `Downloads.tsx` began to compare its props with `seen` while rendering. Whoever picks up
-  the rest has 47 end-to-end tests to check against, which batch 11 did not. The rule does
+  the rest has 48 end-to-end tests to check against, which batch 11 did not. The rule does
   not recognise a reducer's `dispatch`, so five more places are outside the count:
   `eslint.config.js` names them.
 - **`as` is banned** (`consistent-type-assertions`, `assertionStyle: "never"`). `as const`
@@ -207,7 +207,7 @@ pnpm test               # vitest run
 pnpm test:watch         # vitest
 ```
 
-Vitest with jsdom, configured in the `test` block of `vite.config.ts`. **32 files, 565
+Vitest with jsdom, configured in the `test` block of `vite.config.ts`. **33 files, 573
 tests** (count with a run: `vitest list` prints each `it.each` once) -- and a separate
 Playwright suite, `pnpm test:e2e`, which is described further down. The Vitest suite needs
 no backend and the Playwright one needs nothing else: render smoke tests for `App`,
@@ -240,7 +240,9 @@ only one) and `FeatureDiscoveryPrompt.test.tsx` (13), and batch 17's `Navigation
 (5: the search field's colour, and what empties it), and batch 21's
 `RightPane.batch.test.tsx` (4: what the downloads pane is told about the total), and batch
 23's `DataTable.address.test.tsx` (88: which row a write reaches, judged by what a fake
-database holds afterwards).
+database holds afterwards), and `Auth.test.ts` (8: what a login may answer. The `login()` in
+`scripts/` sends no `tokenExpiry` and the one in `.claude/backend/` does, so a login that
+works on the development stack says nothing about the shipped script).
 
 Five of them are regression pins worth knowing about before you touch a lifecycle, the grid
 or the query builder. (For the address bar it is `src/router.test.tsx`; see "Routing".)
@@ -763,8 +765,8 @@ Batch 11 split the bundle and put a budget in the build so it cannot silently gr
 - **`ChunkPlaceholder.tsx` is the `<Suspense>` fallback.** It reserves the height its call
   site passes so the card does not collapse and jump, and it is a `role="status"`
   `aria-live` region so the swap is not silent to a screen reader.
-- **The numbers.** Initial load (what `dist/index.html` references) is **850.18 kB raw /
-  270.61 kB gzipped**; total shipped is 1,569.23 kB / 487.30 kB. MUI 9 added 7.04 and
+- **The numbers.** Initial load (what `dist/index.html` references) is **850.20 kB raw /
+  270.63 kB gzipped**; total shipped is 1,569.25 kB / 487.33 kB. MUI 9 added 7.04 and
   8.01 kB gzipped to the two, compiling the last four components (batch 16) 1.81 and 3.02,
   the download and filter fixes (batch 21) 0.52 and 1.39, and the row address (batch 23)
   0.85 and 2.63. Batch 10 shipped 1,574.76 kB /
@@ -792,7 +794,7 @@ pnpm test:e2e                     # = pnpm build && playwright test, without the
 pnpm test:e2e:ui                  # the interactive runner
 ```
 
-47 tests in `e2e/`, a suite batch 11 added and wired into CI as a second job (the four gates
+48 tests in `e2e/`, a suite batch 11 added and wired into CI as a second job (the four gates
 run without a database; this one needs one).
 
 - **`e2e-gate.sh` is the run to trust.** Every checkout writes to the same database, and
