@@ -45,8 +45,9 @@ import { type JsonInput, insertRows } from "../api/client";
 import { failureOf } from "../api/errors";
 import { describeFailure } from "../api/messages";
 import type { JsonValue, TableRow } from "../api/schemas";
+import { kindOfField, readTyped, type CellKind } from "../utils/cellValue";
 import * as lib from "../utils/library";
-import type { ColumnDatatype, QueryField } from "../utils/library";
+import type { QueryField } from "../utils/library";
 
 /** How long the Submit button waits for a confirming second press. */
 const CONFIRM_MS = 4000;
@@ -54,7 +55,7 @@ const CONFIRM_MS = 4000;
 /** What the user typed into one field, and what the column holds. */
 interface InputValue {
   value: string;
-  dataType: ColumnDatatype;
+  kind: CellKind;
 }
 
 /** What the error panel shows. PostgREST's own body, or an explanation of why there isn't one. */
@@ -110,18 +111,26 @@ function defaultValueText(field: QueryField): string {
   return "";
 }
 
-/** What goes into the POST body: the typed text, coerced to the column's type. */
-function coerce(raw: string, dataType: ColumnDatatype): JsonInput {
-  if (dataType === "integer" || dataType === "double") {
-    return Number(raw);
+/**
+ * What goes into the POST body, and a sentence for each field that cannot go into it.
+ *
+ * Outside the component, because the React Compiler does not take this kind of loop.
+ */
+function readRow(inputVals: Record<string, InputValue>): {
+  row: Record<string, JsonInput>;
+  problems: string[];
+} {
+  const row: Record<string, JsonInput> = {};
+  const problems: string[] = [];
+  for (const [column, { value, kind }] of Object.entries(inputVals)) {
+    const reading = readTyped(value, kind);
+    if ("problem" in reading) {
+      problems.push(`${column}: ${reading.problem}`);
+    } else {
+      row[column] = reading.value;
+    }
   }
-  if (dataType === "boolean") {
-    return Boolean(raw);
-  }
-  // `String(raw)` in the original, which is what a `dataType` of "string", "array" or
-  // anything unrecognised fell through to. `raw` is already a string here; the call was
-  // load-bearing only while this read an untyped `event.target.value`.
-  return raw;
+  return { row, problems };
 }
 
 export default function NewRow(props: NewRowProps): React.ReactElement {
@@ -201,7 +210,7 @@ export default function NewRow(props: NewRowProps): React.ReactElement {
     (
       event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
       column: string,
-      dataType: ColumnDatatype
+      kind: CellKind
     ) => {
       const value = event.target.value;
       setInputVals((current) => {
@@ -217,7 +226,7 @@ export default function NewRow(props: NewRowProps): React.ReactElement {
             Object.entries(current).filter(([name]) => name !== column)
           );
         }
-        return { ...current, [column]: { value, dataType } };
+        return { ...current, [column]: { value, kind } };
       });
     },
     []
@@ -248,6 +257,16 @@ export default function NewRow(props: NewRowProps): React.ReactElement {
   );
 
   const handleSubmit = useCallback(() => {
+    const { row, problems } = readRow(inputVals);
+    if (problems.length > 0) {
+      setError({
+        code: "not sent",
+        message: problems.join(" "),
+        details: null,
+      });
+      return;
+    }
+
     if (!confirming) {
       // Give the user four seconds to confirm.
       setConfirming(true);
@@ -263,12 +282,8 @@ export default function NewRow(props: NewRowProps): React.ReactElement {
 
     // Encoded: a `#` in the name ends the URL, and the row went into another table.
     const newRowURL = `${lib.getDbConfig(dbIndex, "url") ?? ""}/${encodeURIComponent(table)}`;
-    const postReqBody: Record<string, JsonInput> = {};
-    for (const [column, input] of Object.entries(inputVals)) {
-      postReqBody[column] = coerce(input.value, input.dataType);
-    }
 
-    insertRows(newRowURL, postReqBody, {
+    insertRows(newRowURL, row, {
       token: isLoggedIn && token ? token : null,
     })
       .then((rows) => {
@@ -384,12 +399,12 @@ export default function NewRow(props: NewRowProps): React.ReactElement {
           <TextField
             variant="standard"
             onChange={(event) => {
-              handleInput(event, column.name, column.datatype);
+              handleInput(event, column.name, kindOfField(column));
             }}
             key={column.name}
             label={column.label || column.name}
             required={primaryKeys.includes(column.name)}
-            placeholder={column.datatype}
+            placeholder={column.holdsJson === true ? "json" : column.datatype}
             /*
              * The typed value wins over the configured default.
              *

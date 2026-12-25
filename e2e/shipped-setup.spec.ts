@@ -9,14 +9,15 @@ import { expect, test, type Page } from "@playwright/test";
 import { loginResponseSchema } from "../src/api/schemas";
 import { enableEditing, login, openTable, snackbarsDuring } from "./helpers";
 import {
+  EDITOR,
+  configure,
   publicReadingSql,
   startShippedSetup,
   stopShippedSetup,
   type ShippedSetup,
 } from "./shippedSetup";
 
-/** The accounts in `scripts/Authentication.sql`, spelled as they are there. */
-const EDITOR = { email: "admin@domain.com", password: "CHNAGME123" };
+/** The other account in `scripts/Authentication.sql` that this uses, spelled as it is there. */
 const READER = { email: "read@domain.com", password: "CHANGEME1" };
 
 let setup: ShippedSetup | undefined;
@@ -33,24 +34,8 @@ test.beforeAll(async () => {
 
 test.afterAll(stopShippedSetup);
 
-/** The production build, configured the way a deployment is, for this database. */
 async function openActor(page: Page): Promise<void> {
-  const config = {
-    databases: [
-      {
-        title: "My database",
-        url: running().url,
-        foreignKeySearch: true,
-        primaryKeyFunction: true,
-      },
-    ],
-  };
-  await page.route("**/postgui-config.js", (route) =>
-    route.fulfill({
-      contentType: "text/javascript",
-      body: `window.__POSTGUI_CONFIG__ = ${JSON.stringify(config)};`,
-    })
-  );
+  await configure(page, [{ title: "My database", url: running().url }]);
   await openTable(page, "actor");
 }
 
@@ -70,6 +55,10 @@ test("a visitor who has not logged in can read nothing and change nothing", asyn
   expect(await statusOf("/change_log")).toBe(401);
   expect(await statusOf("/film?film_id=eq.1", "DELETE")).toBe(401);
   expect(filmsLeft()).toBe("1");
+  // PostgREST does not serve this one, and there is still no reason to let a visitor read it.
+  expect(
+    running().sql("SELECT has_table_privilege('anon', 'pg_authid', 'SELECT')")
+  ).toBe("f");
 });
 
 test("the edit account logs in, deletes a row, and the change is logged", async ({

@@ -15,6 +15,8 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import type { Page } from "@playwright/test";
+
 const DB_NAME = "my_database";
 const AUTHENTICATOR_PASSWORD = "an-authenticator-password";
 const JWT_SECRET = "a-secret-of-at-least-thirty-two-characters";
@@ -30,6 +32,9 @@ const DATA = `
   INSERT INTO actor (first_name) VALUES ('PENELOPE'), ('NICK'), ('ED');
   INSERT INTO film (title, actor_id) VALUES ('ACADEMY DINOSAUR', 1);
 `;
+
+/** The edit account in `scripts/Authentication.sql`, spelled as it is there. */
+export const EDITOR = { email: "admin@domain.com", password: "CHNAGME123" };
 
 export interface ShippedSetup {
   /** Where PostgREST answers. */
@@ -149,7 +154,31 @@ export function stopShippedSetup(): void {
   if (ids !== "") docker(["rm", "--force", "--volumes", ...ids.split("\n")]);
 }
 
-export async function startShippedSetup(): Promise<ShippedSetup> {
+/**
+ * Points the production build at `databases`, the way a deployment does it. The first is
+ * `/db/0`.
+ */
+export async function configure(
+  page: Page,
+  databases: { title: string; url: string }[]
+): Promise<void> {
+  const config = {
+    databases: databases.map((database) => ({
+      ...database,
+      foreignKeySearch: true,
+      primaryKeyFunction: true,
+    })),
+  };
+  await page.route("**/postgui-config.js", (route) =>
+    route.fulfill({
+      contentType: "text/javascript",
+      body: `window.__POSTGUI_CONFIG__ = ${JSON.stringify(config)};`,
+    })
+  );
+}
+
+/** `moreData` is for tables of the caller's own. The scripts run after it, as they should. */
+export async function startShippedSetup(moreData = ""): Promise<ShippedSetup> {
   // Whatever an interrupted run of this checkout left behind.
   stopShippedSetup();
 
@@ -181,7 +210,7 @@ export async function startShippedSetup(): Promise<ShippedSetup> {
     docker(["exec", db, "pg_isready", "--host=127.0.0.1", "--quiet"]);
     return true;
   });
-  for (const statements of [DATA, ...scripts()]) sql(statements);
+  for (const statements of [DATA, moreData, ...scripts()]) sql(statements);
 
   const api = `${db}-api`;
   docker([

@@ -65,7 +65,7 @@ files that can sit behind the nginx config already in `scripts/`.
 
 ### 2. Mine `origin/v2` for salvage; do not resurrect it.
 
-All work branches from `modernization`. `origin/v2` is read-only archaeology. Its
+`origin/v2` is read-only archaeology. Its
 response fixtures and its `library.ts` conversion get cherry-picked by hand; its branch
 history does not get merged. Reviving a five-year-old half-migration on a dead toolchain
 would mean paying the CRA→Vite cost anyway, on top of rebasing 31 commits of unfinished

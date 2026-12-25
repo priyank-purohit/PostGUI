@@ -30,6 +30,22 @@ test("a valid password logs in, and the edit feature appears with the session", 
   await expect(page.getByLabel("Enable table edit feature")).toBeEnabled();
 });
 
+test("rules that have not been run are still in the builder after a login", async ({
+  page,
+}) => {
+  await openTable(page, "actor");
+  await page.getByRole("button", { name: "Add rule" }).click();
+  const value = page.getByRole("textbox", { name: "Value" });
+  await value.fill("42");
+
+  await login(page, ADMIN);
+  // The edit card comes with the schema that is read again after a login, which is what used
+  // to empty the builder.
+  await expect(page.getByText("Edit Table Contents")).toBeVisible();
+
+  await expect(value).toHaveValue("42");
+});
+
 test("a wrong password is refused and the session stays logged out", async ({
   page,
 }) => {

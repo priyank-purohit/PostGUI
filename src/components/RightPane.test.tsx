@@ -333,14 +333,8 @@ describe("the re-render guard", () => {
     });
     const afterMount = reads.length;
 
-    // Submit with an empty builder: no filters, one navigation, one read. The button
-    // inside the wrapper, not the wrapper itself -- the wrapper's own click handler is
-    // the Cancel affordance.
-    const submit = screen.getByTitle("Run Query").querySelector("button");
-    if (submit === null) {
-      throw new Error("no Submit button inside the Run Query wrapper");
-    }
-    fireEvent.click(submit);
+    // Submit with an empty builder: no filters, one navigation, one read.
+    fireEvent.click(runButton());
     await waitFor(() => {
       expect(screen.getByTestId("submits").textContent).toBe("1");
     });
@@ -350,6 +344,132 @@ describe("the re-render guard", () => {
     // triggered by the parent's re-render.
     expect(reads.length).toBe(afterMount + 1);
     expect(reads[reads.length - 1]).toContain("limit=25");
+  });
+});
+
+/** The button inside the wrapper, whatever it is called at the moment. */
+function runButton(): HTMLElement {
+  const button = screen.getByTitle("Run Query").querySelector("button");
+  if (button === null) {
+    throw new Error("no Submit button inside the Run Query wrapper");
+  }
+  return button;
+}
+
+describe("running the query that is already in the address", () => {
+  it("asks the database again, once for each press", async () => {
+    const reads = trackRowReads();
+    renderPane(<RightPane {...props} preview={false} />);
+    await screen.findByLabelText("Query succeeded. Run query again");
+    const before = reads.length;
+
+    fireEvent.click(runButton());
+    await waitFor(() => {
+      expect(reads).toHaveLength(before + 1);
+    });
+    fireEvent.click(runButton());
+    await waitFor(() => {
+      expect(reads).toHaveLength(before + 2);
+    });
+    expect(new Set(reads).size).toBe(1);
+  });
+
+  it("starts over when it is pressed while the query is running", async () => {
+    const inner = globalThis.fetch;
+    const reads: Array<AbortSignal | null | undefined> = [];
+    globalThis.fetch = (input, init) => {
+      const url = input instanceof Request ? input.url : String(input);
+      if (!url.includes("/actor")) {
+        return inner(input, init);
+      }
+      reads.push(init?.signal);
+      // The first answer never comes, except as the end of a request that was given up.
+      return reads.length > 1
+        ? inner(input, init)
+        : new Promise((_, reject) => {
+            init?.signal?.addEventListener("abort", () => {
+              reject(new DOMException("Aborted", "AbortError"));
+            });
+          });
+    };
+    render(
+      <QueryClientProvider client={queryClient}>
+        <RightPane {...props} preview={false} />
+      </QueryClientProvider>
+    );
+    await screen.findByLabelText("Running query");
+
+    fireEvent.click(runButton());
+
+    expect(await screen.findByText("PENELOPE")).toBeDefined();
+    expect(reads).toHaveLength(2);
+    expect(reads[0]?.aborted).toBe(true);
+    expect(await screen.findByLabelText(/^Query succeeded/)).toBeDefined();
+  });
+});
+
+describe("rules that have not been run yet", () => {
+  /** Adds a rule on the first column and types into it, without running it. */
+  async function typeRule(value: string): Promise<void> {
+    fireEvent.click(await screen.findByText("Add rule"));
+    fireEvent.change(await screen.findByLabelText("Value"), {
+      target: { value },
+    });
+    expect(screen.getByDisplayValue(value)).toBeDefined();
+  }
+
+  const pane = (changed: Partial<RightPaneProps>): React.ReactElement => (
+    <StrictMode>
+      <QueryClientProvider client={queryClient}>
+        <RightPane {...props} {...changed} />
+      </QueryClientProvider>
+    </StrictMode>
+  );
+
+  /** What a login changes: the session, and a list of columns that is read again. */
+  const loggedIn = (): Partial<RightPaneProps> => ({
+    isLoggedIn: true,
+    token: "test.jwt.token",
+    columns: [...props.columns],
+    visibleColumns: [...props.visibleColumns],
+  });
+
+  it("are still there after a login", async () => {
+    const { rerender } = render(pane({}));
+    await typeRule("42");
+    rerender(pane(loggedIn()));
+    expect(screen.getByDisplayValue("42")).toBeDefined();
+  });
+
+  it("are still there after a login when they change a query that was run", async () => {
+    const urlQuery: Query = {
+      combinator: "and",
+      rules: [{ field: "first_name", operator: "=", value: "PENELOPE" }],
+    };
+    const { rerender } = render(pane({ urlQuery, preview: false }));
+    const box = await screen.findByDisplayValue("PENELOPE");
+    fireEvent.change(box, { target: { value: "NICK" } });
+    rerender(pane({ urlQuery, preview: false, ...loggedIn() }));
+    expect(screen.getByDisplayValue("NICK")).toBeDefined();
+  });
+
+  it("go when another table, or the same one in another database, is opened", async () => {
+    const { rerender } = render(pane({}));
+    await typeRule("42");
+    rerender(pane({ table: "film" }));
+    expect(screen.queryByDisplayValue("42")).toBeNull();
+
+    rerender(pane({}));
+    await typeRule("43");
+    rerender(pane({ dbIndex: 1 }));
+    expect(screen.queryByDisplayValue("43")).toBeNull();
+  });
+
+  it("go when they name a column the table no longer has", async () => {
+    const { rerender } = render(pane({}));
+    await typeRule("42");
+    rerender(pane({ columns: ["first_name"], visibleColumns: ["first_name"] }));
+    expect(screen.queryByDisplayValue("42")).toBeNull();
   });
 });
 

@@ -147,6 +147,19 @@ test("the query that is run reaches PostgREST as the filter the builder composed
   );
 });
 
+test("pressing Run query again asks the database again", async ({ page }) => {
+  await openTable(page, "actor", "/?rowLimit=25");
+  await expect(page.getByRole("gridcell", { name: "PENELOPE" })).toBeVisible();
+
+  for (let press = 0; press < 2; press += 1) {
+    const answer = page.waitForResponse("**/actor?limit=25");
+    // The label says how the last run went, so it is one of several.
+    await page.getByTitle("Run Query").getByRole("button").click();
+    expect((await answer).ok()).toBe(true);
+  }
+  await expect(page.getByRole("gridcell", { name: "PENELOPE" })).toBeVisible();
+});
+
 test("an estimated total is marked, a counted one is not, and no match says 0 rows", async ({
   page,
 }) => {

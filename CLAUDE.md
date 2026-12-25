@@ -5,8 +5,8 @@ database via a PostgREST API. Dormant since ~2019; now being revived.
 
 ## Branch policy
 
-**All work for this repo goes on the `modernization` branch. Never commit to `master`.**
-Cut any topic branch from `modernization` and merge back into it.
+**Never commit to `master`.** Cut a topic branch from it, and come back through a pull
+request.
 
 **Commit as often as the work warrants — but never push.** Do not run `git push`, create
 pull requests, or publish anything to github.com. Everything stays local; publishing is
@@ -153,7 +153,7 @@ Four things about it are worth knowing:
   is a design change to how this application decides what is on screen, not a lint fix --
   and batch 11 was already doing four other things. There were eight until batch 21, when
   `Downloads.tsx` began to compare its props with `seen` while rendering. Whoever picks up
-  the rest has 51 end-to-end tests to check against, which batch 11 did not. The rule does
+  the rest has 56 end-to-end tests to check against, which batch 11 did not. The rule does
   not recognise a reducer's `dispatch`, so five more places are outside the count:
   `eslint.config.js` names them.
 - **`as` is banned** (`consistent-type-assertions`, `assertionStyle: "never"`). `as const`
@@ -207,7 +207,7 @@ pnpm test               # vitest run
 pnpm test:watch         # vitest
 ```
 
-Vitest with jsdom, configured in the `test` block of `vite.config.ts`. **33 files, 573
+Vitest with jsdom, configured in the `test` block of `vite.config.ts`. **35 files, 649
 tests** (count with a run: `vitest list` prints each `it.each` once) -- and a separate
 Playwright suite, `pnpm test:e2e`, which is described further down. The Vitest suite needs
 no backend and the Playwright one needs nothing else: render smoke tests for `App`,
@@ -241,7 +241,9 @@ only one) and `FeatureDiscoveryPrompt.test.tsx` (13), and batch 17's `Navigation
 `RightPane.batch.test.tsx` (4: what the downloads pane is told about the total), and batch
 23's `DataTable.address.test.tsx` (88: which row a write reaches, judged by what a fake
 database holds afterwards), and `Auth.test.ts` (8: what a login may answer. The `login()` in
-`scripts/` sends no `tokenExpiry`, so this is the only test of an answer that has one).
+`scripts/` sends no `tokenExpiry`, so this is the only test of an answer that has one), and
+2.0.1's `src/utils/cellValue.test.ts` (what typed text becomes, by the kind of column) and
+`NewRow.test.tsx` (that the dialog uses those rules, and sends nothing it cannot read).
 
 Five of them are regression pins worth knowing about before you touch a lifecycle, the grid
 or the query builder. (For the address bar it is `src/router.test.tsx`; see "Routing".)
@@ -424,7 +426,7 @@ is worth copying, because each one replaced something that had been got wrong he
 
 The four are pinned by tests that ran against the classes first.
 
-## The data grid is `@mui/x-data-grid`, and five things about it are load-bearing
+## The data grid is `@mui/x-data-grid`, and seven things about it are load-bearing
 
 Batch 6 replaced `react-table@6` with `@mui/x-data-grid` 9 (MIT tier) and converted
 `src/components/DataTable.js` to `DataTable.tsx`.
@@ -450,6 +452,15 @@ Batch 6 replaced `react-table@6` with `@mui/x-data-grid` 9 (MIT tier) and conver
 - **The changes to one row go in order** (batch 23): other edits, then edits of the key, then the
   delete, each sent to the key the row has by then (`sendInOrder`). A pending change is filed
   under the key in the database, which is not the one on screen once a key cell was edited.
+- **Pending changes are kept by database and then by table** (2.0.1). By table alone, what was
+  staged in one database's `actor` was listed, and submitted, in the other's. An action that
+  names a table names its `dbIndex` too, because a write can end after either has changed.
+- **`src/utils/cellValue.ts` says what typed text means** (2.0.1), for a cell and for a new
+  row. Do not convert with `Number(text)` or `Boolean(text)`: the first turned a slip of the
+  finger into an empty cell, and the second made `false` true. It answers with a value or with
+  a sentence saying why there is none, and then nothing is staged. A list or a document opens
+  as JSON (`editorFor`). `holdsJson` on the field is what tells an empty `jsonb` cell from an
+  empty text one.
 
 Two things it does **not** do, both deliberate: **multi-column sorting** is gone (the MIT
 tier forces `disableMultipleColumnsSorting`, so this is not a setting), and the grid is the
@@ -601,6 +612,12 @@ be linked to.
   effect that reads rows is keyed on the address, so Back and Forward step through the
   queries that were run, and the ten-row preview a freshly selected table gets is the
   state the URL expresses by saying nothing (`preview`).
+- **Submit on the address you are at has to ask by itself** (2.0.1). Navigating there changes
+  nothing, so the effect does not run. `handleSubmit` gives up what is still running first,
+  and waits for that, or the new request is handed the old one's answer.
+- **The builder takes the address's query once for each address** (2.0.1), which is what
+  `shownAddress` in `RightPane.tsx` remembers. The columns are a new array after every login,
+  and following those emptied the builder of the rules not run yet.
 - **Two row requests can be in flight at once, and `latestRequestUrl` is what orders them.**
   The effect falls back to an unfiltered ten-row preview while `columns` is still empty and
   issues the real query when they arrive; a `useMutation` does not cancel its predecessor.
@@ -768,11 +785,11 @@ Batch 11 split the bundle and put a budget in the build so it cannot silently gr
 - **`ChunkPlaceholder.tsx` is the `<Suspense>` fallback.** It reserves the height its call
   site passes so the card does not collapse and jump, and it is a `role="status"`
   `aria-live` region so the swap is not silent to a screen reader.
-- **The numbers.** Initial load (what `dist/index.html` references) is **850.20 kB raw /
-  270.63 kB gzipped**; total shipped is 1,569.25 kB / 487.33 kB. MUI 9 added 7.04 and
+- **The numbers.** Initial load (what `dist/index.html` references) is **850.67 kB raw /
+  270.81 kB gzipped**; total shipped is 1,572.71 kB / 488.52 kB. MUI 9 added 7.04 and
   8.01 kB gzipped to the two, compiling the last four components (batch 16) 1.81 and 3.02,
-  the download and filter fixes (batch 21) 0.52 and 1.39, and the row address (batch 23)
-  0.85 and 2.63. Batch 10 shipped 1,574.76 kB /
+  the download and filter fixes (batch 21) 0.52 and 1.39, the row address (batch 23) 0.85 and
+  2.63, and reading typed values (2.0.1) 0.18 and 1.19. Batch 10 shipped 1,574.76 kB /
   483.92 kB in a single chunk, all of it blocking first paint.
 - **The budget is a Vite plugin**, `BUNDLE_BUDGET` in `vite.config.ts`, enforced in
   `closeBundle`. It measures the *initial load* the way a browser experiences it, not the
@@ -797,7 +814,7 @@ pnpm test:e2e                     # = pnpm build && playwright test, without the
 pnpm test:e2e:ui                  # the interactive runner
 ```
 
-51 tests in `e2e/`, a suite batch 11 added and wired into CI as a second job (the four gates
+56 tests in `e2e/`, a suite batch 11 added and wired into CI as a second job (the four gates
 run without a database; this one needs one).
 
 - **`e2e-gate.sh` is the run to trust.** Every checkout writes to the same database, and
@@ -827,6 +844,8 @@ run without a database; this one needs one).
   own PostgreSQL and PostgREST, and reads the order of the scripts, the SQL and `db.conf` out of
   README.md. So a changed heading or placeholder there fails it, and `e2e/shippedSetup.ts` has
   to follow. A placeholder in `scripts/` is replaced in `.claude/backend/sql/20-scripts.sh` too.
+- **`e2e/editing.spec.ts` starts the same setup for itself**, so it may change rows for good.
+  Put a test there when it needs a kind of column pagila has not got, or two databases.
 - **`e2e/helpers.ts` navigates rather than clicks**, because batch 9 gave every view an
   address. The builder is driven by hand only where it is what is under test: in
   `query.spec.ts`, `a11y.spec.ts` and the first test of `filters.spec.ts`.
@@ -905,7 +924,7 @@ repository sets nothing, so `pnpm build` and every test behave exactly as before
 `/config.json`. An override that does not match the schema is reported and **falls back to
 the bundled configuration** rather than to nothing.
 
-Two things in `docker/nginx.conf` are easy to break:
+Three things in `docker/nginx.conf` are easy to break:
 
 - **`try_files $uri /index.html`** is the SPA fallback every address in `router.tsx` needs.
   It is the one line carried verbatim from `scripts/Sample NGINX Config File.txt`.
@@ -913,6 +932,9 @@ Two things in `docker/nginx.conf` are easy to break:
   none.** The security headers live in `docker/security-headers.conf` and are `include`d in
   every `location` that sets any header of its own, because the first version put them in
   `server` and every HTML response silently carried none.
+- **How long `/assets/` may be cached depends on the status** (`$asset_cache_control`), because
+  `always` puts a header on a 404 too. A browser that asked for a file in the middle of a
+  deploy was told to remember for a year that it does not exist.
 
 The image terminates no TLS and proxies no PostgREST; both are deliberate and both are
 argued in the ADR.
