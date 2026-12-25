@@ -2,7 +2,7 @@
  * An installation made by following the README: does it work, and is it safe?
  *
  * `shippedSetup.ts` builds one from README.md and `scripts/` as they are in this checkout, and
- * says why the database the other specs use cannot answer that.
+ * says why the backend the other specs use cannot answer that.
  */
 import { expect, test, type Page } from "@playwright/test";
 

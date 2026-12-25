@@ -10,7 +10,7 @@
 #            a container, so it is safe while somebody else's tests are running.
 #   down     removes the containers, for everybody. The data stays.
 #   restart  down, then up. This is how an edit to docker-compose.yml takes effect.
-#   reset    restart, and the data is dropped and rebuilt from sql/.
+#   reset    restart, and the data is dropped and rebuilt from sql/ and the repo's scripts/.
 set -euo pipefail
 
 script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
@@ -82,8 +82,8 @@ case "${1:-}" in
     elif [[ $owner != "$backend_dir" ]]; then
       echo "Using the existing stack, which was created from $owner"
     fi
-    # --no-recreate: the compose file bind-mounts ./sql, so that directory's absolute path
-    # is part of the hash Compose compares. From a second worktree a plain `up -d` sees a
+    # --no-recreate: the compose file bind-mounts ./sql and scripts/, so their absolute paths
+    # are part of the hash Compose compares. From a second worktree a plain `up -d` sees a
     # changed service and recreates the database container, dropping every open connection.
     dc up -d --no-recreate
     # First boot runs initdb + loads pagila; that is the slow path.

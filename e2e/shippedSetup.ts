@@ -1,12 +1,11 @@
 /**
  * A database and a PostgREST of our own, set up by following the README.
  *
- * The rest of this suite runs against `.claude/backend/`, whose SQL is an edited copy of
- * `scripts/`. It held a grant the shipped script had forgotten and an answer the shipped
- * `login()` does not give, so everything passed here while an installation made from the README
- * could not log in, or could and was then refused everything.
+ * The rest of this suite runs against `.claude/backend/`. That database is made with `scripts/`
+ * too, but its PostgREST is configured by docker-compose.yml and its visitors may read. So it
+ * says nothing about the README, whose `db.conf` let anybody change the data.
  *
- * So nothing is copied. The files, their order, the statements for public reading and `db.conf`
+ * Nothing is copied here. The files, their order, the statements for public reading and `db.conf`
  * are all read out of `scripts/` and README.md, and the only changes made to them are the ones
  * the README asks its reader for. If one of those is no longer there to be made, `fill` throws.
  */
