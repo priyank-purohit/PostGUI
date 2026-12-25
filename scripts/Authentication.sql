@@ -2,7 +2,11 @@
 -- Priyank Purohit
 -- 2018
 
--- IMPORTANT!! *************** CHANGE SECRET ON LINE 105, PASSWORDS AND EMAIL ON 115-118. *************** IMPORTANT!!
+-- IMPORTANT!! *************** BEFORE RUNNING THIS, CHANGE: *************** IMPORTANT!!
+--   1. the secret in login()
+--   2. the emails and passwords in the three INSERT INTO basic_auth.users
+--   3. the password of the authenticator role, near the end
+-- Run 'CREATE ROLE.sql' first: it creates readuser and edituser, which this file uses.
 
 
 -- INSTALL PGJWT
@@ -119,21 +123,22 @@ INSERT INTO basic_auth.users VALUES ('read@domain.com', 'CHANGEME1', 'readuser')
 
 
 
--- The anon role should be supplied to PostgREST in its config file.
--- It can be the public role that does not read the database at all.
+-- The roles PostgREST uses.
+--
+-- PostgREST connects as authenticator, which has no rights of its own. For each request it becomes
+-- another role: anon for a visitor who has not logged in, or the role in basic_auth.users for one
+-- who has. It can only become a role that is granted to it here, so if you put any other role in
+-- basic_auth.users, grant that one to authenticator too.
+--
+-- PostgREST's config file needs both names: authenticator in db-uri, and anon as db-anon-role.
+-- Never make your own database user the db-anon-role. Anyone who can reach PostgREST would have
+-- all of its rights without logging in.
 CREATE ROLE anon;
-CREATE ROLE authenticator noinherit;
-GRANT anon TO authenticator;
+CREATE ROLE authenticator NOINHERIT LOGIN PASSWORD 'CHANGE_THIS_PASSWORD';
+GRANT anon, readuser, edituser TO authenticator;
 
+-- anon can log in, and cannot read your tables. The README says how to let it read them.
 GRANT usage ON SCHEMA public, basic_auth TO anon;
 GRANT SELECT ON TABLE pg_authid TO anon;
 GRANT SELECT ON TABLE basic_auth.users TO anon;
 GRANT EXECUTE ON FUNCTION login(text,text) TO anon;
-
-
-
--- -- Grant readuser ability to login when doing a publicy readble database
--- GRANT readuser TO authenticator;
--- GRANT usage ON SCHEMA public, basic_auth TO readuser;
--- GRANT SELECT ON TABLE pg_authid, basic_auth.users TO readuser;
--- GRANT EXECUTE ON FUNCTION login(text,text) TO readuser;

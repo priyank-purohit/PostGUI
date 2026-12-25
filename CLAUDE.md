@@ -153,7 +153,7 @@ Four things about it are worth knowing:
   is a design change to how this application decides what is on screen, not a lint fix --
   and batch 11 was already doing four other things. There were eight until batch 21, when
   `Downloads.tsx` began to compare its props with `seen` while rendering. Whoever picks up
-  the rest has 48 end-to-end tests to check against, which batch 11 did not. The rule does
+  the rest has 51 end-to-end tests to check against, which batch 11 did not. The rule does
   not recognise a reducer's `dispatch`, so five more places are outside the count:
   `eslint.config.js` names them.
 - **`as` is banned** (`consistent-type-assertions`, `assertionStyle: "never"`). `as const`
@@ -241,8 +241,7 @@ only one) and `FeatureDiscoveryPrompt.test.tsx` (13), and batch 17's `Navigation
 `RightPane.batch.test.tsx` (4: what the downloads pane is told about the total), and batch
 23's `DataTable.address.test.tsx` (88: which row a write reaches, judged by what a fake
 database holds afterwards), and `Auth.test.ts` (8: what a login may answer. The `login()` in
-`scripts/` sends no `tokenExpiry` and the one in `.claude/backend/` does, so a login that
-works on the development stack says nothing about the shipped script).
+`scripts/` sends no `tokenExpiry`, so this is the only test of an answer that has one).
 
 Five of them are regression pins worth knowing about before you touch a lifecycle, the grid
 or the query builder. (For the address bar it is `src/router.test.tsx`; see "Routing".)
@@ -733,11 +732,15 @@ Postgres is published on **5434**, not 5432, because this machine's d1g1t stacks
 5432. PostgREST must stay on 3001 — `src/data/config.json` hardcodes it.
 
 **There is one backend per machine, shared by every worktree.** `up` is safe from any of
-them, because it passes `--no-recreate`. The compose file bind-mounts `sql/`, whose path is
+them, because it passes `--no-recreate`. The compose file bind-mounts `sql/` and `scripts/`, whose paths are
 different in every checkout, so without that flag an `up` from a second worktree recreates
 the database container under whoever is using it. The price is that `up` does not apply an
 edit to `docker-compose.yml`; `restart` does. `down`, `restart` and `reset` act on
 everybody's stack, so do not run them while other work is in progress.
+
+**The database is set up by `scripts/` itself**, the files a user runs, not by a copy of them.
+`.claude/backend/sql/` adds the sample data, two logins and public reading. An edit to either
+directory needs a `reset` to take effect.
 
 The stack runs **PostgREST v16.3 against PostgreSQL 18**, pinned in
 `.claude/backend/docker-compose.yml`. Batch 4a raised it from v12.2.3 and re-verified the
@@ -746,8 +749,8 @@ whole contract.
 **The "Error committing CHANGE LOG!" snackbar is gone.** Batches 4a–10 all reported it as a
 known non-regression: the row write landed, but the audit `POST /change_log` that
 `DataTable.postReqToChangeLog` fires from inside the PATCH's `.then()` 404'd, because
-`sql/` never applied `scripts/CREATE TABLE change_log.sql`. Batch 11 added
-`.claude/backend/sql/70-change-log.sql`, and with it the numbers every earlier batch pinned
+`sql/` never applied `scripts/CREATE TABLE change_log.sql`. Batch 11 applied it,
+and with it the numbers every earlier batch pinned
 moved: `primary_keys()` **70 → 71**, and the OpenAPI `definitions` **23 → 24 for an
 authenticated edit user but still 23 anonymously** — the shipped script grants the table to
 `edituser` alone, so `anon` and `readuser` never see it. `src/api/schemas.test.ts`'s
@@ -794,7 +797,7 @@ pnpm test:e2e                     # = pnpm build && playwright test, without the
 pnpm test:e2e:ui                  # the interactive runner
 ```
 
-48 tests in `e2e/`, a suite batch 11 added and wired into CI as a second job (the four gates
+51 tests in `e2e/`, a suite batch 11 added and wired into CI as a second job (the four gates
 run without a database; this one needs one).
 
 - **`e2e-gate.sh` is the run to trust.** Every checkout writes to the same database, and
@@ -819,6 +822,11 @@ run without a database; this one needs one).
   `actor` rows on the shared database**, even to put the value back; insert a row of your own
   and delete it.
 - **Serial, one worker.** `e2e/edit.spec.ts` writes to the shared database.
+- **`e2e/shipped-setup.spec.ts` is the only test of the README's setup.** Every other spec uses
+  the development stack, whose PostgREST is configured by its compose file. This one starts its
+  own PostgreSQL and PostgREST, and reads the order of the scripts, the SQL and `db.conf` out of
+  README.md. So a changed heading or placeholder there fails it, and `e2e/shippedSetup.ts` has
+  to follow. A placeholder in `scripts/` is replaced in `.claude/backend/sql/20-scripts.sh` too.
 - **`e2e/helpers.ts` navigates rather than clicks**, because batch 9 gave every view an
   address. The builder is driven by hand only where it is what is under test: in
   `query.spec.ts`, `a11y.spec.ts` and the first test of `filters.spec.ts`.

@@ -33,8 +33,8 @@ const ASSUMED_SESSION_MS = 60 * 60 * 1000;
  * The `login()` in `scripts/Authentication.sql` returns a token and nothing else, so a
  * missing `tokenExpiry` is the ordinary case and not a fault. Batch 3 took it for one, and
  * 2.0.0 refused every login on a database that had been set up with that script. No test
- * noticed, because the development database (`.claude/backend/sql/50-auth.sql`) does send a
- * `tokenExpiry`; `Auth.test.ts` and `e2e/login.spec.ts` cover the answer without one now.
+ * noticed, because the development database had a `login()` of its own that did send one. It
+ * uses that script now, and `Auth.test.ts` covers both answers.
  *
  * Every failure arrives here as a sentence that names what happened. In version 1 the answer
  * was read as `rawResp.data[0]`, which is `undefined` on PostgREST 8 and later, and the

@@ -3,8 +3,8 @@
  *
  * The one that matters most is `{ "token": "..." }` and nothing else, because that is what
  * `scripts/Authentication.sql` returns and so what an installation that followed the README
- * sends. 2.0.0 refused it, and every other test missed that: the database they run against
- * adds a `tokenExpiry` of its own.
+ * sends. 2.0.0 refused it, and no test noticed: the development database had a `login()` of
+ * its own then, which added a `tokenExpiry`. Only this file covers an answer that has one now.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 

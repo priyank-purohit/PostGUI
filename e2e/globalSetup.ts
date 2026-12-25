@@ -74,8 +74,8 @@ export default async function globalSetup(): Promise<void> {
     throw new Error(
       `The backend is up but has no \`change_log\` table, so every successful row write\n` +
         `will report "Error committing CHANGE LOG!" and e2e/edit.spec.ts will fail.\n` +
-        `It is created by .claude/backend/sql/70-change-log.sql, which only runs on an\n` +
-        `empty volume. Re-initialise:\n${HINT_RESET}\n`
+        `It is created by scripts/CREATE TABLE change_log.sql, which only runs here on\n` +
+        `an empty volume. Re-initialise:\n${HINT_RESET}\n`
     );
   }
 
