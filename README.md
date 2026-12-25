@@ -290,6 +290,8 @@ Earlier versions of this guide said to set it up that way. **It lets anyone who 
    ```sql
    ALTER ROLE authenticator LOGIN PASSWORD 'CHANGE_THIS_PASSWORD';
    GRANT readuser, edituser TO authenticator;
+   -- An earlier version of the script let visitors read this table of password hashes.
+   REVOKE ALL ON TABLE pg_authid FROM anon;
    ```
 1. Change `db-uri` and `db-anon-role` in `db.conf` to the ones above, and restart PostgREST.
 1. Visitors who have not logged in can no longer read your tables. If they should, run the statements at the end of [Run the Scripts](#run-the-scripts).

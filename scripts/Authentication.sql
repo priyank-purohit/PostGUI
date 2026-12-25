@@ -139,6 +139,5 @@ GRANT anon, readuser, edituser TO authenticator;
 
 -- anon can log in, and cannot read your tables. The README says how to let it read them.
 GRANT usage ON SCHEMA public, basic_auth TO anon;
-GRANT SELECT ON TABLE pg_authid TO anon;
 GRANT SELECT ON TABLE basic_auth.users TO anon;
 GRANT EXECUTE ON FUNCTION login(text,text) TO anon;
