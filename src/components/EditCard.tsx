@@ -51,6 +51,7 @@ import CreateIcon from "@mui/icons-material/Create";
 import DeleteIcon from "@mui/icons-material/Delete";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteSweep";
 import ErrorIcon from "@mui/icons-material/Error";
+import LockIcon from "@mui/icons-material/Lock";
 import SearchIcon from "@mui/icons-material/Search";
 import WarningIcon from "@mui/icons-material/Warning";
 import Avatar from "@mui/material/Avatar";
@@ -71,11 +72,14 @@ import React, { Fragment, useCallback, useRef, useState } from "react";
 
 import type { JsonValue, PrimaryKeyEntry, TableRow } from "../api/schemas";
 import type { QueryField } from "../utils/library";
-import { asText, type ChangesByTable } from "./DataTable";
+import { asText, type ChangesByTable, keyText } from "./DataTable";
 import NewRow from "./NewRow";
 
 /** How long a button waits for a confirming second press. */
 const CONFIRM_MS = 4000;
+
+/** Shared, so that an absent `lockedRows` prop is not a new array on every render. */
+const NO_LOCKED_ROWS: string[] = [];
 
 export interface EditCardProps {
   dbIndex: number;
@@ -85,6 +89,11 @@ export interface EditCardProps {
   featureEnabled: boolean;
   /** Every unsubmitted change, for every table. */
   changesMade: ChangesByTable;
+  /**
+   * One sentence for each reason some of the rows on screen cannot be edited or deleted.
+   * The grid refuses those rows without a word, so this is where the reason is.
+   */
+  lockedRows?: string[];
   columnFields?: QueryField[];
   isLoggedIn?: boolean;
   token?: Nullable<string>;
@@ -119,13 +128,6 @@ function primaryKeysFor(
     }
   }
   return [];
-}
-
-/** `actor_id = 1 and film_id = 2` -- the row a change applies to, for a human. */
-function primaryKeyStringify(primaryKey: Record<string, JsonValue>): string {
-  return Object.entries(primaryKey)
-    .map(([column, value]) => `${column} = ${asText(value)}`)
-    .join(" and ");
 }
 
 /**
@@ -175,6 +177,7 @@ export default function EditCard(props: EditCardProps): React.ReactElement {
     featureEnabled,
     insertNewRow,
     isLoggedIn,
+    lockedRows = NO_LOCKED_ROWS,
     postReqToChangeLog,
     submitChanges,
     table,
@@ -223,11 +226,12 @@ export default function EditCard(props: EditCardProps): React.ReactElement {
             delete: markForDeletion,
             error,
             errorResp,
+            errorText,
             newValue,
             oldValue,
             primaryKey,
           } = change;
-          const where = primaryKeyStringify(primaryKey);
+          const where = keyText(primaryKey);
 
           return (
             // A keyed fragment, not a `<span>`: this is inside a `<ul>`. Keyed on the
@@ -246,9 +250,11 @@ export default function EditCard(props: EditCardProps): React.ReactElement {
               */}
               <ListItem
                 title={
-                  error === true && errorResp
-                    ? `${errorResp.code ?? ""}: ${errorResp.message ?? ""}`
-                    : ""
+                  error !== true
+                    ? ""
+                    : errorResp
+                      ? `${errorResp.code ?? ""}: ${errorResp.message ?? ""}`
+                      : (errorText ?? "")
                 }
                 secondaryAction={
                   <IconButton
@@ -300,6 +306,19 @@ export default function EditCard(props: EditCardProps): React.ReactElement {
                   />
                 </ListItem>
               )}
+
+              {/*
+                The database answered 200 and had not done it. There is no error code to
+                show, so the sentence the snackbar showed for five seconds stays here.
+              */}
+              {error === true && errorText && (
+                <ListItem>
+                  <ListItemText
+                    primary="Not done as asked"
+                    secondary={errorText}
+                  />
+                </ListItem>
+              )}
             </Fragment>
           );
         })
@@ -341,6 +360,21 @@ export default function EditCard(props: EditCardProps): React.ReactElement {
               </ListItemAvatar>
               <ListItemText primary="This table cannot be edited because its primary keys were not found." />
             </ListItem>
+          </List>
+        )}
+
+        {editing && lockedRows.length > 0 && (
+          <List dense={true}>
+            {lockedRows.map((reason) => (
+              <ListItem key={reason}>
+                <ListItemAvatar>
+                  <Avatar style={styleSheet.amberAvatar}>
+                    <LockIcon />
+                  </Avatar>
+                </ListItemAvatar>
+                <ListItemText primary={reason} />
+              </ListItem>
+            ))}
           </List>
         )}
 

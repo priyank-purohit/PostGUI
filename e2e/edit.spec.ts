@@ -159,6 +159,58 @@ test("a cell edit reaches PostgreSQL, and is audited with its old and new value"
   expect(audit[0]?.["new_value"]).toBe("AFTER");
 });
 
+test("an edit of a row that has gone says so, and is not written to the change log", async ({
+  page,
+}) => {
+  await api("/actor", {
+    method: "POST",
+    body: JSON.stringify({
+      actor_id: TEST_ACTOR_ID,
+      first_name: "BEFORE",
+      last_name: "BATCHELEVEN",
+    }),
+  });
+
+  const query = encodeURIComponent(
+    JSON.stringify({
+      combinator: "and",
+      rules: [
+        { field: "actor_id", operator: "=", value: String(TEST_ACTOR_ID) },
+      ],
+    })
+  );
+  await openTable(page, "actor", `/?query=${query}`);
+  await login(page);
+  await enableEditing(page);
+  await expect(page.getByRole("gridcell", { name: "BEFORE" })).toBeVisible();
+
+  await cell(page, "first_name", 0).dblclick();
+  await page.locator(".MuiDataGrid-cell--editing input").fill("AFTER");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("first_name column changed")).toBeVisible();
+
+  // Somebody else deletes the row while the change waits for Submit. PostgREST answers a
+  // PATCH that matches no row with 200 and an empty list, which is not an error, and until
+  // the answer was read the application took it for success: no message, and an audit row
+  // for a change the database never made.
+  await deleteTestActor();
+  const auditBefore = await changeLogCount();
+
+  const messages = await snackbarsDuring(page, async () => {
+    await page.getByRole("button", { name: "Submit", exact: true }).click();
+    await page.getByRole("button", { name: "Are you sure?" }).click();
+    // The change stays in the card, marked, with the same sentence under it.
+    await expect(page.getByText("Not done as asked")).toBeVisible();
+  });
+
+  expect(messages).toContainEqual(
+    expect.stringContaining(
+      `Nothing was changed: the database reported no row changed where actor_id = ${String(TEST_ACTOR_ID)}.`
+    )
+  );
+  expect(await changeLogCount()).toBe(auditBefore);
+});
+
 test("a row selected for deletion is deleted on Submit", async ({ page }) => {
   await api("/actor", {
     method: "POST",

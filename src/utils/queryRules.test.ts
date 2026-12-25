@@ -18,6 +18,7 @@ import { describe, expect, it } from "vitest";
 import {
   EMPTY_QUERY,
   buildFilterParam,
+  buildKeyFilterParam,
   fieldNamesIn,
   isCompleteQuery,
   operatorLabel,
@@ -503,6 +504,114 @@ describe("buildFilterParam", () => {
         ],
       })
     ).toBeNull();
+  });
+});
+
+describe("buildKeyFilterParam", () => {
+  /** What PostgREST is handed, read the way it reads a query string. See `received` above. */
+  function received(filter: string): string {
+    const url = new URL(`http://localhost:3001/t?${filter}`);
+    const parts = url.search.slice(1).split(/[&;]/);
+    expect(parts).toHaveLength(1);
+    return new URLSearchParams(parts[0]).get("and") ?? "";
+  }
+
+  it("writes an ordinary key exactly as it has always been written", () => {
+    expect(buildKeyFilterParam([["actor_id", 1]])).toBe("and=(actor_id.eq.1)");
+    expect(
+      buildKeyFilterParam([
+        ["actor_id", 1],
+        ["film_id", 23],
+      ])
+    ).toBe("and=(actor_id.eq.1,film_id.eq.23)");
+  });
+
+  /**
+   * Each of these reached another row, several rows or none before. The second column of
+   * the address is what a bracket in the first used to cut off.
+   */
+  it.each([
+    ["A+B", '(id.eq."A+B",line.eq.1)'],
+    ["jane+work@example.com", '(id.eq."jane+work@example.com",line.eq.1)'],
+    ["A)", '(id.eq."A)",line.eq.1)'],
+    ["Bolt (M6)", '(id.eq."Bolt (M6)",line.eq.1)'],
+    ["A,B", '(id.eq."A,B",line.eq.1)'],
+    ["A&B", '(id.eq."A&B",line.eq.1)'],
+    ["A#B", '(id.eq."A#B",line.eq.1)'],
+    ["A;B", '(id.eq."A;B",line.eq.1)'],
+    ["%41", '(id.eq."%41",line.eq.1)'],
+    ["50%25", '(id.eq."50%25",line.eq.1)'],
+    ['"A"', '(id.eq."\\"A\\"",line.eq.1)'],
+    ['"A\\B"', '(id.eq."\\"A\\\\B\\"",line.eq.1)'],
+    ["A\tB", '(id.eq."A\tB",line.eq.1)'],
+    ["A\nB", '(id.eq."A\nB",line.eq.1)'],
+    [" A ", '(id.eq." A ",line.eq.1)'],
+    [
+      "2026-01-02T03:04:05+00:00",
+      '(id.eq."2026-01-02T03:04:05+00:00",line.eq.1)',
+    ],
+  ])("delivers the key %j as it is", (value, expected) => {
+    expect(
+      received(
+        buildKeyFilterParam([
+          ["id", value],
+          ["line", 1],
+        ])
+      )
+    ).toBe(expected);
+  });
+
+  it("addresses a row whose key is the empty string, which no builder rule may be", () => {
+    expect(
+      buildFilterParam({
+        combinator: "and",
+        rules: [{ field: "id", operator: "=", value: "" }],
+      })
+    ).toBeNull();
+    expect(received(buildKeyFilterParam([["id", ""]]))).toBe("(id.eq.)");
+    expect(received(buildKeyFilterParam([["id", " "]]))).toBe('(id.eq." ")');
+  });
+
+  it("spells a number and a boolean the way JSON printed them", () => {
+    expect(
+      received(
+        buildKeyFilterParam([
+          ["a", -7],
+          ["b", 1.5],
+          ["c", true],
+        ])
+      )
+    ).toBe('(a.eq."-7",b.eq."1.5",c.eq.true)');
+  });
+
+  /**
+   * Outside `and=(...)` PostgREST 16.3 takes the first four for its own parameters and
+   * ignores the filter, which leaves a PATCH or a DELETE with none.
+   */
+  it.each([
+    "limit",
+    "offset",
+    "columns",
+    "on_conflict",
+    "select",
+    "order",
+    "and",
+    "or",
+    "not",
+  ])(
+    "keeps a column called %s inside the brackets, where it is a column",
+    (column) => {
+      const filter = buildKeyFilterParam([[column, "x"]]);
+      expect(filter.startsWith("and=")).toBe(true);
+      expect(received(filter)).toBe(`(${column}.eq.x)`);
+    }
+  );
+
+  it("quotes a column name PostgREST would misread, by the same rule as a filter", () => {
+    expect(received(buildKeyFilterParam([["cost (CAD)", "1"]]))).toBe(
+      '("cost (CAD)".eq.1)'
+    );
+    expect(received(buildKeyFilterParam([["R&D", "1"]]))).toBe('("R&D".eq.1)');
   });
 });
 

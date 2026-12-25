@@ -582,3 +582,32 @@ function groupFilter(group: Query, top: boolean): string {
 export function buildFilterParam(query: Query): Nullable<string> {
   return isCompleteQuery(query) ? groupFilter(query, true) : null;
 }
+
+/**
+ * The filter that selects the one row with this primary key, for a PATCH or a DELETE.
+ *
+ * ```
+ * and=(actor_id.eq.1,film_id.eq.23)
+ * ```
+ *
+ * It is a filter like any other, composed by the same functions with the same quoting and
+ * the same encoding. Until now `DataTable` wrote this one by hand with neither, so a write to
+ * the row `A+B` went to the row `A B`, and one to `("A)", 1)` went to every row of group `A`.
+ *
+ * Two things differ from a filter out of the builder. A key is never incomplete: the empty
+ * string is a value a row can have, and `isCompleteQuery` would refuse it. And it stays
+ * inside `and=(...)` even for one column. Written as `column=eq.value`, a column called
+ * `limit`, `offset`, `columns` or `on_conflict` is read by PostgREST 16.3 as that parameter
+ * and not as a filter, so the write would reach every row in the table.
+ */
+export function buildKeyFilterParam(
+  key: ReadonlyArray<readonly [column: string, value: RuleValue]>
+): string {
+  return groupFilter(
+    {
+      combinator: "and",
+      rules: key.map(([field, value]) => ({ field, operator: "=", value })),
+    },
+    true
+  );
+}

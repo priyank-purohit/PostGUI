@@ -17,21 +17,24 @@ import {
   useState,
 } from "react";
 
-import {
-  deleteRows,
-  insertRows,
-  type JsonInput,
-  patchRows,
-} from "../api/client";
+import { deleteRow, insertRows, type JsonInput, patchRow } from "../api/client";
 import {
   type ApiFailure,
   failureOf,
   type PostgrestErrorBody,
 } from "../api/errors";
-import { describeFailure } from "../api/messages";
+import {
+  describeFailure,
+  describeLockedRow,
+  describeLockedRows,
+  describeWriteMiss,
+  type RowLock,
+  type WriteMiss,
+} from "../api/messages";
 import type { JsonValue, PrimaryKeyEntry, TableRow } from "../api/schemas";
 import * as lib from "../utils/library";
 import type { QueryField } from "../utils/library";
+import { buildKeyFilterParam } from "../utils/queryRules";
 import Downloads from "./Downloads";
 import EditCard from "./EditCard";
 
@@ -68,6 +71,11 @@ export interface PendingChange {
   delete?: boolean;
   error?: boolean;
   errorResp?: PostgrestErrorBody | null;
+  /**
+   * Why the change was not made, when no error body says it: the database answered 200 and
+   * had changed no row, or not the one this names.
+   */
+  errorText?: string | null;
 }
 
 /** column -> row id -> change. `DELETE_COLUMN` holds the row deletions. */
@@ -121,8 +129,56 @@ function primaryKeysFor(
   return [];
 }
 
+/** How many decimal digits a browser's number is certain to keep. C calls it `DBL_DIG`. */
+const EXACT_DIGITS = 15;
+
 /**
- * The grid's row ids.
+ * Whether a number in a row may not be the number the database holds.
+ *
+ * `JSON.parse` reads every number into 64 bits of floating point, and says nothing when
+ * that rounds it. A `bigint` of `9007199254740993` arrives as `...992`, which is also what
+ * its neighbour arrives as. By the time a row is here the digits PostgREST sent are gone,
+ * so this can only ask whether the number is one that rounding could have produced:
+ *
+ * - a whole number beyond `Number.MAX_SAFE_INTEGER`, where not every integer exists;
+ * - a fraction that needs more than fifteen digits to write down. Any decimal of fifteen
+ *   digits or fewer survives the trip exactly, so a number that prints longer was either
+ *   longer still in the database or is a `double precision` that really has that value.
+ *   The two cannot be told apart from here, and both are refused.
+ *
+ * What it cannot see is a long `numeric` that happens to round to a short decimal:
+ * `0.1000000000000000000001` arrives as `0.1`, exactly like the row that holds `0.1`.
+ */
+function mayBeRounded(value: number): boolean {
+  if (Number.isInteger(value)) {
+    return !Number.isSafeInteger(value);
+  }
+  const [mantissa = ""] = String(Math.abs(value)).split("e");
+  return mantissa.replace(".", "").replace(/^0+/, "").length > EXACT_DIGITS;
+}
+
+/** Why a row cannot be addressed by the key it shows, or `null` when it can. */
+function keyLockOf(row: TableRow, primaryKeys: string[]): RowLock | null {
+  let lock: RowLock | null = null;
+  for (const key of primaryKeys) {
+    const value = row[key];
+    if (typeof value === "string" || typeof value === "boolean") {
+      continue;
+    }
+    if (typeof value !== "number") {
+      // Missing, null, a list or an object. `asText` would spell a null `null`, which as a
+      // filter matches the row whose key is the word.
+      return "unaddressable";
+    }
+    if (mayBeRounded(value)) {
+      lock = "inexact";
+    }
+  }
+  return lock;
+}
+
+/**
+ * The grid's row ids, and the rows that cannot be edited.
  *
  * `@mui/x-data-grid` needs one stable, unique id per row, and this is where batch 4's
  * documented `_id` quirk dies. The old `addPkAsId` wrote an `_id` column into every row
@@ -139,21 +195,62 @@ function primaryKeysFor(
  *
  * Tables with no primary key fall back to the row's position. They are read-only: the
  * edit card refuses to mount without primary keys, so nothing addresses those ids.
+ *
+ * **Two rows can show the same key**, and then the id of every one after the first gets a
+ * suffix. It happens when two long numbers round to the same one, and would happen if the
+ * database reported a key that is not unique. Given one id for two rows the grid drew one of
+ * them twice and the other not at all. Both are locked: see `keyLockOf` for a row whose own
+ * key says it cannot be trusted, and `duplicate` is for the rows that only show it together.
  */
-function rowIdsFor(
+function keyRows(
   rows: TableRow[],
   primaryKeys: string[]
-): Map<TableRow, string> {
-  const ids = new Map<TableRow, string>();
-  rows.forEach((row, index) => {
-    ids.set(
-      row,
-      primaryKeys.length === 0
-        ? `#${String(index)}`
-        : primaryKeyId(row, primaryKeys)
-    );
+): Pick<GridState, "rowIds" | "rowLocks"> {
+  const rowIds = new Map<TableRow, string>();
+  const rowLocks = new Map<string, RowLock>();
+  if (primaryKeys.length === 0) {
+    rows.forEach((row, index) => {
+      rowIds.set(row, `#${String(index)}`);
+    });
+    return { rowIds, rowLocks };
+  }
+
+  /** key -> the ids of the rows that show it. */
+  const sharing = new Map<string, string[]>();
+  for (const row of rows) {
+    const key = primaryKeyId(row, primaryKeys);
+    const ids = sharing.get(key) ?? [];
+    sharing.set(key, ids);
+    // `["1"]~2`: a key is JSON and ends in a bracket, so no key can be spelled like this.
+    const id = ids.length === 0 ? key : `${key}~${String(ids.length + 1)}`;
+    ids.push(id);
+    rowIds.set(row, id);
+
+    const lock = keyLockOf(row, primaryKeys);
+    if (lock !== null) {
+      rowLocks.set(id, lock);
+    }
+  }
+  for (const ids of sharing.values()) {
+    if (ids.length > 1) {
+      for (const id of ids) {
+        if (!rowLocks.has(id)) {
+          rowLocks.set(id, "duplicate");
+        }
+      }
+    }
+  }
+  return { rowIds, rowLocks };
+}
+
+/** One sentence for each reason rows are locked, with how many. For the edit card. */
+function lockNotices(rowLocks: Map<string, RowLock>): string[] {
+  const kinds = ["inexact", "duplicate", "unaddressable"] as const;
+  const locks = [...rowLocks.values()];
+  return kinds.flatMap((kind) => {
+    const count = locks.filter((lock) => lock === kind).length;
+    return count === 0 ? [] : [describeLockedRows(kind, count)];
   });
-  return ids;
 }
 
 /**
@@ -330,11 +427,205 @@ function primaryKeyOf(
   return primaryKey;
 }
 
-/** `col.eq.value,col2.eq.value2` -- the inside of PostgREST's `and=(...)`. */
-function primaryKeyAsUrlParam(primaryKey: Record<string, JsonValue>): string {
+/**
+ * The key a row has in the database, which is not always the one it shows.
+ *
+ * An edit of a key column is written into the row at once, so the row shows the key it is
+ * going to have. A change is addressed by the key it has now, and that is the pending
+ * edit's old value. Reading the row instead filed a deletion marked after such an edit under
+ * a key no row has yet: the DELETE matched nothing and was reported, and logged, as done.
+ */
+function databaseKeyOf(
+  row: TableRow,
+  rowId: string,
+  tablePrimaryKeys: string[],
+  tableChanges: ColumnChanges | undefined
+): Record<string, JsonValue> {
+  const primaryKey = primaryKeyOf(row, tablePrimaryKeys);
+  for (const key of tablePrimaryKeys) {
+    const pending = tableChanges?.[key]?.[rowId];
+    // A deletion is filed under `DELETE_COLUMN`, which a key column may be called too.
+    if (pending !== undefined && pending.delete !== true) {
+      primaryKey[key] = pending.oldValue ?? null;
+    }
+  }
+  return primaryKey;
+}
+
+/** One pending edit of a cell, and the column it is filed under. */
+interface PendingEdit {
+  column: string;
+  change: PendingChange;
+}
+
+/**
+ * One row's pending changes, sorted by what each does to the row's address.
+ *
+ * Every change is addressed by the row's key, and they used to go out together. A PATCH
+ * that changes the key then races the others: whichever arrives after it finds no row under
+ * the old key, and PostgREST answers that with 200.
+ */
+interface RowPlan {
+  rowId: string;
+  /** Edits of columns outside the key. None of them moves the row. */
+  edits: PendingEdit[];
+  /** Edits of key columns. Each one moves the row, so the next has to follow it there. */
+  keyEdits: PendingEdit[];
+  /** The deletion. It goes last, to the key the edits before it left the row with. */
+  removal: PendingChange | null;
+}
+
+function plansFor(
+  tableChanges: ColumnChanges,
+  tablePrimaryKeys: string[]
+): RowPlan[] {
+  const plans = new Map<string, RowPlan>();
+  for (const [column, rowChanges] of Object.entries(tableChanges)) {
+    for (const [rowId, change] of Object.entries(rowChanges)) {
+      const plan = plans.get(rowId) ?? {
+        rowId,
+        edits: [],
+        keyEdits: [],
+        removal: null,
+      };
+      plans.set(rowId, plan);
+      if (change.delete === true) {
+        plan.removal = change;
+      } else if (tablePrimaryKeys.includes(column)) {
+        plan.keyEdits.push({ column, change });
+      } else {
+        plan.edits.push({ column, change });
+      }
+    }
+  }
+  return [...plans.values()];
+}
+
+/** How `sendInOrder` writes. Neither function rejects: a failure is reported where it happens. */
+interface RowSender {
+  /** Resolves with the row as the database answered it, or `null` if the edit was not made. */
+  patch: (
+    edit: PendingEdit,
+    rowId: string,
+    primaryKey: Record<string, JsonValue>
+  ) => Promise<TableRow | null>;
+  remove: (
+    rowId: string,
+    primaryKey: Record<string, JsonValue>
+  ) => Promise<unknown>;
+}
+
+/**
+ * Sends one row's changes in an order in which none of them can lose the row.
+ *
+ * The edits that leave the key alone go together, as they always have. Then the key is
+ * changed, one column at a time, each addressed by the key the one before it produced, as
+ * the database answered it. The deletion goes last. Rows do not wait for each other.
+ *
+ * A module-level function because it awaits in a loop, and to keep that out of a component.
+ */
+async function sendInOrder(plan: RowPlan, send: RowSender): Promise<void> {
+  await Promise.all(
+    plan.edits.map((edit) =>
+      send.patch(edit, plan.rowId, edit.change.primaryKey)
+    )
+  );
+
+  let moved: Record<string, JsonValue> = {};
+  for (const edit of plan.keyEdits) {
+    const { column, change } = edit;
+    const row = await send.patch(edit, plan.rowId, {
+      ...change.primaryKey,
+      ...moved,
+    });
+    if (row !== null) {
+      moved = { ...moved, [column]: row[column] ?? change.newValue ?? null };
+    }
+  }
+
+  if (plan.removal !== null) {
+    await send.remove(plan.rowId, { ...plan.removal.primaryKey, ...moved });
+  }
+}
+
+/**
+ * The address of one row: `http://host/actor?and=(actor_id.eq.1)`.
+ *
+ * The filter is composed by `queryRules.ts`, which is where a value or a column name that
+ * means something to a URL or to PostgREST is quoted and encoded. Until now this file wrote
+ * `column.eq.value` itself and did neither, so the address that arrived was often another
+ * row's: `A+B` was read as `A B`, `Bolt (M6)` ended at its bracket and matched nothing, and
+ * `("A)", 1)` lost its second column and matched every row of group `A`.
+ *
+ * The table is encoded too. A name with a `#` in it used to end the URL there, filter and
+ * all, and the write went to every row of whichever table the first half named.
+ */
+function rowUrl(
+  databaseUrl: string,
+  table: string,
+  primaryKey: Record<string, JsonValue>
+): string {
+  const filter = buildKeyFilterParam(
+    Object.entries(primaryKey).map(([column, value]) => [column, asText(value)])
+  );
+  return `${databaseUrl}/${encodeURIComponent(table)}?${filter}`;
+}
+
+/** `actor_id = 1 and film_id = 2` -- a row's key, for a person. */
+export function keyText(primaryKey: Record<string, JsonValue>): string {
   return Object.entries(primaryKey)
-    .map(([column, value]) => `${column}.eq.${asText(value)}`)
-    .join(",");
+    .map(([column, value]) => `${column} = ${asText(value)}`)
+    .join(" and ");
+}
+
+/**
+ * True when `row` is the row `key` names.
+ *
+ * `edited` is the column a PATCH has just written, when that column is part of the key: the
+ * row comes back with the new value there, and the database may have spelled it its own way.
+ * A column the answer does not carry is not held against it.
+ */
+function hasKey(
+  row: TableRow,
+  key: Record<string, JsonValue>,
+  edited: string | null
+): boolean {
+  return Object.entries(key).every(
+    ([column, value]) =>
+      column === edited ||
+      row[column] === undefined ||
+      asText(row[column]) === asText(value)
+  );
+}
+
+/**
+ * What a write meant for one row did instead, or `null` when it did what was asked.
+ *
+ * PostgREST answers a PATCH or a DELETE with the rows it wrote, and answers 200 whether
+ * that is the row that was meant, another, several or none. Nothing read the answer before,
+ * so every one of those was shown, and written to the change log, as the change asked for.
+ */
+function missOf(
+  answered: TableRow[],
+  key: Record<string, JsonValue>,
+  edited: string | null
+): WriteMiss | null {
+  const [only] = answered;
+  if (only === undefined) {
+    return { kind: "none" };
+  }
+  if (answered.length === 1 && hasKey(only, key, edited)) {
+    return null;
+  }
+  return {
+    kind: "others",
+    rows: answered.map((row) => keyText(primaryKeyOf(row, Object.keys(key)))),
+  };
+}
+
+/** True for PostgREST's refusal of a write that matched more than one row. */
+function reachedSeveralRows(failure: ApiFailure | null): boolean {
+  return failure?.kind === "http" && failure.body?.code === "PGRST124";
 }
 
 /**
@@ -374,6 +665,8 @@ interface GridState extends RowSource {
   rows: TableRow[];
   /** Row object -> grid row id, built with `rows` so the two cannot disagree. */
   rowIds: Map<TableRow, string>;
+  /** Grid row id -> why that row cannot be edited or deleted. Most rows are not in it. */
+  rowLocks: Map<string, RowLock>;
   tablePrimaryKeys: string[];
   editFeatureEnabled: boolean;
   changes: ChangesByTable;
@@ -396,7 +689,13 @@ type GridAction =
       oldValue: JsonValue | undefined;
       newValue: Exclude<JsonInput, undefined>;
     }
-  | { type: "selectionChanged"; table: string; model: GridRowSelectionModel }
+  /** `bulk`: the header checkbox or a shift-click, which the grid reports as one change. */
+  | {
+      type: "selectionChanged";
+      table: string;
+      model: GridRowSelectionModel;
+      bulk: boolean;
+    }
   /** `restored`: old values were written back into the rows, so the grid has to look. */
   | { type: "tableChangesRemoved"; table: string; restored: boolean }
   | {
@@ -414,6 +713,7 @@ type GridAction =
       column: string;
       rowId: string;
       errorResp: PostgrestErrorBody | null;
+      errorText: string | null;
     };
 
 function rowsFrom({
@@ -421,7 +721,7 @@ function rowsFrom({
   dbPkInfo,
   table,
 }: RowSource): RowSource &
-  Pick<GridState, "rows" | "rowIds" | "tablePrimaryKeys"> {
+  Pick<GridState, "rows" | "rowIds" | "rowLocks" | "tablePrimaryKeys"> {
   // Always a new array, even when `data` is not: the grid looks at the rows again only when
   // it is handed one. Logging in brings primary keys for rows that are already on screen,
   // and they have to be keyed again. The row *objects* are the parent's own, on purpose: an
@@ -433,7 +733,7 @@ function rowsFrom({
     dbPkInfo,
     table,
     rows,
-    rowIds: rowIdsFor(rows, tablePrimaryKeys),
+    ...keyRows(rows, tablePrimaryKeys),
     tablePrimaryKeys,
   };
 }
@@ -460,7 +760,8 @@ function initialGridState(props: DataTableProps): GridState {
 function withSelection(
   state: GridState,
   table: string,
-  model: GridRowSelectionModel
+  model: GridRowSelectionModel,
+  bulk: boolean
 ): ChangesByTable {
   const current = new Set(
     Object.keys(state.changes[table]?.[DELETE_COLUMN] ?? {})
@@ -473,8 +774,12 @@ function withSelection(
 
   let changes = state.changes;
 
+  // `bulk` is the grid saying so itself. With `isRowSelectable` set, its header checkbox
+  // lists every row instead of sending "everything except", and when one row is left
+  // unmarked that list is the same one a click on that row's own checkbox produces.
   if (
     wanted === null ||
+    bulk ||
     [...wanted].filter((id) => !current.has(id)).length > 1
   ) {
     for (const id of current) {
@@ -489,13 +794,19 @@ function withSelection(
     }
   }
   for (const id of wanted) {
-    if (!current.has(id)) {
+    // The grid does not offer a locked row's checkbox. This is for whatever else asks.
+    if (!current.has(id) && !state.rowLocks.has(id)) {
       const row = state.rows.find(
         (candidate) => state.rowIds.get(candidate) === id
       );
       if (row !== undefined) {
         changes = withChange(changes, table, DELETE_COLUMN, id, {
-          primaryKey: primaryKeyOf(row, state.tablePrimaryKeys),
+          primaryKey: databaseKeyOf(
+            row,
+            id,
+            state.tablePrimaryKeys,
+            state.changes[table]
+          ),
           rowId: id,
           delete: true,
         });
@@ -545,7 +856,7 @@ function gridReducer(state: GridState, action: GridAction): GridState {
     case "selectionChanged":
       return {
         ...state,
-        changes: withSelection(state, action.table, action.model),
+        changes: withSelection(state, action.table, action.model, action.bulk),
       };
 
     case "tableChangesRemoved":
@@ -584,7 +895,7 @@ function gridReducer(state: GridState, action: GridAction): GridState {
       };
 
     case "changeRejected": {
-      const { table, column, rowId, errorResp } = action;
+      const { table, column, rowId, errorResp, errorText } = action;
       const change = changeAt(state.changes, table, column, rowId);
       return change === undefined
         ? state
@@ -594,6 +905,7 @@ function gridReducer(state: GridState, action: GridAction): GridState {
               ...change,
               error: true,
               errorResp,
+              errorText,
             }),
           };
     }
@@ -654,7 +966,7 @@ function gridColumnsFor(
 /** Shared, so that an absent `columns` prop is not a new array on every render. */
 const NO_COLUMNS: string[] = [];
 
-const SNACKBAR_AT_REST = { visible: false, message: "Unknown error" };
+const NO_MESSAGE = { visible: false, message: "" };
 
 /**
  * The grid, the edit card, the download card, and the edits that have not been sent.
@@ -697,7 +1009,14 @@ export default function DataTable(props: DataTableProps): React.ReactElement {
   ) {
     dispatch({ type: "received", from: { data, dbPkInfo, table } });
   }
-  const { rows, rowIds, tablePrimaryKeys, editFeatureEnabled, changes } = state;
+  const {
+    rows,
+    rowIds,
+    rowLocks,
+    tablePrimaryKeys,
+    editFeatureEnabled,
+    changes,
+  } = state;
 
   /** The JWT to send with a write, or null for the anonymous role. */
   const writeToken = isLoggedIn === true && token ? token : null;
@@ -712,7 +1031,7 @@ export default function DataTable(props: DataTableProps): React.ReactElement {
     latest.current = { refreshRows, userName, writeToken };
   });
 
-  const [snackBar, setSnackBar] = useState(SNACKBAR_AT_REST);
+  const [snackBar, setSnackBar] = useState(NO_MESSAGE);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(
     () => () => {
@@ -721,15 +1040,24 @@ export default function DataTable(props: DataTableProps): React.ReactElement {
     []
   );
 
-  /** Shows a message for `ms`, then puts the snackbar back to its resting state. */
-  const flash = (message: string, ms = 5000): void => {
-    setSnackBar({ visible: true, message });
-    timer.current = setTimeout(() => {
-      setSnackBar(SNACKBAR_AT_REST);
-    }, ms);
+  /** Hides the message. Also for the Snackbar's close button. */
+  const handleRequestClose = (): void => {
+    setSnackBar((current) => ({ ...current, visible: false }));
   };
 
-  /** The grid's row id. See `rowIdsFor`. */
+  /**
+   * Shows a message for `ms`, then hides it.
+   *
+   * The text is left as it was, because it can still be read while the snackbar fades out.
+   * An earlier message's timer is stopped, or it would take this one away early.
+   */
+  const flash = (message: string, ms = 5000): void => {
+    clearTimeout(timer.current);
+    setSnackBar({ visible: true, message });
+    timer.current = setTimeout(handleRequestClose, ms);
+  };
+
+  /** The grid's row id. See `keyRows`. */
   const getRowId = (row: TableRow): string =>
     // The fallback is unreachable: `rowIds` is built from the same array that is handed to
     // the grid, and the only other write to `rows` removes entries. Keyed the same way
@@ -833,16 +1161,147 @@ export default function DataTable(props: DataTableProps): React.ReactElement {
     );
   };
 
-  const submitPatch = (
-    url: string,
-    columnChanged: string,
-    keyChanged: string,
+  /**
+   * A write that was sent and did not do what was asked. The change stays in the card,
+   * marked, with the reason beside it.
+   */
+  const writeFailed = (
+    column: string,
+    rowId: string,
+    message: string,
+    errorResp: PostgrestErrorBody | null,
+    errorText: string | null
+  ): void => {
+    dispatch({
+      type: "changeRejected",
+      table,
+      column,
+      rowId,
+      errorResp,
+      errorText,
+    });
+    flash(message);
+  };
+
+  /**
+   * A write that the server refused or that never reached it.
+   *
+   * `PGRST124` is the refusal `patchRow` and `deleteRow` ask for: the filter matched more
+   * than one row, and nothing was written.
+   */
+  const writeRefused = (
+    action: "change" | "delete",
+    column: string,
+    rowId: string,
     primaryKey: Record<string, JsonValue>,
-    oldValue: JsonValue | undefined,
-    newValue: JsonInput
+    error: unknown
+  ): void => {
+    const failure = failureOf(error);
+    if (reachedSeveralRows(failure)) {
+      const message = describeWriteMiss(action, keyText(primaryKey), {
+        kind: "refused",
+      });
+      writeFailed(column, rowId, message, null, message);
+      return;
+    }
+    writeFailed(
+      column,
+      rowId,
+      failure !== null
+        ? describeFailure(failure, "rows")
+        : action === "delete"
+          ? "Row delete request failed."
+          : "Database update failed.",
+      failure === null ? null : errorBodyOf(failure),
+      null
+    );
+  };
+
+  /**
+   * Records the rows a write really changed, when they are not the one row it was meant for.
+   *
+   * They did change, so the log says so, under their own keys. `note` is empty for the row
+   * that was picked, and a row counts as that only when it is the one answered row carrying
+   * the key the write was addressed to. Two that carry it cannot be told apart: it happens
+   * when the key the database reports is not unique and the server could not refuse. The
+   * value any other row held before is not known, because the answer carries the row as it
+   * is now.
+   */
+  const auditOthers = (
+    answered: TableRow[],
+    primaryKey: Record<string, JsonValue>,
+    edited: string | null,
+    entry: (row: TableRow, note: string) => Promise<void>
   ): Promise<unknown> => {
-    return patchRows(url, { [columnChanged]: newValue }, { token: writeToken })
-      .then(() => {
+    const where = keyText(primaryKey);
+    const carrying = answered.filter((row) => hasKey(row, primaryKey, edited));
+    return Promise.all(
+      answered.map((row) => {
+        if (!carrying.includes(row)) {
+          return entry(
+            row,
+            `Not the row picked, which was the one where ${where}.`
+          );
+        }
+        return entry(
+          row,
+          carrying.length === 1
+            ? ""
+            : `One of ${String(carrying.length)} rows found where ${where}: which of them was the one picked cannot be told.`
+        );
+      })
+    );
+  };
+
+  /**
+   * Sends one edit to the row `primaryKey` names, which is where the row is by now and not
+   * always where the change was filed. Resolves with the row the database answered with, or
+   * `null` when the edit was not made.
+   */
+  const submitPatch = (
+    databaseUrl: string,
+    { column: columnChanged, change }: PendingEdit,
+    keyChanged: string,
+    primaryKey: Record<string, JsonValue>
+  ): Promise<TableRow | null> => {
+    const { oldValue, newValue } = change;
+    if (asText(oldValue) === asText(newValue)) {
+      // Tell user that the change was not actually detected... and that they should
+      // submit a bug.
+      console.error(
+        "Tell user that the change was not actually detected... and that they should submit a bug"
+      );
+      flash("Change was not detected.", 2500);
+      return Promise.resolve(null);
+    }
+
+    const where = keyText(primaryKey);
+    const edited = columnChanged in primaryKey ? columnChanged : null;
+
+    return patchRow(
+      rowUrl(databaseUrl, table, primaryKey),
+      { [columnChanged]: newValue },
+      { token: writeToken }
+    )
+      .then((answered) => {
+        const miss = missOf(answered, primaryKey, edited);
+        const changeTimeStamp = new Date(Date.now()).toISOString();
+        if (miss !== null) {
+          const message = describeWriteMiss("change", where, miss);
+          writeFailed(columnChanged, keyChanged, message, null, message);
+          return auditOthers(answered, primaryKey, edited, (row, note) =>
+            postReqToChangeLog(
+              dbIndex,
+              changeTimeStamp,
+              table,
+              primaryKeyOf(row, Object.keys(primaryKey)),
+              columnChanged,
+              note === "" ? oldValue : "unknown",
+              row[columnChanged],
+              note
+            )
+          ).then(() => null);
+        }
         // Nothing to restore: the new value is the truth now.
         dispatch({
           type: "changeRemoved",
@@ -853,47 +1312,58 @@ export default function DataTable(props: DataTableProps): React.ReactElement {
         });
         return postReqToChangeLog(
           dbIndex,
-          new Date(Date.now()).toISOString(),
+          changeTimeStamp,
           table,
           primaryKey,
           columnChanged,
           oldValue,
           newValue,
           ""
-        );
+        ).then(() => answered[0] ?? null);
       })
       .catch((error: unknown) => {
-        const failure = failureOf(error);
         console.error(`PATCH ERROR RESP:${String(error)}`);
-        dispatch({
-          type: "changeRejected",
-          table,
-          column: columnChanged,
-          rowId: keyChanged,
-          errorResp: failure === null ? null : errorBodyOf(failure),
-        });
-        flash(
-          failure !== null
-            ? describeFailure(failure, "rows")
-            : "Database update failed."
-        );
+        writeRefused("change", columnChanged, keyChanged, primaryKey, error);
+        return null;
       });
   };
 
+  /** Deletes the row `primaryKey` names. See `submitPatch`. */
   const submitDelete = (
-    url: string,
+    databaseUrl: string,
     keyChanged: string,
-    change: PendingChange
+    primaryKey: Record<string, JsonValue>
   ): Promise<unknown> => {
     const deletedRow = rows.find((row) => rowIds.get(row) === keyChanged);
+    const where = keyText(primaryKey);
 
-    return deleteRows(url, { token: writeToken })
-      .then(() =>
-        postReqToChangeLog(
+    return deleteRow(rowUrl(databaseUrl, table, primaryKey), {
+      token: writeToken,
+    })
+      .then((answered) => {
+        const miss = missOf(answered, primaryKey, null);
+        const changeTimeStamp = new Date(Date.now()).toISOString();
+        if (miss !== null) {
+          const message = describeWriteMiss("delete", where, miss);
+          writeFailed(DELETE_COLUMN, keyChanged, message, null, message);
+          return auditOthers(answered, primaryKey, null, (row, note) =>
+            postReqToChangeLog(
+              dbIndex,
+              changeTimeStamp,
+              table,
+              primaryKeyOf(row, Object.keys(primaryKey)),
+              "ROW_DELETE",
+              JSON.stringify(row),
+              "{}",
+              note === "" ? "ROW DELETED." : `ROW DELETED. ${note}`
+            )
+          );
+        }
+        return postReqToChangeLog(
           dbIndex,
-          new Date(Date.now()).toISOString(),
+          changeTimeStamp,
           table,
-          change.primaryKey,
+          primaryKey,
           "ROW_DELETE",
           deletedRow === undefined
             ? "Error finding old row..."
@@ -902,36 +1372,26 @@ export default function DataTable(props: DataTableProps): React.ReactElement {
           "ROW DELETED."
         ).then(() => {
           dispatch({ type: "rowDeleted", table, rowId: keyChanged });
-        })
-      )
-      .catch((error: unknown) => {
-        const failure = failureOf(error);
-        console.error(`ERROR RESP: ${String(error)}`);
-        dispatch({
-          type: "changeRejected",
-          table,
-          column: DELETE_COLUMN,
-          rowId: keyChanged,
-          errorResp: failure === null ? null : errorBodyOf(failure),
         });
-        flash(
-          failure !== null
-            ? describeFailure(failure, "rows")
-            : "Row delete request failed."
-        );
+      })
+      .catch((error: unknown) => {
+        console.error(`ERROR RESP: ${String(error)}`);
+        writeRefused("delete", DELETE_COLUMN, keyChanged, primaryKey, error);
       });
   };
 
   /**
    * Sends the current table's pending changes and clears each one as it lands.
    *
-   * Two things changed here, and only two. The writes are collected into a promise list
-   * so the grid can be refreshed **once**, after all of them settle, rather than N times
-   * or not at all; and that refresh is the fix for the stale-rows defect batch 4a found.
-   * Before it, a successful PATCH left `props.data` holding the pre-write rows, so the
-   * next render by the parent repainted the old value over the new one while PostgreSQL
-   * held the new one. `RightPane.refreshRows` invalidates the cached row query and reads
-   * it again; see `src/api/queries.ts`.
+   * The writes are collected into a promise list so the grid can be refreshed **once**,
+   * after all of them settle, rather than N times or not at all; and that refresh is the
+   * fix for the stale-rows defect batch 4a found. Before it, a successful PATCH left
+   * `props.data` holding the pre-write rows, so the next render by the parent repainted the
+   * old value over the new one while PostgreSQL held the new one. `RightPane.refreshRows`
+   * invalidates the cached row query and reads it again; see `src/api/queries.ts`.
+   *
+   * Rows are written side by side. The changes to one row go in the order `sendInOrder`
+   * gives them, because one of them may change the key the others are addressed by.
    */
   const submitChanges = (): void => {
     const currentChanges = changes[table];
@@ -939,37 +1399,15 @@ export default function DataTable(props: DataTableProps): React.ReactElement {
       return;
     }
 
-    const baseUrl = `${String(lib.getDbConfig(dbIndex, "url"))}/${table}`;
-    const writes: Promise<unknown>[] = [];
-
-    for (const [columnChanged, rowChanges] of Object.entries(currentChanges)) {
-      for (const [keyChanged, change] of Object.entries(rowChanges)) {
-        const { primaryKey, oldValue, newValue } = change;
-        const url = `${baseUrl}?and=(${primaryKeyAsUrlParam(primaryKey)})`;
-
-        if (change.delete === true) {
-          writes.push(submitDelete(url, keyChanged, change));
-        } else if (asText(oldValue) !== asText(newValue)) {
-          writes.push(
-            submitPatch(
-              url,
-              columnChanged,
-              keyChanged,
-              primaryKey,
-              oldValue,
-              newValue
-            )
-          );
-        } else {
-          // Tell user that the change was not actually detected... and that they should
-          // submit a bug.
-          console.error(
-            "Tell user that the change was not actually detected... and that they should submit a bug"
-          );
-          flash("Change was not detected.", 2500);
-        }
-      }
-    }
+    const databaseUrl = String(lib.getDbConfig(dbIndex, "url"));
+    const writes = plansFor(currentChanges, tablePrimaryKeys).map((plan) =>
+      sendInOrder(plan, {
+        patch: (edit, rowId, primaryKey) =>
+          submitPatch(databaseUrl, edit, rowId, primaryKey),
+        remove: (rowId, primaryKey) =>
+          submitDelete(databaseUrl, rowId, primaryKey),
+      })
+    );
 
     if (writes.length > 0) {
       void Promise.allSettled(writes).then(() => {
@@ -1010,7 +1448,16 @@ export default function DataTable(props: DataTableProps): React.ReactElement {
     }
 
     const rowId = getRowId(previous);
-    const primaryKey = primaryKeyOf(previous, tablePrimaryKeys);
+    if (rowLocks.has(rowId)) {
+      // `isCellEditable` keeps the editor shut. Nothing is staged if it opens anyway.
+      return previous;
+    }
+    const primaryKey = databaseKeyOf(
+      previous,
+      rowId,
+      tablePrimaryKeys,
+      changes[table]
+    );
     previous[column] = newValue;
     dispatch({
       type: "cellEdited",
@@ -1022,11 +1469,6 @@ export default function DataTable(props: DataTableProps): React.ReactElement {
       newValue,
     });
     return previous;
-  };
-
-  /** For the Snackbar close button. */
-  const handleRequestClose = (): void => {
-    setSnackBar((current) => ({ ...current, visible: false }));
   };
 
   const markedForDeletion = new Set<GridRowId>(
@@ -1081,8 +1523,27 @@ export default function DataTable(props: DataTableProps): React.ReactElement {
         checkboxSelection={editFeatureEnabled && canEdit}
         disableRowSelectionOnClick
         rowSelectionModel={{ type: "include", ids: markedForDeletion }}
-        onRowSelectionModelChange={(model) => {
-          dispatch({ type: "selectionChanged", table, model });
+        onRowSelectionModelChange={(model, details) => {
+          dispatch({
+            type: "selectionChanged",
+            table,
+            model,
+            bulk: details.reason === "multipleRowsSelection",
+          });
+        }}
+        /*
+         * A row whose key cannot be trusted is shown and cannot be touched: no editor, no
+         * checkbox. The class takes the editable look off its cells. It is a class on the
+         * row and not a `cellClassName` that asks, because that would make the column list
+         * depend on the rows and rebuild it, widths and all, whenever they are read again.
+         */
+        isCellEditable={(params) => !rowLocks.has(String(params.id))}
+        isRowSelectable={(params) => !rowLocks.has(String(params.id))}
+        onCellDoubleClick={(params) => {
+          const lock = rowLocks.get(String(params.id));
+          if (editFeatureEnabled && canEdit && lock !== undefined) {
+            flash(describeLockedRow(lock));
+          }
         }}
         processRowUpdate={processRowUpdate}
         onProcessRowUpdateError={(error: unknown) => {
@@ -1096,6 +1557,7 @@ export default function DataTable(props: DataTableProps): React.ReactElement {
             markedForDeletion.has(String(params.id))
               ? "postgui-row--deleting"
               : "",
+            rowLocks.has(String(params.id)) ? "postgui-row--locked" : "",
           ]
             .filter(Boolean)
             .join(" ")
@@ -1129,6 +1591,7 @@ export default function DataTable(props: DataTableProps): React.ReactElement {
                 token={token}
                 insertNewRow={insertNewRow}
                 featureEnabled={editFeatureEnabled}
+                lockedRows={lockNotices(rowLocks)}
                 changesMade={changes}
                 submitChanges={submitChanges}
                 deleteChange={deleteChange}
@@ -1209,6 +1672,12 @@ const styleSheet = {
     "& .postgui-cell--editable": {
       backgroundColor: "#fafafa",
       borderBottom: "1px solid lightpink",
+    },
+    // A locked row's cells are not editable, so they do not look it.
+    "& .postgui-row--locked .postgui-cell--editable": {
+      backgroundColor: "transparent",
+      borderBottom: "none",
+      cursor: "not-allowed",
     },
   },
 };

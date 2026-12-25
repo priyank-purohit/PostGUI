@@ -387,6 +387,35 @@ describe("the address bar", () => {
     expect(reads.length).toBe(0);
   });
 
+  /**
+   * `part#old` used to be read as `part`: the URL ended at the `#`, and another table's
+   * rows appeared under this one's name, where they could be edited.
+   */
+  it("reads a table under its own name when the name means something to a URL", async () => {
+    const urls: string[] = [];
+    const inner = globalThis.fetch;
+    globalThis.fetch = (input, init) => {
+      urls.push(typeof input === "string" ? input : new Request(input).url);
+      return inner(input, init);
+    };
+    renderPane(
+      <RightPane
+        {...props}
+        table="part#old"
+        columns={["code"]}
+        visibleColumns={["code"]}
+        dbSchemaDefinitions={{
+          "part#old": { properties: { code: { type: "string" } } },
+        }}
+      />
+    );
+
+    await waitFor(() => {
+      expect(urls.length).toBeGreaterThan(0);
+    });
+    expect(urls[0]).toBe("http://localhost:3001/part%23old?limit=10");
+  });
+
   it("follows the address when it changes, which is what Back does", async () => {
     const reads = trackRowReads();
     const { rerender } = renderPane(<RightPane {...props} />);
