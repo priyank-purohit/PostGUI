@@ -8,9 +8,8 @@
  * inert in a headless sandbox**, so waiting for Playwright's `download` event would hang.
  * Batch 8 verified the output in a real browser by instrumenting the two calls instead --
  * capture what goes into `URL.createObjectURL`, neuter `HTMLAnchorElement.click` so the
- * navigation never starts, and hash the blob. That is what this file does; §3 of
- * `report/batches/08-exports.md` is the run it reproduces, and the CSV hash below is the
- * hash of the file `json2csv` wrote in 2019.
+ * navigation never starts, and hash the blob. That is what this file does, and the CSV hash
+ * below is the hash of the file `json2csv` wrote in 2019.
  *
  * Instrumenting is also *better* than catching the download, because it sees the exact
  * bytes and the `Blob.type` the application chose, not whatever a browser decided to write
@@ -121,9 +120,9 @@ async function tenActors(page: Page): Promise<void> {
  * The first ten `actor` rows, with `last_update` hidden.
  *
  * Hidden deliberately, and it is what makes this assertion possible at all: pagila
- * randomises `last_update` when the data file is loaded, so the 605-byte CSV and the three
- * SHA-256 hashes in §3 of `report/batches/08-exports.md` are facts about *that* load of the
- * database and cannot be re-asserted after a `backend.sh reset`. The other three columns
+ * randomises `last_update` when the data file is loaded, so the hashes of
+ * the whole files that batch 8 recorded are facts about *that* load of the database and
+ * cannot be re-asserted after a `backend.sh reset`. The other three columns
  * are fixed data. Clicking a column in the schema tree toggles its visibility, and CSV
  * honours the selection (JSON and XML deliberately do not -- see below).
  *

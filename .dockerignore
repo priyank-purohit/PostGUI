@@ -8,7 +8,6 @@ dist-analyze
 .github
 .claude
 .vscode
-report
 docs
 test-results
 playwright-report

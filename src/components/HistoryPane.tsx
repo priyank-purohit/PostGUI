@@ -356,9 +356,7 @@ export function HistoryPane(props: HistoryPaneProps): React.ReactElement {
                     The 2019 markup put the table name and every rule line in the list
                     item as *siblings*, which makes them flex children laid out in a
                     row: a nested query printed its table name on top of its first rule.
-                    It is visible in the before/after pair in
-                    `report/batches/09-routing.md`. Primary over secondary is what MUI's
-                    list item is for.
+                    Primary over secondary is what MUI's list item is for.
                   */}
                   <ListItemText
                     primary={tableName}

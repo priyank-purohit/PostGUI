@@ -205,8 +205,8 @@ interface RowsView {
    * render in which `table` is the newly selected one and `rows` are still the old
    * table's -- and `@mui/x-data-grid` would then key several rows identically and warn
    * about duplicate keys. That is the same class of defect batch 6 fixed in the grid's
-   * own derivation (`report/batches/06-datagrid.md`, defect 3); it belongs here, where
-   * the two values are produced, rather than being worked around downstream.
+   * own derivation; it belongs here, where the two values are produced, rather than being
+   * worked around downstream.
    */
   table: string;
   rows: Array<TableRow>;
@@ -545,7 +545,7 @@ export function RightPane(props: RightPaneProps): React.ReactElement {
     }
     // A new array, not a splice into the old one. The 2019 version mutated `state.rawData`
     // in place and re-rendered with the same object, which is the bug batch 6 had to work
-    // around in the grid's derivation (`report/batches/06-datagrid.md`).
+    // around in the grid's derivation.
     setView((current) => ({ ...current, rows: [row, ...current.rows] }));
   }, []);
 

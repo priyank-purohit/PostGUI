@@ -10,9 +10,8 @@
  * first threw, and `src/setupTests.ts` carried an `axiosCancel(axios)` call specifically
  * to paper over it. This file imports no other component, and that line is gone.
  *
- * **That the four states are four messages.** This is the same distinction the live
- * backend screenshots in report/batches/03-boundary.md show, asserted here so it cannot
- * silently regress.
+ * **That the four states are four messages.** Batch 3 checked the same distinction
+ * against the live backend; it is asserted here so that it cannot silently regress.
  *
  * Batch 4 added the `QueryClientProvider` wrapper. `DbSchema` reads the database with
  * `useQuery` now rather than through the imperative `queryClient.query`, so it needs the

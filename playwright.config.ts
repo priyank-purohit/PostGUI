@@ -68,8 +68,8 @@ export default defineConfig({
 
   use: {
     baseURL: BASE_URL,
-    // 1440x900 is what every screenshot in report/assets was captured at, so a failure
-    // trace lines up with the report.
+    // 1440x900 is the size this project's before and after screenshots are taken at, so a
+    // failure trace lines up with them.
     viewport: { width: 1440, height: 900 },
     trace: "retain-on-failure",
     screenshot: "only-on-failure",

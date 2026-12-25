@@ -364,7 +364,7 @@ export default function NewRow(props: NewRowProps): React.ReactElement {
           prop since v1, so MUI passed it through to the DOM as an invalid attribute on a
           `<p>` and rendered the default `body1`. This is the only pixel that moves in
           this batch: `subtitle1`'s line-height is 1.75 against `body1`'s 1.5, so the
-          label and everything below it sit 4px lower. See report/batches/10-close-types.md.
+          label and everything below it sit 4px lower.
         */}
         <Typography
           variant="subtitle1"

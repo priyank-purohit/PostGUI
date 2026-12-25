@@ -34,8 +34,7 @@ if (container === null) {
  * unmount/remount, so a correct application logs constructor -> render -> didMount ->
  * willUnmount -> constructor -> render -> didMount from **one** root. That is React
  * checking that mounting is idempotent. The bug was two roots doing it independently,
- * with no unmount between them and the first root's DOM silently discarded. Both are
- * visible in the boot log in report/batches/04-react18.md.
+ * with no unmount between them and the first root's DOM silently discarded.
  *
  * StrictMode compiles out of the production bundle's behaviour entirely: `pnpm build`
  * mounts once.

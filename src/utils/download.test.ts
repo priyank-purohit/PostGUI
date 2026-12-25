@@ -3,9 +3,8 @@
  *
  * jsdom is not a browser and these tests know it: `ReadableStream`, `Response` and
  * `TextEncoder` come from node, `URL.createObjectURL` and `navigator.clipboard` do not
- * exist at all. So `saveBlob` is not tested here -- it is verified in a real browser in
- * `report/batches/08-exports.md`, which is the only place it can be -- and `copyText` is
- * tested for the two things that are environment-independent: that it answers rather
+ * exist at all. So `saveBlob` is not tested here -- batch 8 verified it in a
+ * real browser, which is the only place it can be -- and `copyText` is tested for the two things that are environment-independent: that it answers rather
  * than throws, and that it hands the API exactly the string it was given.
  */
 import { describe, expect, it, vi } from "vitest";

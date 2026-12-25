@@ -486,8 +486,7 @@ function primaryKeyOutcome(read: Read<Array<PrimaryKeyEntry>>): Outcome {
  *
  * One cause, one sentence -- so nothing is said until all three reads have finished, and
  * then only on the render where the last of them lands. Three requests failing for the
- * same reason used to race three different (and wrong) sentences into the same snackbar;
- * see report/batches/03-boundary.md.
+ * same reason used to race three different (and wrong) sentences into the same snackbar.
  */
 function reportOn(props: IDbSchemaViewProps): Nullable<string> {
   const reported = [

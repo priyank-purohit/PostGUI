@@ -22,7 +22,7 @@
  * with a saved spreadsheet should not find that a column's quoting changed under them.
  * `exportFormats.test.ts` pins each quirk against a fixture captured from the real
  * libraries. Batch 8 differed from them in three places, all failure paths that used to
- * produce nothing at all, and names them in the test and in `report/batches/08-exports.md`.
+ * produce nothing at all, and names them in the test.
  *
  * XML differs in one more way: text that no parser could open, or that a parser would
  * change, is escaped or refused. See `escapeXmlText` and `requireXmlText`.

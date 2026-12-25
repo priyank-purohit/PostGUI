@@ -130,7 +130,6 @@ export default defineConfig([
     "node_modules/**",
     "patches/**",
     "public/**",
-    "report/**",
     // Written by the end-to-end run. A failed one puts Playwright's trace viewer, which is
     // JavaScript, in the first of these, and the next `pnpm lint` would report it.
     "playwright-report/**",

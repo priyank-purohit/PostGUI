@@ -60,7 +60,7 @@ HTTP 400  {"code":"42602","message":"invalid configuration parameter name \"requ
            "details":"Custom parameter names must be two or more simple identifiers separated by dots."}
 ```
 
-Batch 4a measured this against a throwaway container; see `report/batches/04a-verification.md`.
+Batch 4a measured this against a throwaway container.
 
 **Port 5434 is deliberate.** This Mac's d1g1t stacks bind 5432; using the default would
 make the two collide. PostgREST must stay on 3001 because `config.json` hardcodes it.

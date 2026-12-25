@@ -12,43 +12,10 @@ Cut any topic branch from `modernization` and merge back into it.
 pull requests, or publish anything to github.com. Everything stays local; publishing is
 the user's call, every time.
 
-## Every batch must prove its work
+## Batch numbers
 
-Modernization work is organized into numbered batches. Each batch writes its own section of
-the programme report at `report/batches/NN-slug.md` — markdown with front matter
-(`batch`, `name`, `phase`, `status`, `commits`) and three required sections:
-
-- **Purpose** — why the batch exists, and what was broken or missing before it.
-- **Work summary** — what actually changed, with real file paths.
-- **Testing proof** — evidence a reader can check without rerunning anything.
-
-Proof means artifacts, not claims: pasted command output (`tsc --noEmit`, the test run, the
-production build), real numbers before and after, and before/after screenshots captured with
-the **`browser-test`** skill for any change that alters rendered UI. "Verified locally" on its
-own is not proof. If something could not be verified, write that down plainly rather than
-wording it so it reads as passing.
-
-Screenshots referenced by a fragment must be copied into `report/assets/` — `.claude/screenshots/`
-is gitignored and `build.py` inlines images as data URIs, so paths outside the report
-directory will not resolve.
-
-Rebuild the PDF after editing any fragment:
-
-```bash
-report/build.py        # -> ~/Code/Reports/PostGUI-Modernization-Report.pdf
-```
-
-A `post-commit` hook rebuilds the PDF automatically whenever a commit touches
-`report/batches/`, `report/assets/`, or `report/build.py`, so the document stays current
-without anyone remembering to regenerate it. Commits that touch nothing under `report/` skip
-the rebuild. The hook always exits 0 — a failed report build can never look like a failed
-commit, it just prints the error.
-
-`.git/hooks` is not tracked by git, so after a fresh clone install it once:
-
-```bash
-report/hooks/install.sh
-```
+Comments, commit messages and this file refer to numbered batches. They are the steps of the
+modernization, 1 to 23. Their write-ups are kept outside this repository.
 
 ## Running the app
 
@@ -226,7 +193,7 @@ Three things are worth knowing about that pair:
   sorting is `assist`, still disabled in `biome.json`; turn that on rather than
   reintroducing a second tool.
 - **The hook cannot stray.** Biome refuses anything outside its own `biome.json` scope — an
-  unknown extension, an excluded directory (`dist/`, `public/`, `report/`), a path outside
+  unknown extension, an excluded directory (`dist/`, `public/`), a path outside
   the repository — with exit 1 and no write. The hook ends in `2>/dev/null || true`, so a
   refusal is silent and never looks like a failed edit.
 
@@ -454,8 +421,7 @@ is worth copying, because each one replaced something that had been got wrong he
   `EditCard`'s confirming buttons called their action from one, so in development every
   confirmed Submit wrote everything twice, audit rows included.
 
-The four are pinned by tests that ran against the classes first. See
-`report/batches/16-class-components.md`.
+The four are pinned by tests that ran against the classes first.
 
 ## The data grid is `@mui/x-data-grid`, and five things about it are load-bearing
 
@@ -574,7 +540,7 @@ Batch 8 rewrote the downloads pane. `json2csv`, `js2xmlparser`, `downloadjs` and
   `null` cell is empty while an empty-string cell is `""`, an array cell is JSON with its
   quotes doubled, XML escapes `&` and `<` but deliberately not `>`, and `null` in XML is
   the *text* `null`. `exportFormats.test.ts` pins each one. Verified against the live
-  database up to 51,805 rows; see `report/batches/08-exports.md` §3. **XML has three
+  database up to 51,805 rows. **XML has three
   exceptions**, because a parser refused or changed what the library wrote (batch 21): `]]>`
   becomes `]]&gt;`, a carriage return becomes `&#13;`, and a character XML cannot hold is an
   `ExportError` that names the column.
@@ -766,7 +732,7 @@ everybody's stack, so do not run them while other work is in progress.
 
 The stack runs **PostgREST v16.3 against PostgreSQL 18**, pinned in
 `.claude/backend/docker-compose.yml`. Batch 4a raised it from v12.2.3 and re-verified the
-whole contract — see `report/batches/04a-verification.md`.
+whole contract.
 
 **The "Error committing CHANGE LOG!" snackbar is gone.** Batches 4a–10 all reported it as a
 known non-regression: the row write landed, but the audit `POST /change_log` that
@@ -863,11 +829,10 @@ run without a database; this one needs one).
 `.github/workflows/ci.yml` runs typecheck, lint, test and build on Node 24 and 26, and the
 end-to-end suite on Node 24.
 
-**It has never run on GitHub.** This branch is not pushed, so the first push is the first real
-run. What stands in for one is `report/batches/13-e2e-gate.md`: both jobs, on both Node
-versions, in clean containers of the Ubuntu release `ubuntu-latest` names, with pnpm and Node
-installed by the setup actions' own code. That report also lists what a container cannot
-show. When you change the workflow, run `actionlint` on it.
+**It first ran on GitHub for pull request 65, in December 2026.** The four gates passed on both
+Node versions. The end-to-end job failed: the OpenAPI document takes 0.4 to 0.6 seconds there
+against 0.2 on the development machine, and some tests press controls before it has arrived.
+When you change the workflow, run `actionlint` on it.
 
 ## Accessibility
 

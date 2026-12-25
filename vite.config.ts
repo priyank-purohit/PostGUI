@@ -26,8 +26,6 @@ import { defineConfig, type Plugin } from "vite";
  *
  *   REACT_COMPILER_LOG=/tmp/compiler.log pnpm build
  *
- * `report/batches/12-react-compiler.md` quotes the run that produced this repository's.
- *
  * **The gate**, on every `pnpm build`: `compilerCoverage()` below prints one line -- how
  * many functions compiled -- and fails the build when the compiler refused one. From
  * batch 10 until `Downloads.tsx` stopped tripping it, one function component in this
@@ -430,8 +428,8 @@ export default defineConfig({
   },
 
   optimizeDeps: {
-    // Without this the dependency scanner also picks up report/report.html, a generated
-    // artefact that is not part of the application.
+    // Without this the dependency scanner reads every HTML file in the checkout, such as a
+    // Playwright report, which is not part of the application.
     entries: ["index.html"],
   },
 
@@ -452,8 +450,8 @@ export default defineConfig({
 
   server: {
     // 8771 is the default every tool in this repo assumes: .claude/scripts/devserver.sh,
-    // the browser-test skill, and the screenshots in report/. A second worktree that needs
-    // a server of its own sets POSTGUI_PORT. strictPort makes a clash fail loudly instead
+    // the browser-test skill and the Playwright suite. A second worktree that needs a
+    // server of its own sets POSTGUI_PORT. strictPort makes a clash fail loudly instead
     // of silently moving to the next port and leaving the tooling pointed at somebody
     // else's server.
     // 127.0.0.1 explicitly: Vite's default host resolves to ::1 first, and every URL in

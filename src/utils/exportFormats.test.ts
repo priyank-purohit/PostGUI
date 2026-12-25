@@ -10,9 +10,8 @@
  * Batch 8 also ran the two implementations side by side over the live pagila database
  * -- 51,805 `rental` rows, 5,000 `payment` rows, `film` with its `text[]` column,
  * `actor_info` with its `jsonb` one, both delimiters, header and no header, and an empty
- * row set -- and every one of the 22 comparisons was byte-identical. That run is in
- * `report/batches/08-exports.md`; this file is the part of it that survives the
- * dependencies.
+ * row set -- and every one of the 22 comparisons was byte-identical. This
+ * file is the part of that run that survives the dependencies.
  */
 import { describe, expect, it } from "vitest";
 

@@ -1,6 +1,5 @@
 # The four gates, and the end-to-end suite. Every command below has been run in a clean
-# container of the Ubuntu release `ubuntu-latest` names, on both Node versions in the matrix;
-# report/batches/13-e2e-gate.md has the output, and says what a container cannot show.
+# container of the Ubuntu release `ubuntu-latest` names, on both Node versions in the matrix.
 #
 # Batch 2 replaced Create React App with Vite and npm with pnpm, which changed every step
 # in this file. Gone with it: `--legacy-peer-deps` (the 2019 peer tree that npm's default
