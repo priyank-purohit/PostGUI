@@ -6,7 +6,7 @@ database via a PostgREST API. Dormant since ~2019; now being revived.
 ## Branch policy
 
 **Never commit to `master`.** Cut a topic branch from it, and come back through a pull
-request. (The `modernization` branch was merged in December 2026 and is finished.)
+request.
 
 **Commit as often as the work warrants — but never push.** Do not run `git push`, create
 pull requests, or publish anything to github.com. Everything stays local; publishing is
