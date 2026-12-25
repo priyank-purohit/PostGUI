@@ -51,6 +51,26 @@ def parse_fragment(path: pathlib.Path):
     return meta, body.strip()
 
 
+def figures_from_images(html: str) -> str:
+    """Give `![caption](src)` on a line of its own the <figure> the older batches write by hand.
+
+    Without one, nothing limits the picture's width, so it runs off the page and its
+    caption is only an alt text nobody sees. The caption is hidden from a screen reader
+    because the alt text already says it.
+    """
+    # `nl2br` and a missing blank line can put several in one paragraph.
+    image = r'<img alt="[^"]+" src="[^"]+"\s*/?>'
+
+    def repl(m):
+        return "".join(
+            f'<figure>{tag}<figcaption aria-hidden="true">'
+            f'{re.search(r'alt="([^"]+)"', tag).group(1)}</figcaption></figure>'
+            for tag in re.findall(image, m.group(0))
+        )
+
+    return re.sub(rf"<p>\s*{image}(?:\s*(?:<br\s*/?>)?\s*{image})*\s*</p>", repl, html)
+
+
 def inline_images(html: str) -> str:
     """Replace src="..." with a data URI so the HTML is fully self-contained."""
 
@@ -150,7 +170,7 @@ def main() -> int:
     for frag in fragments:
         meta, body = parse_fragment(frag)
         md.reset()
-        body_html = md.convert(body)
+        body_html = figures_from_images(md.convert(body))
 
         if meta.get("kind") == "overview":
             overview_html = body_html
