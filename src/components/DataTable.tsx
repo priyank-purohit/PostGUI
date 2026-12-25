@@ -17,12 +17,7 @@ import {
   useState,
 } from "react";
 
-import {
-  deleteRows,
-  insertRows,
-  type JsonInput,
-  patchRows,
-} from "../api/client";
+import { deleteRow, insertRows, type JsonInput, patchRow } from "../api/client";
 import {
   type ApiFailure,
   failureOf,
@@ -841,7 +836,7 @@ export default function DataTable(props: DataTableProps): React.ReactElement {
     oldValue: JsonValue | undefined,
     newValue: JsonInput
   ): Promise<unknown> => {
-    return patchRows(url, { [columnChanged]: newValue }, { token: writeToken })
+    return patchRow(url, { [columnChanged]: newValue }, { token: writeToken })
       .then(() => {
         // Nothing to restore: the new value is the truth now.
         dispatch({
@@ -887,7 +882,7 @@ export default function DataTable(props: DataTableProps): React.ReactElement {
   ): Promise<unknown> => {
     const deletedRow = rows.find((row) => rowIds.get(row) === keyChanged);
 
-    return deleteRows(url, { token: writeToken })
+    return deleteRow(url, { token: writeToken })
       .then(() =>
         postReqToChangeLog(
           dbIndex,

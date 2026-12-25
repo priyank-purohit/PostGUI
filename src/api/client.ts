@@ -16,7 +16,7 @@
  * failure is an `ApiError` carrying an `ApiFailure` (`errors.ts`). Nothing in this file
  * hands out `any`.
  */
-import { ApiError, type PostgrestErrorBody } from "./errors";
+import { ApiError, failureOf, type PostgrestErrorBody } from "./errors";
 import {
   foreignKeysResponseSchema,
   loginResponseSchema,
@@ -296,34 +296,89 @@ export async function insertRows(
   return parseOrThrow(tableRowsResponseSchema, response.text, url);
 }
 
-/** `PATCH <url>` -- updates the rows the URL's filters select. */
-export async function patchRows(
+/**
+ * What a write meant for one row asks of the server, beside the row it wrote.
+ *
+ * `max-affected=1` makes PostgREST refuse a PATCH or a DELETE whose filter matches more than
+ * one row, and roll it back: HTTP 400, `PGRST124`. A filter on a whole primary key cannot
+ * match two, so this never fires unless the filter that arrived is not the one that was
+ * sent, or the key is not the table's. It is what stands between a mistake of that kind and
+ * the rows. PostgREST only honours it beside `handling=strict`.
+ *
+ * Measured against real servers, because the pair must not break one that lacks it:
+ *
+ * | PostgREST            | a filter matching two rows                           |
+ * |----------------------|------------------------------------------------------|
+ * | 9.0, 10.2, 11.2      | preference ignored; both rows written, as before     |
+ * | 12.0 (and 12.1)      | **every** write refused: `PGRST122`, see below       |
+ * | 12.2, 16.3           | refused with `PGRST124`, nothing written             |
+ *
+ * It limits how many rows, not which. An answer of one row still has to be the right one,
+ * and an answer of none is not an error to PostgREST at all; the caller checks both.
+ */
+const ONE_ROW_AT_MOST = "handling=strict, max-affected=1";
+
+/**
+ * True when the server refused the preference itself, having done nothing.
+ *
+ * `handling=strict` arrived in PostgREST 12.0 and `max-affected` in 12.2. A server between
+ * the two knows that it must refuse a preference it does not recognise, and does not
+ * recognise this one: `PGRST122`, "Invalid preferences given with handling=strict", for a
+ * write of any size. It refuses before it opens a transaction, so sending the write again
+ * without the preference cannot write anything twice.
+ */
+function refusedThePreference(error: unknown): boolean {
+  const failure = failureOf(error);
+  return (
+    failure?.kind === "http" &&
+    failure.status === 400 &&
+    failure.body?.code === "PGRST122"
+  );
+}
+
+async function writeOneRow(
+  request: Omit<RawRequest, "headers"> & { method: "PATCH" | "DELETE" }
+): Promise<TableRow[]> {
+  let response: RawResponse;
+  try {
+    response = await raw({
+      ...request,
+      headers: { Prefer: `return=representation, ${ONE_ROW_AT_MOST}` },
+    });
+  } catch (error) {
+    if (!refusedThePreference(error)) {
+      throw error;
+    }
+    response = await raw({
+      ...request,
+      headers: { Prefer: "return=representation" },
+    });
+  }
+  return parseOrThrow(tableRowsResponseSchema, response.text, request.url);
+}
+
+/**
+ * `PATCH <url>` -- updates the one row the URL's filter selects, and answers with the rows
+ * the database says it changed.
+ *
+ * That is one row when it worked. It is none when the filter matched nothing, or when a
+ * policy or a trigger left the row as it was: PostgREST answers 200 either way. The caller
+ * has to look.
+ */
+export function patchRow(
   url: string,
   patch: Record<string, JsonInput>,
   options: AuthOptions = {}
 ): Promise<TableRow[]> {
-  const response = await raw({
-    url,
-    method: "PATCH",
-    body: patch,
-    headers: { Prefer: "return=representation" },
-    ...options,
-  });
-  return parseOrThrow(tableRowsResponseSchema, response.text, url);
+  return writeOneRow({ url, method: "PATCH", body: patch, ...options });
 }
 
-/** `DELETE <url>` -- deletes the rows the URL's filters select. */
-export async function deleteRows(
+/** `DELETE <url>` -- deletes the one row the URL's filter selects. See `patchRow`. */
+export function deleteRow(
   url: string,
   options: AuthOptions = {}
 ): Promise<TableRow[]> {
-  const response = await raw({
-    url,
-    method: "DELETE",
-    headers: { Prefer: "return=representation" },
-    ...options,
-  });
-  return parseOrThrow(tableRowsResponseSchema, response.text, url);
+  return writeOneRow({ url, method: "DELETE", ...options });
 }
 
 /** What a caller is allowed to put *into* a row. Mirrors `JsonValue`, minus the cycle. */

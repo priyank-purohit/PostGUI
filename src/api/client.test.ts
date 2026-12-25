@@ -9,14 +9,14 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import {
-  deleteRows,
+  deleteRow,
   fetchForeignKeys,
   fetchOpenApiDocument,
   fetchPrimaryKeys,
   fetchRows,
   insertRows,
   login,
-  patchRows,
+  patchRow,
 } from "./client";
 import { failureOf, type ApiFailure } from "./errors";
 
@@ -206,11 +206,139 @@ describe("successful requests", () => {
       insertRows(`${BASE}/actor`, { first_name: "NEW" })
     ).resolves.toHaveLength(1);
     await expect(
-      patchRows(`${BASE}/actor?actor_id=eq.9`, { first_name: "NEW" })
+      patchRow(`${BASE}/actor?actor_id=eq.9`, { first_name: "NEW" })
     ).resolves.toHaveLength(1);
     await expect(
-      deleteRows(`${BASE}/actor?actor_id=eq.9`)
+      deleteRow(`${BASE}/actor?actor_id=eq.9`)
     ).resolves.toHaveLength(1);
+  });
+});
+
+/**
+ * Every answer here is copied from a real server: PostgREST 16.3 for `PGRST124`, and 12.0.2
+ * for `PGRST122`, which is the one release line that knows `handling=strict` and not
+ * `max-affected`.
+ */
+describe("a write meant for one row", () => {
+  interface Seen {
+    method: string;
+    prefer: string | null;
+    body: string | null;
+  }
+
+  /** Answers each request in turn, and records what was asked. */
+  function answerInTurn(...responses: Array<() => Response>): Seen[] {
+    const seen: Seen[] = [];
+    stubFetch((_input, init) => {
+      seen.push({
+        method: init?.method ?? "GET",
+        prefer: new Headers(init?.headers).get("prefer"),
+        body: typeof init?.body === "string" ? init.body : null,
+      });
+      const next = responses[seen.length - 1];
+      return Promise.resolve(
+        next === undefined ? new Response("[]", { status: 500 }) : next()
+      );
+    });
+    return seen;
+  }
+
+  const strict = "return=representation, handling=strict, max-affected=1";
+  const refusedPreference = (): Response =>
+    new Response(
+      JSON.stringify({
+        code: "PGRST122",
+        details: "Invalid preferences: max-affected=1",
+        hint: null,
+        message: "Invalid preferences given with handling=strict",
+      }),
+      { status: 400 }
+    );
+
+  it("asks the server to refuse a PATCH or a DELETE that reaches a second row", async () => {
+    const seen = answerInTurn(
+      () => new Response(JSON.stringify([{ actor_id: 9 }])),
+      () => new Response(JSON.stringify([{ actor_id: 9 }]))
+    );
+    await patchRow(`${BASE}/actor?and=(actor_id.eq.9)`, { first_name: "NEW" });
+    await deleteRow(`${BASE}/actor?and=(actor_id.eq.9)`);
+
+    expect(seen).toEqual([
+      { method: "PATCH", prefer: strict, body: '{"first_name":"NEW"}' },
+      { method: "DELETE", prefer: strict, body: null },
+    ]);
+  });
+
+  it("reports the refusal as the server's own, and does not try again", async () => {
+    const seen = answerInTurn(
+      () =>
+        new Response(
+          JSON.stringify({
+            code: "PGRST124",
+            details: "The query affects 2 rows",
+            hint: null,
+            message: "Query result exceeds max-affected preference constraint",
+          }),
+          { status: 400 }
+        )
+    );
+    const failure = await failureFrom(() =>
+      deleteRow(`${BASE}/film_actor?and=(actor_id.eq.1)`)
+    );
+
+    expect(failure.kind).toBe("http");
+    if (failure.kind === "http") {
+      expect(failure.body?.code).toBe("PGRST124");
+    }
+    expect(seen).toHaveLength(1);
+  });
+
+  it("sends the write again without the preference to a server that refuses the preference", async () => {
+    const seen = answerInTurn(
+      refusedPreference,
+      () => new Response(JSON.stringify([{ actor_id: 9, first_name: "NEW" }]))
+    );
+    await expect(
+      patchRow(`${BASE}/actor?and=(actor_id.eq.9)`, { first_name: "NEW" })
+    ).resolves.toEqual([{ actor_id: 9, first_name: "NEW" }]);
+
+    expect(seen).toEqual([
+      { method: "PATCH", prefer: strict, body: '{"first_name":"NEW"}' },
+      {
+        method: "PATCH",
+        prefer: "return=representation",
+        body: '{"first_name":"NEW"}',
+      },
+    ]);
+  });
+
+  it("does the same for a DELETE, once", async () => {
+    const seen = answerInTurn(refusedPreference, refusedPreference);
+    const failure = await failureFrom(() =>
+      deleteRow(`${BASE}/actor?and=(actor_id.eq.9)`)
+    );
+
+    expect(failure.kind).toBe("http");
+    expect(seen.map((request) => request.prefer)).toEqual([
+      strict,
+      "return=representation",
+    ]);
+  });
+
+  it("does not send again after any other refusal", async () => {
+    const seen = answerInTurn(
+      () =>
+        new Response(
+          JSON.stringify({ code: "23514", message: "check violated" }),
+          { status: 400 }
+        )
+    );
+    const failure = await failureFrom(() =>
+      patchRow(`${BASE}/actor?and=(actor_id.eq.9)`, { first_name: "" })
+    );
+
+    expect(failure.kind).toBe("http");
+    expect(seen).toHaveLength(1);
   });
 });
 
