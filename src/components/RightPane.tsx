@@ -60,7 +60,7 @@
  *
  * The mutation function still goes through `queryRows`, which means the request still
  * lands in TanStack's cache with an `AbortSignal` TanStack owns -- so `cancelRowQueries()`
- * still aborts it and the Cancel affordance is unchanged.
+ * still aborts it, which is what pressing Submit again does to a query that is running.
  */
 import type React from "react";
 import {
@@ -338,7 +338,7 @@ export function RightPane(props: RightPaneProps): React.ReactElement {
       setView(viewOf(request, result));
     },
     onError: (error: unknown, request: RowRequest) => {
-      // Cancelling is what the Cancel affordance does; it is not a failure.
+      // Given up because Submit was pressed again. That is not a failure.
       if (isCancellation(error)) {
         return;
       }
@@ -461,21 +461,46 @@ export function RightPane(props: RightPaneProps): React.ReactElement {
    * user: submitting navigates, which brings the same query back through the URL, and
    * `toSavedQuery` has stripped the builder's internal UUIDs from it on the way. Setting
    * it unconditionally would give every rule a new React key for no visible reason.
+   *
+   * **It happens once for each address**, and `shownAddress` is what remembers that. The
+   * columns also arrive again when nothing has moved: logging in or out reads the schema
+   * again, and until 2.0.1 that emptied the builder of every rule not yet run.
    */
-  useEffect(() => {
-    if (urlQuery === null) {
-      setQuery((current) => (current === EMPTY_QUERY ? current : EMPTY_QUERY));
-      return;
-    }
-    if (!fieldNamesIn(urlQuery).every((name) => columns.includes(name))) {
-      return;
-    }
-    setQuery((current) =>
-      JSON.stringify(toSavedQuery(current)) === JSON.stringify(urlQuery)
-        ? current
-        : urlQuery
+  const shownAddress =
+    useRef<Nullable<Pick<RightPaneProps, "dbIndex" | "table" | "urlQuery">>>(
+      null
     );
-  }, [urlQuery, columns]);
+  useEffect(() => {
+    const fits = (candidate: Query): boolean =>
+      fieldNamesIn(candidate).every((name) => columns.includes(name));
+
+    const shown = shownAddress.current;
+    if (
+      shown?.dbIndex === dbIndex &&
+      shown.table === table &&
+      shown.urlQuery === urlQuery
+    ) {
+      // Only a rule on a column that is gone has to go, because the builder cannot show it.
+      if (columns.length > 0) {
+        setQuery((current) =>
+          fits(current) ? current : (urlQuery ?? EMPTY_QUERY)
+        );
+      }
+      return;
+    }
+
+    if (urlQuery !== null && !fits(urlQuery)) {
+      return;
+    }
+    shownAddress.current = { dbIndex, table, urlQuery };
+    setQuery((current) =>
+      urlQuery === null
+        ? EMPTY_QUERY
+        : JSON.stringify(toSavedQuery(current)) === JSON.stringify(urlQuery)
+          ? current
+          : urlQuery
+    );
+  }, [columns, dbIndex, table, urlQuery]);
 
   /**
    * The two Option controls follow the address, but only when the address speaks.
@@ -492,32 +517,6 @@ export function RightPane(props: RightPaneProps): React.ReactElement {
       setExactRowCount(exactCount);
     }
   }, [preview, props.rowLimit, exactCount]);
-
-  /** Abort anything in flight. The Submit button's surround does this on mousedown. */
-  const handleCancel = useCallback(() => {
-    void cancelRowQueries();
-  }, []);
-
-  /**
-   * Submit navigates. That is the whole batch, in one function.
-   *
-   * It used to compose a PostgREST URL, stash it in state, push it onto the history
-   * pane's list through two parent callbacks, and fire the request itself. Now it puts
-   * the query in the address bar and the effect above does the rest -- which is what
-   * makes the result of pressing this button something a person can send to somebody
-   * else, and what makes the browser's Back button step through the queries you ran.
-   *
-   * An incomplete query is not an error; it is a query with no filters, exactly as
-   * jQuery-QueryBuilder's `getRules()` returning `null` was. The snackbar is verbatim
-   * from that path.
-   */
-  const handleSubmit = useCallback(() => {
-    const complete = buildFilterParam(query) !== null;
-    if (!complete) {
-      setSnackBar({ text: "Incomplete query", durationMs: 2500 });
-    }
-    onSubmit(complete ? toSavedQuery(query) : null, rowLimit, exactRowCount);
-  }, [exactRowCount, onSubmit, query, rowLimit]);
 
   /**
    * Re-reads the rows on screen. `DataTable` calls it once every write in a Submit has
@@ -536,6 +535,55 @@ export function RightPane(props: RightPaneProps): React.ReactElement {
       requestRows({ url, table, exactCount: exactRowCount });
     });
   }, [exactRowCount, requestRows, table, url]);
+
+  /**
+   * Submit navigates. That is the whole batch, in one function.
+   *
+   * It used to compose a PostgREST URL, stash it in state, push it onto the history
+   * pane's list through two parent callbacks, and fire the request itself. Now it puts
+   * the query in the address bar and the effect above does the rest -- which is what
+   * makes the result of pressing this button something a person can send to somebody
+   * else, and what makes the browser's Back button step through the queries you ran.
+   *
+   * An incomplete query is not an error; it is a query with no filters, exactly as
+   * jQuery-QueryBuilder's `getRules()` returning `null` was. The snackbar is verbatim
+   * from that path.
+   *
+   * **A query that is in the address already is read again from here**, because navigating to
+   * where you are changes nothing and the effect above would not run. Whatever is still on
+   * its way is given up first, or the new request would be handed the old one's answer. That
+   * used to happen in a click handler around the button, *after* this one, so a second press
+   * stopped the query and nothing took its place.
+   */
+  const handleSubmit = useCallback(() => {
+    const complete = buildFilterParam(query) !== null;
+    if (!complete) {
+      setSnackBar({ text: "Incomplete query", durationMs: 2500 });
+    }
+    const chosen = complete ? toSavedQuery(query) : null;
+    const alreadyThere =
+      !preview &&
+      rowLimit === props.rowLimit &&
+      exactRowCount === exactCount &&
+      JSON.stringify(chosen) === JSON.stringify(urlQuery);
+
+    void cancelRowQueries().then(() => {
+      if (alreadyThere) {
+        refreshRows();
+      }
+    });
+    onSubmit(chosen, rowLimit, exactRowCount);
+  }, [
+    exactCount,
+    exactRowCount,
+    onSubmit,
+    preview,
+    props.rowLimit,
+    query,
+    refreshRows,
+    rowLimit,
+    urlQuery,
+  ]);
 
   /** Lets `NewRow` put a row it has just POSTed at the top of the grid. */
   const insertNewRow = useCallback((inserted: Array<TableRow>) => {
@@ -682,7 +730,7 @@ export function RightPane(props: RightPaneProps): React.ReactElement {
           </Grid>
 
           <Grid size={{ sm: 2, md: 2 }}>
-            <div title="Run Query" onClick={handleCancel}>
+            <div title="Run Query">
               <SubmitButton
                 getRules={handleSubmit}
                 loading={requestStatus === "pending"}
