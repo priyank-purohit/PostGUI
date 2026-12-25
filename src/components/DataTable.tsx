@@ -1209,19 +1209,40 @@ export default function DataTable(props: DataTableProps): React.ReactElement {
   };
 
   /**
-   * Records rows that a write changed and was not meant for.
+   * Records the rows a write really changed, when they are not the one row it was meant for.
    *
-   * They did change, so the log says so, under their own keys. The value such a row held
-   * before is not known: the answer carries the row as it is now.
+   * They did change, so the log says so, under their own keys. `note` is empty for the row
+   * that was picked, and a row counts as that only when it is the one answered row carrying
+   * the key the write was addressed to. Two that carry it cannot be told apart: it happens
+   * when the key the database reports is not unique and the server could not refuse. The
+   * value any other row held before is not known, because the answer carries the row as it
+   * is now.
    */
   const auditOthers = (
     answered: TableRow[],
     primaryKey: Record<string, JsonValue>,
-    entry: (row: TableRow, picked: boolean) => Promise<void>
-  ): Promise<unknown> =>
-    Promise.all(
-      answered.map((row) => entry(row, hasKey(row, primaryKey, null)))
+    edited: string | null,
+    entry: (row: TableRow, note: string) => Promise<void>
+  ): Promise<unknown> => {
+    const where = keyText(primaryKey);
+    const carrying = answered.filter((row) => hasKey(row, primaryKey, edited));
+    return Promise.all(
+      answered.map((row) => {
+        if (!carrying.includes(row)) {
+          return entry(
+            row,
+            `Not the row picked, which was the one where ${where}.`
+          );
+        }
+        return entry(
+          row,
+          carrying.length === 1
+            ? ""
+            : `One of ${String(carrying.length)} rows found where ${where}: which of them was the one picked cannot be told.`
+        );
+      })
     );
+  };
 
   /**
    * Sends one edit to the row `primaryKey` names, which is where the row is by now and not
@@ -1259,18 +1280,16 @@ export default function DataTable(props: DataTableProps): React.ReactElement {
         if (miss !== null) {
           const message = describeWriteMiss("change", where, miss);
           writeFailed(columnChanged, keyChanged, message, null, message);
-          return auditOthers(answered, primaryKey, (row, picked) =>
+          return auditOthers(answered, primaryKey, edited, (row, note) =>
             postReqToChangeLog(
               dbIndex,
               changeTimeStamp,
               table,
               primaryKeyOf(row, Object.keys(primaryKey)),
               columnChanged,
-              picked ? oldValue : "unknown",
+              note === "" ? oldValue : "unknown",
               row[columnChanged],
-              picked
-                ? ""
-                : `Not the row picked, which was the one where ${where}.`
+              note
             )
           ).then(() => null);
         }
@@ -1318,7 +1337,7 @@ export default function DataTable(props: DataTableProps): React.ReactElement {
         if (miss !== null) {
           const message = describeWriteMiss("delete", where, miss);
           writeFailed(DELETE_COLUMN, keyChanged, message, null, message);
-          return auditOthers(answered, primaryKey, (row, picked) =>
+          return auditOthers(answered, primaryKey, null, (row, note) =>
             postReqToChangeLog(
               dbIndex,
               changeTimeStamp,
@@ -1327,9 +1346,7 @@ export default function DataTable(props: DataTableProps): React.ReactElement {
               "ROW_DELETE",
               JSON.stringify(row),
               "{}",
-              picked
-                ? "ROW DELETED."
-                : `ROW DELETED. Not the row picked, which was the one where ${where}.`
+              note === "" ? "ROW DELETED." : `ROW DELETED. ${note}`
             )
           );
         }

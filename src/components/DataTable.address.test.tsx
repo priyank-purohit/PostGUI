@@ -606,6 +606,27 @@ describe("a write that would have reached more than one row", () => {
     ]);
   });
 
+  it("does not claim to know which of two rows that carry the key was the one picked", async () => {
+    maxAffected = false;
+    database.part = twins();
+    const container = open("part", twins().slice(0, 1));
+    await edit(container, '["DUP"]', "qty", "999");
+    await submit();
+
+    expect(message()).toBe(
+      "The database changed 2 rows, and this was meant for one, the row where code = DUP. It changed: code = DUP; code = DUP."
+    );
+    expect(database.part.map((row) => row["qty"])).toEqual([999, 999]);
+    // The twin held 20, not the 10 the picked row did, and nothing here can say which of the
+    // two answered rows is which. Both used to be logged as "10 -> 999".
+    const note =
+      "One of 2 rows found where code = DUP: which of them was the one picked cannot be told.";
+    expect(audited()).toEqual([
+      `qty: unknown -> 999 @ {"code":"DUP"} (${note})`,
+      `qty: unknown -> 999 @ {"code":"DUP"} (${note})`,
+    ]);
+  });
+
   it("says which rows were deleted when the server is too old to refuse, and records each", async () => {
     maxAffected = false;
     database.pair = [
