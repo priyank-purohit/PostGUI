@@ -9,6 +9,7 @@
  */
 import { expect, test } from "@playwright/test";
 
+import { loginResponseSchema } from "../src/api/schemas";
 import { ADMIN, READER, login, openTable } from "./helpers";
 
 test("a valid password logs in, and the edit feature appears with the session", async ({
@@ -23,6 +24,25 @@ test("a valid password logs in, and the edit feature appears with the session", 
   // and `NewRow` only mount in this state, which is exactly why nine of batch 10's
   // seventeen defects had survived since 2019.
   await expect(page.getByText("Edit Table Contents")).toHaveCount(0);
+
+  await login(page, ADMIN);
+
+  await expect(page.getByText("Edit Table Contents")).toBeVisible();
+  await expect(page.getByLabel("Enable table edit feature")).toBeEnabled();
+});
+
+test("the login() in scripts/, which sends a token and no expiry, logs in too", async ({
+  page,
+}) => {
+  // The database under test adds `tokenExpiry`; `scripts/Authentication.sql` does not, and
+  // 2.0.0 refused every login on a database that had been set up with it. The token is the
+  // real one, so the request for the primary keys behind the edit card proves it is used.
+  await page.route("**/rpc/login", async (route) => {
+    const response = await route.fetch();
+    const { token } = loginResponseSchema.parse(await response.json());
+    await route.fulfill({ response, json: { token } });
+  });
+  await openTable(page, "actor");
 
   await login(page, ADMIN);
 

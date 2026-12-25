@@ -232,7 +232,7 @@ export function fetchPrimaryKeys(
   );
 }
 
-/** `POST /rpc/login` -- returns a validated `{ token, tokenExpiry }`, or throws. */
+/** `POST /rpc/login` -- returns a validated `{ token, tokenExpiry? }`, or throws. */
 export async function login(
   baseUrl: string,
   credentials: { email: string; password: string },

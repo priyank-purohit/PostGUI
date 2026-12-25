@@ -121,25 +121,23 @@ export type PrimaryKeyEntry = z.infer<typeof primaryKeyEntrySchema>;
 // ---------------------------------------------------------------------------------
 
 /**
- * `tokenExpiry` is REQUIRED, and that is the fix for the first of this batch's three
- * bugs. `Auth.js` read `data.tokenExpiry` off a function that never returned it, got
- * `undefined`, and fell through to `expiry >= 0 ? expiry : Date.now() + 60 * 60 * 1000`
- * -- silently minting a one-hour client-side session for a server that had said nothing
- * of the kind. Requiring the field turns that into a reported failure.
+ * `tokenExpiry` is optional, because the `login()` in `scripts/Authentication.sql` has never
+ * sent one. Batch 3 made it required, and 2.0.0 then refused every login on a database set
+ * up with that script. A value that is there and is not a number is still an error.
  *
  * It is a millisecond epoch, because `Auth.isAuthenticated()` compares it against
- * `Date.now()`. Whether the value is in the future is a separate question from whether
- * it is well formed, so the "already expired" case is decided in `Auth`, not here.
+ * `Date.now()`. What a missing one means, and whether one that is there has already passed,
+ * are decided in `Auth`, not here.
  */
 const loginPayloadSchema = z.object({
   token: z.string().min(1),
-  tokenExpiry: z.number(),
+  tokenExpiry: z.number().nullish(),
 });
 
 /**
  * PostgREST changed this shape across versions. A function returning a composite type
- * answers with a bare object on PostgREST 9+, and with a one-element array on the 5-8
- * series that PostGUI was written against -- which is why `Auth.js` read `data[0]`.
+ * answers with a bare object on PostgREST 8 and later, and with a one-element array on the
+ * older ones that PostGUI was written against -- which is why `Auth.js` read `data[0]`.
  * Against the PostgREST 16.3 server in `.claude/backend/`, `data[0]` is `undefined`.
  * Accept both rather than pick a side.
  *

@@ -109,8 +109,8 @@ export const ACTOR_ROWS = [
  * `tokenExpiry` is a *millisecond epoch*, not a duration: `Auth.isAuthenticated()`
  * compares it against `Date.now()`. Batch 2's fixture said `3600`, which is neither --
  * it parsed, but it was already 1970, so this fixture described a login that could never
- * succeed. api/schemas.ts now requires the field and Auth rejects an expired one, which
- * is what turned the wrong value into something visible.
+ * succeed. Auth rejects an expired one, which is what turned the wrong value into
+ * something visible. The field is optional: see Auth.test.ts.
  */
 export const LOGIN_RESPONSE = {
   token: "test.jwt.token",

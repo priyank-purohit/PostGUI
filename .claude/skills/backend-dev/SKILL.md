@@ -101,10 +101,10 @@ Deliberate deviations from the SQL in `scripts/`, all noted in the file headers:
 
 1. **JWT secret** comes from `current_setting('app.jwt_secret')`. The shipped
    `Authentication.sql` hardcodes a secret that is public in this repo's git history.
-2. **`login()` returns `tokenExpiry`.** `Auth.js:85` reads `data.tokenExpiry`, but the
-   shipped function only ever returned `{token}` — so it was always `undefined` and
-   `Auth.js` silently substituted its own 1-hour default. The client still does not
-   validate the response; that is what the planned Zod work is for.
+2. **`login()` returns `tokenExpiry`.** The shipped function returns only `{token}`, and
+   PostGUI then assumes one hour. It accepts both, so a login that works against this
+   stack does not prove that the shipped answer works; `Auth.test.ts` and
+   `e2e/login.spec.ts` check that one.
 3. **`CREATE ROLE` moved ahead of user inserts.** `check_role_exists` is a constraint
    trigger that rejects users whose role has no matching `pg_role`. (The shipped
    `CREATE ROLE.sql` also used a `#` comment, which is not valid SQL and aborted the

@@ -127,7 +127,7 @@ describe("primaryKeysResponseSchema", () => {
 });
 
 describe("loginResponseSchema", () => {
-  it("accepts the bare object PostgREST 9+ returns", () => {
+  it("accepts the bare object PostgREST 8 and later return", () => {
     const parsed = loginResponseSchema.parse({
       token: "a.b.c",
       tokenExpiry: 1789357958000,
@@ -135,7 +135,7 @@ describe("loginResponseSchema", () => {
     expect(parsed).toEqual({ token: "a.b.c", tokenExpiry: 1789357958000 });
   });
 
-  it("accepts the one-element array PostgREST 5-8 returned", () => {
+  it("accepts the one-element array older versions returned", () => {
     // Auth.js read `rawResp.data[0]`, which is `undefined` against a modern server.
     const parsed = loginResponseSchema.parse([
       { token: "a.b.c", tokenExpiry: 1789357958000 },
@@ -143,12 +143,15 @@ describe("loginResponseSchema", () => {
     expect(parsed.token).toBe("a.b.c");
   });
 
-  it("rejects a response with no tokenExpiry -- bug 1", () => {
-    // `scripts/Authentication.sql`'s login() returns only `{token}`. Auth.js read
-    // `data.tokenExpiry`, got undefined, and minted itself a one-hour session.
-    const result = loginResponseSchema.safeParse({ token: "a.b.c" });
-    expect(result.success).toBe(false);
-    expect(result.error?.issues[0]?.path).toEqual(["tokenExpiry"]);
+  it("accepts a response with no tokenExpiry, as scripts/Authentication.sql sends", () => {
+    // `Auth` decides how long such a session lasts; see Auth.test.ts.
+    expect(loginResponseSchema.parse({ token: "a.b.c" })).toEqual({
+      token: "a.b.c",
+    });
+    expect(
+      loginResponseSchema.safeParse({ token: "a.b.c", tokenExpiry: null })
+        .success
+    ).toBe(true);
   });
 
   it("rejects a tokenExpiry that is not a number", () => {
