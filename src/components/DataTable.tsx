@@ -336,6 +336,127 @@ function primaryKeyOf(
 }
 
 /**
+ * The key a row has in the database, which is not always the one it shows.
+ *
+ * An edit of a key column is written into the row at once, so the row shows the key it is
+ * going to have. A change is addressed by the key it has now, and that is the pending
+ * edit's old value. Reading the row instead filed a deletion marked after such an edit under
+ * a key no row has yet: the DELETE matched nothing and was reported, and logged, as done.
+ */
+function databaseKeyOf(
+  row: TableRow,
+  rowId: string,
+  tablePrimaryKeys: string[],
+  tableChanges: ColumnChanges | undefined
+): Record<string, JsonValue> {
+  const primaryKey = primaryKeyOf(row, tablePrimaryKeys);
+  for (const key of tablePrimaryKeys) {
+    const pending = tableChanges?.[key]?.[rowId];
+    // A deletion is filed under `DELETE_COLUMN`, which a key column may be called too.
+    if (pending !== undefined && pending.delete !== true) {
+      primaryKey[key] = pending.oldValue ?? null;
+    }
+  }
+  return primaryKey;
+}
+
+/** One pending edit of a cell, and the column it is filed under. */
+interface PendingEdit {
+  column: string;
+  change: PendingChange;
+}
+
+/**
+ * One row's pending changes, sorted by what each does to the row's address.
+ *
+ * Every change is addressed by the row's key, and they used to go out together. A PATCH
+ * that changes the key then races the others: whichever arrives after it finds no row under
+ * the old key, and PostgREST answers that with 200.
+ */
+interface RowPlan {
+  rowId: string;
+  /** Edits of columns outside the key. None of them moves the row. */
+  edits: PendingEdit[];
+  /** Edits of key columns. Each one moves the row, so the next has to follow it there. */
+  keyEdits: PendingEdit[];
+  /** The deletion. It goes last, to the key the edits before it left the row with. */
+  removal: PendingChange | null;
+}
+
+function plansFor(
+  tableChanges: ColumnChanges,
+  tablePrimaryKeys: string[]
+): RowPlan[] {
+  const plans = new Map<string, RowPlan>();
+  for (const [column, rowChanges] of Object.entries(tableChanges)) {
+    for (const [rowId, change] of Object.entries(rowChanges)) {
+      const plan = plans.get(rowId) ?? {
+        rowId,
+        edits: [],
+        keyEdits: [],
+        removal: null,
+      };
+      plans.set(rowId, plan);
+      if (change.delete === true) {
+        plan.removal = change;
+      } else if (tablePrimaryKeys.includes(column)) {
+        plan.keyEdits.push({ column, change });
+      } else {
+        plan.edits.push({ column, change });
+      }
+    }
+  }
+  return [...plans.values()];
+}
+
+/** How `sendInOrder` writes. Neither function rejects: a failure is reported where it happens. */
+interface RowSender {
+  /** Resolves with the row as the database answered it, or `null` if the edit was not made. */
+  patch: (
+    edit: PendingEdit,
+    rowId: string,
+    primaryKey: Record<string, JsonValue>
+  ) => Promise<TableRow | null>;
+  remove: (
+    rowId: string,
+    primaryKey: Record<string, JsonValue>
+  ) => Promise<unknown>;
+}
+
+/**
+ * Sends one row's changes in an order in which none of them can lose the row.
+ *
+ * The edits that leave the key alone go together, as they always have. Then the key is
+ * changed, one column at a time, each addressed by the key the one before it produced, as
+ * the database answered it. The deletion goes last. Rows do not wait for each other.
+ *
+ * A module-level function because it awaits in a loop, and to keep that out of a component.
+ */
+async function sendInOrder(plan: RowPlan, send: RowSender): Promise<void> {
+  await Promise.all(
+    plan.edits.map((edit) =>
+      send.patch(edit, plan.rowId, edit.change.primaryKey)
+    )
+  );
+
+  let moved: Record<string, JsonValue> = {};
+  for (const edit of plan.keyEdits) {
+    const { column, change } = edit;
+    const row = await send.patch(edit, plan.rowId, {
+      ...change.primaryKey,
+      ...moved,
+    });
+    if (row !== null) {
+      moved = { ...moved, [column]: row[column] ?? change.newValue ?? null };
+    }
+  }
+
+  if (plan.removal !== null) {
+    await send.remove(plan.rowId, { ...plan.removal.primaryKey, ...moved });
+  }
+}
+
+/**
  * The address of one row: `http://host/actor?and=(actor_id.eq.1)`.
  *
  * The filter is composed by `queryRules.ts`, which is where a value or a column name that
@@ -574,7 +695,12 @@ function withSelection(
       );
       if (row !== undefined) {
         changes = withChange(changes, table, DELETE_COLUMN, id, {
-          primaryKey: primaryKeyOf(row, state.tablePrimaryKeys),
+          primaryKey: databaseKeyOf(
+            row,
+            id,
+            state.tablePrimaryKeys,
+            state.changes[table]
+          ),
           rowId: id,
           delete: true,
         });
@@ -984,18 +1110,36 @@ export default function DataTable(props: DataTableProps): React.ReactElement {
       answered.map((row) => entry(row, hasKey(row, primaryKey, null)))
     );
 
+  /**
+   * Sends one edit to the row `primaryKey` names, which is where the row is by now and not
+   * always where the change was filed. Resolves with the row the database answered with, or
+   * `null` when the edit was not made.
+   */
   const submitPatch = (
-    url: string,
-    columnChanged: string,
+    databaseUrl: string,
+    { column: columnChanged, change }: PendingEdit,
     keyChanged: string,
-    primaryKey: Record<string, JsonValue>,
-    oldValue: JsonValue | undefined,
-    newValue: JsonInput
-  ): Promise<unknown> => {
+    primaryKey: Record<string, JsonValue>
+  ): Promise<TableRow | null> => {
+    const { oldValue, newValue } = change;
+    if (asText(oldValue) === asText(newValue)) {
+      // Tell user that the change was not actually detected... and that they should
+      // submit a bug.
+      console.error(
+        "Tell user that the change was not actually detected... and that they should submit a bug"
+      );
+      flash("Change was not detected.", 2500);
+      return Promise.resolve(null);
+    }
+
     const where = keyText(primaryKey);
     const edited = columnChanged in primaryKey ? columnChanged : null;
 
-    return patchRow(url, { [columnChanged]: newValue }, { token: writeToken })
+    return patchRow(
+      rowUrl(databaseUrl, table, primaryKey),
+      { [columnChanged]: newValue },
+      { token: writeToken }
+    )
       .then((answered) => {
         const miss = missOf(answered, primaryKey, edited);
         const changeTimeStamp = new Date(Date.now()).toISOString();
@@ -1015,7 +1159,7 @@ export default function DataTable(props: DataTableProps): React.ReactElement {
                 ? ""
                 : `Not the row picked, which was the one where ${where}.`
             )
-          );
+          ).then(() => null);
         }
         // Nothing to restore: the new value is the truth now.
         dispatch({
@@ -1034,24 +1178,27 @@ export default function DataTable(props: DataTableProps): React.ReactElement {
           oldValue,
           newValue,
           ""
-        );
+        ).then(() => answered[0] ?? null);
       })
       .catch((error: unknown) => {
         console.error(`PATCH ERROR RESP:${String(error)}`);
         writeRefused("change", columnChanged, keyChanged, primaryKey, error);
+        return null;
       });
   };
 
+  /** Deletes the row `primaryKey` names. See `submitPatch`. */
   const submitDelete = (
-    url: string,
+    databaseUrl: string,
     keyChanged: string,
-    change: PendingChange
+    primaryKey: Record<string, JsonValue>
   ): Promise<unknown> => {
     const deletedRow = rows.find((row) => rowIds.get(row) === keyChanged);
-    const { primaryKey } = change;
     const where = keyText(primaryKey);
 
-    return deleteRow(url, { token: writeToken })
+    return deleteRow(rowUrl(databaseUrl, table, primaryKey), {
+      token: writeToken,
+    })
       .then((answered) => {
         const miss = missOf(answered, primaryKey, null);
         const changeTimeStamp = new Date(Date.now()).toISOString();
@@ -1097,13 +1244,15 @@ export default function DataTable(props: DataTableProps): React.ReactElement {
   /**
    * Sends the current table's pending changes and clears each one as it lands.
    *
-   * Two things changed here, and only two. The writes are collected into a promise list
-   * so the grid can be refreshed **once**, after all of them settle, rather than N times
-   * or not at all; and that refresh is the fix for the stale-rows defect batch 4a found.
-   * Before it, a successful PATCH left `props.data` holding the pre-write rows, so the
-   * next render by the parent repainted the old value over the new one while PostgreSQL
-   * held the new one. `RightPane.refreshRows` invalidates the cached row query and reads
-   * it again; see `src/api/queries.ts`.
+   * The writes are collected into a promise list so the grid can be refreshed **once**,
+   * after all of them settle, rather than N times or not at all; and that refresh is the
+   * fix for the stale-rows defect batch 4a found. Before it, a successful PATCH left
+   * `props.data` holding the pre-write rows, so the next render by the parent repainted the
+   * old value over the new one while PostgreSQL held the new one. `RightPane.refreshRows`
+   * invalidates the cached row query and reads it again; see `src/api/queries.ts`.
+   *
+   * Rows are written side by side. The changes to one row go in the order `sendInOrder`
+   * gives them, because one of them may change the key the others are addressed by.
    */
   const submitChanges = (): void => {
     const currentChanges = changes[table];
@@ -1112,36 +1261,14 @@ export default function DataTable(props: DataTableProps): React.ReactElement {
     }
 
     const databaseUrl = String(lib.getDbConfig(dbIndex, "url"));
-    const writes: Promise<unknown>[] = [];
-
-    for (const [columnChanged, rowChanges] of Object.entries(currentChanges)) {
-      for (const [keyChanged, change] of Object.entries(rowChanges)) {
-        const { primaryKey, oldValue, newValue } = change;
-        const url = rowUrl(databaseUrl, table, primaryKey);
-
-        if (change.delete === true) {
-          writes.push(submitDelete(url, keyChanged, change));
-        } else if (asText(oldValue) !== asText(newValue)) {
-          writes.push(
-            submitPatch(
-              url,
-              columnChanged,
-              keyChanged,
-              primaryKey,
-              oldValue,
-              newValue
-            )
-          );
-        } else {
-          // Tell user that the change was not actually detected... and that they should
-          // submit a bug.
-          console.error(
-            "Tell user that the change was not actually detected... and that they should submit a bug"
-          );
-          flash("Change was not detected.", 2500);
-        }
-      }
-    }
+    const writes = plansFor(currentChanges, tablePrimaryKeys).map((plan) =>
+      sendInOrder(plan, {
+        patch: (edit, rowId, primaryKey) =>
+          submitPatch(databaseUrl, edit, rowId, primaryKey),
+        remove: (rowId, primaryKey) =>
+          submitDelete(databaseUrl, rowId, primaryKey),
+      })
+    );
 
     if (writes.length > 0) {
       void Promise.allSettled(writes).then(() => {
@@ -1182,7 +1309,12 @@ export default function DataTable(props: DataTableProps): React.ReactElement {
     }
 
     const rowId = getRowId(previous);
-    const primaryKey = primaryKeyOf(previous, tablePrimaryKeys);
+    const primaryKey = databaseKeyOf(
+      previous,
+      rowId,
+      tablePrimaryKeys,
+      changes[table]
+    );
     previous[column] = newValue;
     dispatch({
       type: "cellEdited",

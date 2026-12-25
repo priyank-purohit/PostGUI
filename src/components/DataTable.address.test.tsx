@@ -53,6 +53,10 @@ let refreshed: number;
 let maxAffected: boolean;
 /** Answers a PATCH or a DELETE in the database's place, when a test sets it. */
 let instead: ((request: Sent) => Response) | null;
+/** Chooses requests to keep from the server until a test lets them through. */
+let hold: ((request: Sent) => boolean) | null;
+/** The requests being held, oldest first. */
+let parked: Array<{ request: Sent; release: () => void }>;
 
 beforeEach(() => {
   database = {};
@@ -60,6 +64,8 @@ beforeEach(() => {
   refreshed = 0;
   maxAffected = true;
   instead = null;
+  hold = null;
+  parked = [];
   globalThis.fetch = (input, init) => {
     const request: Sent = {
       method: init?.method ?? "GET",
@@ -68,13 +74,24 @@ beforeEach(() => {
       prefer: new Headers(init?.headers).get("prefer"),
     };
     sent.push(request);
-    return Promise.resolve(
+    // The database is written when the request reaches it, which for a held one is later.
+    const answer = (): Response =>
       request.method === "POST"
         ? new Response("[]", { status: 201 })
         : instead !== null
           ? instead(request)
-          : writeRows(database, request, { maxAffected })
-    );
+          : writeRows(database, request, { maxAffected });
+    if (hold?.(request) === true) {
+      return new Promise((resolve) => {
+        parked.push({
+          request,
+          release: () => {
+            resolve(answer());
+          },
+        });
+      });
+    }
+    return Promise.resolve(answer());
   };
 });
 
@@ -151,13 +168,44 @@ function markForDeletion(container: HTMLElement, rowId: string): void {
   fireEvent.click(within(gridRow(container, rowId)).getByRole("checkbox"));
 }
 
-/** Presses Submit, confirms, and waits for every write to have been answered. */
-async function submit(): Promise<void> {
+function pressSubmit(): void {
   fireEvent.click(screen.getByText("Submit"));
   fireEvent.click(screen.getByText("Are you sure?"));
+}
+
+/** Waits for every write of one Submit to have been answered. */
+async function answered(): Promise<void> {
   await waitFor(() => {
     expect(refreshed).toBe(1);
   });
+}
+
+/** Presses Submit, confirms, and waits for every write to have been answered. */
+async function submit(): Promise<void> {
+  pressSubmit();
+  await answered();
+}
+
+/** `PATCH code=eq... {"qty":999}`, for each write that has been sent. */
+function writes(): string[] {
+  return sent
+    .filter((request) => request.method !== "POST")
+    .map(
+      ({ method, url, body }) =>
+        `${method} ${decodeURIComponent(new URL(url).search)}${body === null ? "" : ` ${JSON.stringify(body)}`}`
+    );
+}
+
+/**
+ * Waits until one request is being held, gives anything that was sent beside it time to
+ * show, and answers with the writes that have gone out so far.
+ */
+async function whileOneIsHeld(): Promise<string[]> {
+  await waitFor(() => {
+    expect(parked).toHaveLength(1);
+  });
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  return writes();
 }
 
 /** The audit rows that were written, as `column: old -> new @ key (notes)`. */
@@ -543,5 +591,165 @@ describe("a write that reached one row with another key", () => {
     expect(audited()).toEqual([
       'qty: unknown -> 999 @ {"code":"A B"} (Not the row picked, which was the one where code = A+B.)',
     ]);
+  });
+});
+
+/**
+ * Every pending change used to go out at once, each addressed by the row's key. A change to
+ * the key then raced the rest, and whichever arrived after it found no row.
+ */
+describe("several changes to one row", () => {
+  const one = (): TableRow[] => [{ code: "K1", name: "picked", qty: 10 }];
+  const isPatch = (request: Sent): boolean => request.method === "PATCH";
+
+  it("sends an edit of the key only after the other edits have been answered", async () => {
+    database.part = one();
+    hold = isPatch;
+    const container = open("part");
+    await edit(container, '["K1"]', "qty", "999");
+    await edit(container, '["K1"]', "code", "K9");
+    pressSubmit();
+
+    expect(await whileOneIsHeld()).toEqual([
+      'PATCH ?and=(code.eq.K1) {"qty":999}',
+    ]);
+    hold = null;
+    parked[0]?.release();
+    await answered();
+
+    expect(writes()).toEqual([
+      'PATCH ?and=(code.eq.K1) {"qty":999}',
+      'PATCH ?and=(code.eq.K1) {"code":"K9"}',
+    ]);
+    expect(database.part).toEqual([{ code: "K9", name: "picked", qty: 999 }]);
+    expect(message()).toBeNull();
+    expect(screen.getByText("No unsubmitted changes found...")).toBeDefined();
+    expect(audited()).toEqual([
+      'qty: 10 -> 999 @ {"code":"K1"}',
+      'code: K1 -> K9 @ {"code":"K1"}',
+    ]);
+  });
+
+  it("files a deletion under the key the row has in the database, not the one it is about to have", async () => {
+    database.part = one();
+    const container = open("part");
+    await edit(container, '["K1"]', "code", "K9");
+    markForDeletion(container, '["K1"]');
+
+    expect(screen.getByText("Where code = K1")).toBeDefined();
+  });
+
+  it("deletes a row after its key has been changed, at the key it was given", async () => {
+    database.part = one();
+    hold = isPatch;
+    const container = open("part");
+    await edit(container, '["K1"]', "code", "K9");
+    markForDeletion(container, '["K1"]');
+    pressSubmit();
+
+    expect(await whileOneIsHeld()).toEqual([
+      'PATCH ?and=(code.eq.K1) {"code":"K9"}',
+    ]);
+    parked[0]?.release();
+    await answered();
+
+    expect(writes()).toEqual([
+      'PATCH ?and=(code.eq.K1) {"code":"K9"}',
+      "DELETE ?and=(code.eq.K9)",
+    ]);
+    expect(database.part).toEqual([]);
+    expect(message()).toBeNull();
+    expect(audited()).toEqual([
+      'code: K1 -> K9 @ {"code":"K1"}',
+      'ROW_DELETE: {"code":"K9","name":"picked","qty":10} -> {} @ {"code":"K9"} (ROW DELETED.)',
+    ]);
+  });
+
+  it("does the same when the row was marked before its key was edited", async () => {
+    database.part = one();
+    const container = open("part");
+    markForDeletion(container, '["K1"]');
+    await edit(container, '["K1"]', "code", "K9");
+    await submit();
+
+    expect(writes()).toEqual([
+      'PATCH ?and=(code.eq.K1) {"code":"K9"}',
+      "DELETE ?and=(code.eq.K9)",
+    ]);
+    expect(database.part).toEqual([]);
+    expect(message()).toBeNull();
+  });
+
+  it("follows the key as the database spelled it", async () => {
+    database.part = one();
+    // A trigger, or a `char(4)` column: what was stored is not what was sent.
+    instead = (request) => {
+      if (request.method === "PATCH") {
+        database.part = [{ code: "k9  ", name: "picked", qty: 10 }];
+        return new Response(JSON.stringify(database.part));
+      }
+      return writeRows(database, request);
+    };
+    const container = open("part");
+    await edit(container, '["K1"]', "code", "K9");
+    markForDeletion(container, '["K1"]');
+    await submit();
+
+    expect(writes()[1]).toBe('DELETE ?and=(code.eq."k9  ")');
+    expect(database.part).toEqual([]);
+  });
+
+  it("deletes a row only after an edit of it has been answered", async () => {
+    database.part = one();
+    hold = isPatch;
+    const container = open("part");
+    await edit(container, '["K1"]', "qty", "999");
+    markForDeletion(container, '["K1"]');
+    pressSubmit();
+
+    expect(await whileOneIsHeld()).toEqual([
+      'PATCH ?and=(code.eq.K1) {"qty":999}',
+    ]);
+    parked[0]?.release();
+    await answered();
+
+    expect(database.part).toEqual([]);
+    expect(message()).toBeNull();
+    expect(audited()).toEqual([
+      'qty: 10 -> 999 @ {"code":"K1"}',
+      'ROW_DELETE: {"code":"K1","name":"picked","qty":999} -> {} @ {"code":"K1"} (ROW DELETED.)',
+    ]);
+  });
+
+  it("still deletes the row where it is when the edit of its key was refused", async () => {
+    database.part = one();
+    instead = (request) =>
+      request.method === "PATCH"
+        ? new Response(
+            JSON.stringify({ code: "23505", message: "duplicate key value" }),
+            { status: 409 }
+          )
+        : writeRows(database, request);
+    const container = open("part");
+    await edit(container, '["K1"]', "code", "K9");
+    markForDeletion(container, '["K1"]');
+    await submit();
+
+    expect(writes()[1]).toBe("DELETE ?and=(code.eq.K1)");
+    expect(database.part).toEqual([]);
+  });
+
+  it("does not make one row wait for another", async () => {
+    database.part = [...one(), { code: "K2", name: "other", qty: 20 }];
+    hold = (request) => request.url.includes("K1");
+    const container = open("part");
+    await edit(container, '["K1"]', "qty", "999");
+    await edit(container, '["K2"]', "qty", "888");
+    pressSubmit();
+
+    await whileOneIsHeld();
+    expect(database.part[1]).toEqual({ code: "K2", name: "other", qty: 888 });
+    parked[0]?.release();
+    await answered();
   });
 });
