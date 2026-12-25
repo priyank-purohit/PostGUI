@@ -107,3 +107,96 @@ export function describeEmpty(endpoint: Endpoint): string {
       return "The database returned no data.";
   }
 }
+
+// ---------------------------------------------------------------------------------
+// Writes to one row
+// ---------------------------------------------------------------------------------
+
+/**
+ * What a PATCH or a DELETE meant for one row did instead, when the server said 200.
+ *
+ * PostgREST answers a write with the rows it changed, and until now nothing read the
+ * answer. A filter that matched no row came back `200 []` and was shown, and written to
+ * the change log, as a change that had been made.
+ */
+export type WriteMiss =
+  /** No row was written. */
+  | { kind: "none" }
+  /** PostgREST refused it for matching more than one row (`PGRST124`). Nothing was written. */
+  | { kind: "refused" }
+  /** These rows were written, and they are not the one row that was picked. */
+  | { kind: "others"; rows: string[] };
+
+/** How many rows a sentence names before it counts the rest. */
+const ROWS_NAMED = 5;
+
+/**
+ * The sentence for a write that did not do what was asked.
+ *
+ * `where` and each of `rows` are a row's key spelled for a person: `code = A+B`.
+ *
+ * `none` says what the database reported and no more, because that is all that is known. A
+ * row that somebody else has deleted answers this way, and so does one that a policy or a
+ * trigger declined to change, including a trigger that records the deletion itself and
+ * cancels the DELETE.
+ */
+export function describeWriteMiss(
+  action: "change" | "delete",
+  where: string,
+  miss: WriteMiss
+): string {
+  const done = action === "delete" ? "deleted" : "changed";
+  switch (miss.kind) {
+    case "none":
+      return `Nothing was ${done}: the database reported no row ${done} where ${where}. The row may have been changed or removed since it was read, or the database may not allow this.`;
+
+    case "refused":
+      return `Nothing was ${done}: the database refused, because this would have reached more than one row and it was meant for the one where ${where}.`;
+
+    case "others": {
+      const [only] = miss.rows;
+      if (miss.rows.length === 1 && only !== undefined) {
+        return `The wrong row was ${done}. This was meant for the row where ${where}, and the database ${done} the one where ${only}.`;
+      }
+      const named = miss.rows.slice(0, ROWS_NAMED).join("; ");
+      const rest = miss.rows.length - ROWS_NAMED;
+      return `The wrong rows were ${done}. This was meant for the one row where ${where}, and the database ${done} ${String(miss.rows.length)}: ${named}${rest > 0 ? `; and ${String(rest)} more` : ""}.`;
+    }
+  }
+}
+
+/**
+ * Why a row on screen cannot be edited or deleted.
+ *
+ * - `inexact`: its key is a number that `JSON.parse` may have rounded. A browser holds a
+ *   number in 53 bits, so `9007199254740993` arrives as `...992`, and a write addressed by
+ *   what arrived goes to the neighbour.
+ * - `duplicate`: another row on screen has the same key. Two long numbers that round to the
+ *   same short one look like this, and so does a table whose reported key is not unique.
+ * - `unaddressable`: its key is missing, or is a list or an object, which this application
+ *   does not know how to spell in a filter.
+ */
+export type RowLock = "inexact" | "duplicate" | "unaddressable";
+
+function lockReason(lock: RowLock, several: boolean): string {
+  switch (lock) {
+    case "inexact":
+      return `${several ? "Their" : "Its"} key is a number too long for a browser to hold exactly (more than 15 digits, or a whole number above 9007199254740991), so the key shown may be rounded and a change could reach a different row.`;
+
+    case "duplicate":
+      return `${several ? "They have" : "It has"} the same key as another row here, as far as a browser can tell, so a change could reach the wrong one.`;
+
+    case "unaddressable":
+      return `${several ? "Their" : "Its"} key is missing, or is a list or an object, and PostGUI cannot address ${several ? "them" : "it"} safely.`;
+  }
+}
+
+/** For the row somebody has just tried to edit. */
+export function describeLockedRow(lock: RowLock): string {
+  return `This row cannot be edited or deleted here. ${lockReason(lock, false)}`;
+}
+
+/** For the edit card, which counts them. */
+export function describeLockedRows(lock: RowLock, count: number): string {
+  return `${String(count)} of these rows cannot be edited or deleted. ${lockReason(lock, count !== 1)}`;
+}
