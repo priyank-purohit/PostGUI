@@ -74,7 +74,9 @@ $ pnpm build           29 functions compiled, 0 refused; 269.66 kB initial, 484.
 
 The end-to-end suite was not run: no application code changed, and the bundle sizes are the same.
 
-### Confirmed, and still open: an edit or a delete can reach the wrong row
+### Confirmed: an edit or a delete can reach the wrong row
+
+This was still open when the batch ended. Batch 23 fixed it.
 
 Tried in a browser, on a separate, temporary database. The stock of `A+B` was changed to 999:
 

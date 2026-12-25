@@ -83,7 +83,8 @@ its own quotes in `<`, `>` or a regular expression still means the text without 
 
 **Open, and more serious than the nine:** `primaryKeyAsUrlParam` in `src/components/DataTable.tsx`
 builds the address of an edit or a delete without quoting or encoding the key. A text key `A+B` is
-read as `A B`, so the change could reach another row. Found by reading; no write was tried.
+read as `A B`, so the change could reach another row. Found by reading; no write was tried. Batch 22
+proved it and batch 23 fixed it.
 
 **Also open:** very large numbers lose digits when they are read. A delimiter of `.` or `"` gives a
 broken file. A server whose `db-max-rows` is below the batch size returns short batches, and the

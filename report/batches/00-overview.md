@@ -13,9 +13,9 @@ configuration.
 
 ## Target stack, and what was delivered
 
-Every row was reached. Batches 1 to 11 were the programme; batches 12 to 22 are the follow-up
+Every row was reached. Batches 1 to 11 were the programme; batches 12 to 23 are the follow-up
 that closed most of what batch 11 left open. The versions below are the ones installed after
-batch 22.
+batch 23.
 
 | Concern | From (2019) | Planned | Delivered | Batch |
 | --- | --- | --- | --- | --- |
@@ -115,8 +115,8 @@ because nothing ran it.
 | before | 1 | 1 (broken) |
 | after batch 11, Vitest | 21 | 258 |
 | after batch 18, Vitest | 30 | 352 |
-| after batch 22, Vitest | 31 | **428** |
-| after batch 22, Playwright | 8 | **44** |
+| after batch 23, Vitest | 32 | **558** |
+| after batch 23, Playwright | 8 | **45** |
 
 Six of the unit tests are regression pins rather than coverage — they exist because a
 specific bug was found and must not come back. `App.test.tsx` reads React's captured
@@ -150,14 +150,16 @@ passing against the classes before those were converted.
 | 15, initial / total | 842.57 / 1,552.41 kB | 267.08 / 479.70 kB | MUI 9 |
 | 16, initial / total | 846.28 / 1,558.81 kB | 268.89 / 482.72 kB | the last four classes compiled |
 | 17, initial / total | 846.99 / 1,559.51 kB | 269.14 / 482.98 kB | four display fixes |
-| **18, initial / total** | **846.99 / 1,559.57 kB** | **269.14 / 483.01 kB** | the filter typing fix |
+| 18, initial / total | 846.99 / 1,559.57 kB | 269.14 / 483.01 kB | the filter typing fix |
+| 21, initial / total | 848.02 / 1,562.30 kB | 269.66 / 484.40 kB | the download and filter fixes |
+| **23, initial / total** | **849.95 / 1,568.70 kB** | **270.51 / 487.03 kB** | edits and deletes reach the right row |
 
 The figures to batch 10 are one chunk, which is also the initial load; from batch 11 the initial
 load is what `dist/index.html` actually references. Batch 13 changed no application code.
-**Initial-load gzip is 44% below batch 10 and 1.8% below the batch-2 baseline**, on an
+**Initial-load gzip is 44% below batch 10 and 1.3% below the batch-2 baseline**, on an
 application that gained a data grid, a query builder, a router, a validation layer and several
 major versions in between. A budget in `vite.config.ts` fails the build if it grows back. The
-budgets, 275 and 490 kB, have not been raised, and 6.1 and 7.3 kB of them are left.
+budgets, 275 and 490 kB, have not been raised, and 4.5 and 3.0 kB of them are left.
 
 ### Defects
 
@@ -219,9 +221,9 @@ Batches 12 to 16 closed the dependency updates (30 security advisories before, n
 MUI 9, the component the React Compiler could not compile, and the class components. The
 tree-wide Biome reformat was done just before them. What is left:
 
-- **An edit or a delete can reach the wrong row** when the table's key is text with characters such
-  as `+` or `)`, or a whole number too large for a browser. There is no error. Batch 22 has the
-  proof. Fix this one before merging.
+- **An edit can still reach the wrong row in one rare case:** a decimal key with more digits than a
+  browser keeps, next to a row whose key is the rounded number and is not on screen. Batch 23 fixed
+  the common cases and describes this one.
 - **Accessibility, in states the automated scan does not open.** The field for editing a grid
   cell has no label, which axe rates critical. The Help dialog has no name, the Downloads list
   has a button directly inside a `<ul>`, and an open menu sits outside every landmark. There has

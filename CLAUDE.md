@@ -186,7 +186,7 @@ Four things about it are worth knowing:
   is a design change to how this application decides what is on screen, not a lint fix --
   and batch 11 was already doing four other things. There were eight until batch 21, when
   `Downloads.tsx` began to compare its props with `seen` while rendering. Whoever picks up
-  the rest has 44 end-to-end tests to check against, which batch 11 did not. The rule does
+  the rest has 45 end-to-end tests to check against, which batch 11 did not. The rule does
   not recognise a reducer's `dispatch`, so five more places are outside the count:
   `eslint.config.js` names them.
 - **`as` is banned** (`consistent-type-assertions`, `assertionStyle: "never"`). `as const`
@@ -240,7 +240,7 @@ pnpm test               # vitest run
 pnpm test:watch         # vitest
 ```
 
-Vitest with jsdom, configured in the `test` block of `vite.config.ts`. **31 files, 428
+Vitest with jsdom, configured in the `test` block of `vite.config.ts`. **32 files, 558
 tests** (count with a run: `vitest list` prints each `it.each` once) -- and a separate
 Playwright suite, `pnpm test:e2e`, which is described further down. The Vitest suite needs
 no backend and the Playwright one needs nothing else: render smoke tests for `App`,
@@ -251,7 +251,7 @@ no-primary-key fallback, read-only cells), batch 3's boundary suite --
 cancellation, and since batch 21 which row requests may share an answer) and
 `src/components/DbSchema.test.tsx` -- batch 4's `src/api/hooks.test.tsx` (the four `Read<T>`
 states, deduplication, token-keyed caching, abort-on-unmount), and batch 7's
-`src/utils/queryRules.test.ts` (78: the saved-query schema against 20 kinds of malformed
+`src/utils/queryRules.test.ts` (107: the saved-query schema against 20 kinds of malformed
 input, the jQuery-QueryBuilder conversion, and the composed PostgREST filter) and
 `src/utils/library.test.ts` (the column type mapping), and batch 8's
 `src/utils/exportFormats.test.ts` (51: every quirk of the CSV, XML, JSON, FASTA and
@@ -267,11 +267,13 @@ four class components before they were converted: `DbSchema.parent.test.tsx` (21
 schema tree tells its parent, and in what order), `DataTable.edit.test.tsx` (22: staging,
 discarding and submitting, through the real grid), `DataTable.races.test.tsx` (8: a table
 switch or a render while a write is in flight), `DataTable.strict.test.tsx` (3: one
-confirmed press is one write), `RightPane.edit.test.tsx` (1),
+confirmed press is one write), `RightPane.edit.test.tsx` (2),
 `src/router.databases.test.tsx` (1: switching between two databases; `config.json` names
 only one) and `FeatureDiscoveryPrompt.test.tsx` (13), and batch 17's `Navigation.test.tsx`
 (5: the search field's colour, and what empties it), and batch 21's
-`RightPane.batch.test.tsx` (4: what the downloads pane is told about the total).
+`RightPane.batch.test.tsx` (4: what the downloads pane is told about the total), and batch
+23's `DataTable.address.test.tsx` (88: which row a write reaches, judged by what a fake
+database holds afterwards).
 
 Five of them are regression pins worth knowing about before you touch a lifecycle, the grid
 or the query builder. (For the address bar it is `src/router.test.tsx`; see "Routing".)
@@ -337,6 +339,13 @@ cache with a signal TanStack owns, so `cancelRowQueries()` can abort it.
 the kind of count and the `Range`. It was the address alone until batch 21, so a batch asked
 for while another was loading was saved with the other one's rows. A new option on
 `fetchRows` belongs in that key too.
+
+**A write is for one row, and its answer has to be read** (batch 23). `patchRow` and `deleteRow`
+send `Prefer: handling=strict, max-affected=1`, so PostgREST 12.2 and later refuse a write that
+would reach a second row (`PGRST124`). 12.0 refuses the preference itself (`PGRST122`), and the
+write is sent once more without it. A write that matched nothing is still `200 []`, not an
+error: `missOf` in `DataTable.tsx` compares the answer with the row that was picked, and only a
+change that happened goes in the change log.
 
 `DbSchema.tsx` is two components. `DbSchema` calls the three hooks and `DbSchemaView` gets
 the `Read<T>`s as props. Batch 4 split them because a class cannot call a hook, and batch 16
@@ -448,7 +457,7 @@ is worth copying, because each one replaced something that had been got wrong he
 The four are pinned by tests that ran against the classes first. See
 `report/batches/16-class-components.md`.
 
-## The data grid is `@mui/x-data-grid`, and three things about it are load-bearing
+## The data grid is `@mui/x-data-grid`, and five things about it are load-bearing
 
 Batch 6 replaced `react-table@6` with `@mui/x-data-grid` 9 (MIT tier) and converted
 `src/components/DataTable.js` to `DataTable.tsx`.
@@ -468,6 +477,12 @@ Batch 6 replaced `react-table@6` with `@mui/x-data-grid` 9 (MIT tier) and conver
   when a value does -- including when the edited column is part of the primary key. Tables
   with no primary key fall back to `#<index>` and are read-only. An id is unique within its
   table and no further, so a DELETE that answers after a table switch must not remove one.
+- **Some rows are locked** (batch 23): shown, with no editor and no checkbox. `keyLockOf` locks a
+  row whose key is a number `JSON.parse` may have rounded, or is missing, a list or an object.
+  `keyRows` also locks rows that show the same key, and gives each its own id (`["1"]~2`).
+- **The changes to one row go in order** (batch 23): other edits, then edits of the key, then the
+  delete, each sent to the key the row has by then (`sendInOrder`). A pending change is filed
+  under the key in the database, which is not the one on screen once a key cell was edited.
 
 Two things it does **not** do, both deliberate: **multi-column sorting** is gone (the MIT
 tier forces `disableMultipleColumnsSorting`, so this is not a setting), and the grid is the
@@ -496,8 +511,9 @@ gone from the project, along with `dot`, `src/vendor/`, `patches/` and
   an `in` list or an array the user does the quoting), and the whole filter is
   percent-encoded once. `=` is encoded too, so the row limit, which stays last, is the only
   `limit=` a batch download can find and raise. `exportFileName` decodes the filter for the
-  file's name. This covers filters only: the address of an edit or a delete comes from
-  `primaryKeyAsUrlParam` in `DataTable.tsx`, which does none of it.
+  file's name. The address of an edit or a delete is built the same way, by
+  `buildKeyFilterParam` (batch 23). Keep it inside `and=(...)`: written as `column=eq.value`, a
+  key column called `limit` or `offset` is not read as a filter, and the write reaches every row.
 - **The saved format was migrated, and old queries are converted on read.** What is stored
   now is react-querybuilder's `RuleGroupType` (`combinator`, `rules`, `not`);
   jQuery-QueryBuilder's (`condition`, `valid`, a duplicated `id`/`field`, a `type` and an
@@ -774,10 +790,11 @@ Batch 11 split the bundle and put a budget in the build so it cannot silently gr
 - **`ChunkPlaceholder.tsx` is the `<Suspense>` fallback.** It reserves the height its call
   site passes so the card does not collapse and jump, and it is a `role="status"`
   `aria-live` region so the swap is not silent to a screen reader.
-- **The numbers.** Initial load (what `dist/index.html` references) is **848.02 kB raw /
-  269.66 kB gzipped**; total shipped is 1,562.30 kB / 484.40 kB. MUI 9 added 7.04 and
+- **The numbers.** Initial load (what `dist/index.html` references) is **849.95 kB raw /
+  270.51 kB gzipped**; total shipped is 1,568.70 kB / 487.03 kB. MUI 9 added 7.04 and
   8.01 kB gzipped to the two, compiling the last four components (batch 16) 1.81 and 3.02,
-  and the download and filter fixes (batch 21) 0.52 and 1.39. Batch 10 shipped 1,574.76 kB /
+  the download and filter fixes (batch 21) 0.52 and 1.39, and the row address (batch 23)
+  0.85 and 2.63. Batch 10 shipped 1,574.76 kB /
   483.92 kB in a single chunk, all of it blocking first paint.
 - **The budget is a Vite plugin**, `BUNDLE_BUDGET` in `vite.config.ts`, enforced in
   `closeBundle`. It measures the *initial load* the way a browser experiences it, not the
@@ -802,7 +819,7 @@ pnpm test:e2e                     # = pnpm build && playwright test, without the
 pnpm test:e2e:ui                  # the interactive runner
 ```
 
-44 tests in `e2e/`, a suite batch 11 added and wired into CI as a second job (the four gates
+45 tests in `e2e/`, a suite batch 11 added and wired into CI as a second job (the four gates
 run without a database; this one needs one).
 
 - **`e2e-gate.sh` is the run to trust.** Every checkout writes to the same database, and
