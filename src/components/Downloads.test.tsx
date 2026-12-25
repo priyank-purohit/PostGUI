@@ -462,6 +462,80 @@ describe("one download at a time", () => {
   });
 });
 
+/**
+ * The page is drawn before the database has answered, and the answer changes `url`, which
+ * starts the batch window and the file name again. What was pressed before that was lost.
+ */
+describe("before the table has loaded", () => {
+  /** Whether it can be used. Download and Copy say so in `aria-disabled`. */
+  const usable = (control: HTMLElement): boolean =>
+    !control.hasAttribute("disabled") &&
+    control.getAttribute("aria-disabled") !== "true";
+  const button = (name: string): HTMLElement =>
+    screen.getByRole("button", { name });
+
+  it("offers nothing that the columns would undo when they arrive", () => {
+    const update = renderPane({ url: "", ready: false });
+    choose("Batch download");
+
+    expect(usable(button("Next batch"))).toBe(false);
+    expect(usable(button("Previous batch"))).toBe(false);
+    expect(usable(screen.getByRole("textbox", { name: /File name/ }))).toBe(
+      false
+    );
+    press("Download");
+    expect(indicator()).toBeNull();
+    expect(saved).toHaveLength(0);
+
+    update({ ready: true });
+    expect(usable(button("Next batch"))).toBe(true);
+    expect(usable(button("Previous batch"))).toBe(true);
+    expect(usable(screen.getByRole("textbox", { name: /File name/ }))).toBe(
+      true
+    );
+    expect(usable(button("Download"))).toBe(true);
+  });
+
+  it("does not save the rows on screen before there are any", async () => {
+    const update = renderPane({ data: [], rowsLoaded: false });
+    expect(usable(button("Download"))).toBe(false);
+    press("Download");
+    expect(indicator()).toBeNull();
+    expect(saved).toHaveLength(0);
+
+    update({ rowsLoaded: true });
+    press("Download");
+    await waitFor(() => {
+      expect(saved).toHaveLength(1);
+    });
+    expect(await readBlob(saved[0]?.blob ?? new Blob())).toContain("PENELOPE");
+  });
+
+  it("does not copy them either", async () => {
+    const update = renderPane({ data: [], rowsLoaded: false });
+    choose("JSON File");
+    expect(usable(button("Copy"))).toBe(false);
+    press("Copy");
+    expect(writeText).not.toHaveBeenCalled();
+
+    update({ rowsLoaded: true });
+    press("Copy");
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalledTimes(1);
+    });
+    expect(writeText.mock.calls[0]?.[0]).toContain("PENELOPE");
+  });
+
+  it("lets a batch go while the rows on screen are still loading", async () => {
+    holdRequests();
+    renderPane({ data: [], rowsLoaded: false });
+    choose("Batch download");
+
+    await downloadBatch(batch(1, 3, 3));
+    expect(await savedIds(saved[0])).toEqual([1, 2, 3]);
+  });
+});
+
 describe("Copy", () => {
   it("hands the clipboard the document and says so", async () => {
     renderPane();

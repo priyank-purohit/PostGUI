@@ -26,6 +26,9 @@ async function openBatches(
   search = ""
 ): Promise<void> {
   await openTable(page, table, search);
+  // The grid grows when its rows arrive and pushes this card down, so a click that is
+  // already on its way misses. Download waits for the same rows.
+  await expect(page.getByRole("button", { name: "Download" })).toBeEnabled();
   // `exact`, because the tooltip on the row limit mentions this option as well.
   await page.getByLabel("Batch download", { exact: true }).check();
   await page.getByRole("button", { name: "25K" }).click();

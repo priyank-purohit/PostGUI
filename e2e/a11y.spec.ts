@@ -31,7 +31,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
-import { enableEditing, grid, login, openTable } from "./helpers";
+import { cell, enableEditing, grid, login, openTable } from "./helpers";
 
 /**
  * Runs axe over the whole page and reports every violation by rule, impact and selector.
@@ -70,21 +70,30 @@ async function violations(page: Page): Promise<string[]> {
   );
 }
 
-test("the table route has no axe violations", async ({ page }) => {
+/**
+ * Opens `actor` and waits for its rows. Before the columns are known the grid's header is a
+ * row with nothing in it, which axe reports. It lasts as long as one request does.
+ */
+async function openActor(page: Page): Promise<void> {
   await openTable(page, "actor");
+  await expect(cell(page, "actor_id", 0)).toBeVisible();
+}
+
+test("the table route has no axe violations", async ({ page }) => {
+  await openActor(page);
   await expect(grid(page)).toBeVisible();
   expect(await violations(page)).toEqual([]);
 });
 
 test("the login dialog has no axe violations", async ({ page }) => {
-  await openTable(page, "actor");
+  await openActor(page);
   await page.getByRole("button", { name: "Login" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   expect(await violations(page)).toEqual([]);
 });
 
 test("a built query has no axe violations", async ({ page }) => {
-  await openTable(page, "actor");
+  await openActor(page);
   await page.getByRole("button", { name: "Add rule" }).click();
   await expect(page.getByRole("combobox", { name: "Column" })).toBeVisible();
   expect(await violations(page)).toEqual([]);
@@ -93,7 +102,7 @@ test("a built query has no axe violations", async ({ page }) => {
 test("the edit card, the grid's checkbox column and the New Row dialog have no axe violations", async ({
   page,
 }) => {
-  await openTable(page, "actor");
+  await openActor(page);
   await login(page);
   await enableEditing(page);
   expect(await violations(page)).toEqual([]);
@@ -104,7 +113,7 @@ test("the edit card, the grid's checkbox column and the New Row dialog have no a
 });
 
 test("the history pane has no axe violations", async ({ page }) => {
-  await openTable(page, "actor");
+  await openActor(page);
   await page.getByRole("button", { name: "History" }).click();
   await expect(page.getByText(/History/).first()).toBeVisible();
   expect(await violations(page)).toEqual([]);
@@ -113,7 +122,7 @@ test("the history pane has no axe violations", async ({ page }) => {
 test("the search field with its hint open has no axe violations", async ({
   page,
 }) => {
-  await openTable(page, "actor");
+  await openActor(page);
   await expect(grid(page)).toBeVisible();
   const search = page.getByPlaceholder("Search");
   await search.pressSequentially("actor");
@@ -133,7 +142,7 @@ test("the login form's fields have accessible names", async ({ page }) => {
   // items used to carry `id="email"` too -- so `<label for="email">` resolved to a list
   // item, and HTML drops the association entirely when the target is not labelable. Both
   // fields had no accessible name at all, and clicking either label focused the left pane.
-  await openTable(page, "actor");
+  await openActor(page);
   await page.getByRole("button", { name: "Login" }).click();
 
   await expect(page.getByLabel("Email Address")).toBeVisible();
@@ -151,7 +160,7 @@ test("the login form's fields have accessible names", async ({ page }) => {
 test("the document has one h1 and a heading outline under it", async ({
   page,
 }) => {
-  await openTable(page, "actor");
+  await openActor(page);
   // The schema tree carries one of the headings and arrives after the card's title.
   await expect(
     page.getByRole("heading", { name: "Tables and Columns" })
@@ -179,7 +188,7 @@ test("the document has one h1 and a heading outline under it", async ({
 test("the keyboard reaches the schema tree, the builder and Submit", async ({
   page,
 }) => {
-  await openTable(page, "actor");
+  await openActor(page);
   await expect(grid(page)).toBeVisible();
 
   // Walk forward from the document and record what focus lands on. 60 stops is more than
@@ -211,7 +220,7 @@ test("the keyboard reaches the schema tree, the builder and Submit", async ({
 test("the Submit button can be reached and pressed from the keyboard", async ({
   page,
 }) => {
-  await openTable(page, "actor");
+  await openActor(page);
   await expect(grid(page)).toBeVisible();
 
   const submit = page.getByRole("button", { name: "Run query" });
@@ -227,7 +236,7 @@ test("the Submit button can be reached and pressed from the keyboard", async ({
 test("a feature-discovery overlay is announced, is dismissible with Escape, and is silent when closed", async ({
   page,
 }) => {
-  await openTable(page, "actor");
+  await openActor(page);
 
   // Hovering the row-count chip opens one after a delay; that is the only one on this
   // route that a test can open deterministically.

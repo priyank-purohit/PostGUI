@@ -574,6 +574,14 @@ export function RightPane(props: RightPaneProps): React.ReactElement {
   const tableDescription =
     lib.getTableConfig(dbIndex, table, "description") ?? "";
 
+  /**
+   * Whether the table's columns are known, and with them the address of its rows.
+   *
+   * The page is drawn before the database has said so, and the answer empties the builder
+   * and starts the batch window again. What would be lost by that waits for it.
+   */
+  const ready = url !== "" && columns.length > 0;
+
   const paperStyle = {
     ...(leftPaneVisibility
       ? styleSheet.root
@@ -623,6 +631,7 @@ export function RightPane(props: RightPaneProps): React.ReactElement {
               fields={fields}
               query={query}
               onQueryChange={setQuery}
+              disabled={!ready}
             />
           </Suspense>
         </Box>
@@ -717,6 +726,8 @@ export function RightPane(props: RightPaneProps): React.ReactElement {
               data={shownRows}
               columnFields={fields}
               url={url}
+              ready={ready}
+              rowsLoaded={view.table === table}
               // The batch download counts on these. An empty answer is a count too, of 0.
               totalRows={
                 view.table !== table ? null : view.shown === 0 ? 0 : view.total
@@ -820,6 +831,11 @@ const styleSheet = {
       border: 1,
       borderColor: "primary.main",
       "&:hover": { backgroundColor: "action.hover", boxShadow: "none" },
+      // MUI fills a disabled one with grey, which would flash each time a page opens.
+      "&.Mui-disabled": {
+        backgroundColor: "transparent",
+        borderColor: "action.disabled",
+      },
     },
   },
   rowLimitTextField: {

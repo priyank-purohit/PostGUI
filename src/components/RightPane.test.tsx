@@ -185,6 +185,55 @@ describe("rendering", () => {
   });
 });
 
+/**
+ * The columns arrive after the page is drawn, and the builder starts again when they do. A
+ * rule added before that had no column to choose from, and then disappeared.
+ */
+describe("before the table's columns are known", () => {
+  const addRule = async (): Promise<HTMLElement> =>
+    screen.findByRole("button", { name: "Add rule" });
+
+  it("keeps the builder still, and lets go of it when they arrive", async () => {
+    const { rerender } = renderPane(
+      <RightPane {...props} columns={[]} visibleColumns={[]} />
+    );
+    expect((await addRule()).hasAttribute("disabled")).toBe(true);
+
+    rerender(
+      <StrictMode>
+        <QueryClientProvider client={queryClient}>
+          <RightPane {...props} />
+        </QueryClientProvider>
+      </StrictMode>
+    );
+    expect((await addRule()).hasAttribute("disabled")).toBe(false);
+  });
+
+  it("does not offer to save rows that have not arrived, or that never did", async () => {
+    let answer: (response: Response) => void = () => undefined;
+    const inner = globalThis.fetch;
+    globalThis.fetch = (input, init) =>
+      /\/actor/.test(typeof input === "string" ? input : "")
+        ? new Promise<Response>((resolve) => {
+            answer = resolve;
+          })
+        : inner(input, init);
+    renderPane(<RightPane {...props} />);
+    const download = await screen.findByRole("button", { name: "Download" });
+    const waits = (): string | null => download.getAttribute("aria-disabled");
+    expect(waits()).toBe("true");
+
+    answer(new Response("{}", { status: 500 }));
+    await screen.findByText("Query error");
+    expect(waits()).toBe("true");
+  });
+
+  it("keeps it still while there is no list of tables at all", async () => {
+    renderPane(<RightPane {...props} dbSchemaDefinitions={null} />);
+    expect((await addRule()).hasAttribute("disabled")).toBe(true);
+  });
+});
+
 describe("the row count", () => {
   /** Answers every row read with these rows and this `Content-Range`. */
   function answerWith(rows: Array<object>, contentRange: string): void {

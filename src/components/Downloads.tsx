@@ -137,6 +137,16 @@ export interface DownloadsProps {
    * Taken for one when nobody says, because an estimate is trusted with less.
    */
   totalIsEstimate?: boolean;
+  /**
+   * Whether the table's columns are known. Until they are, `url` is about to change, and the
+   * batch window and the file name start again when it does; see `seen` below.
+   */
+  ready?: boolean;
+  /**
+   * Whether `data` is the answer to the query. It is not while the answer is on its way, or
+   * when there was none. A batch does not need it.
+   */
+  rowsLoaded?: boolean;
   isLoggedIn?: boolean;
   token?: Nullable<string>;
 }
@@ -193,12 +203,27 @@ async function whileBusy(
   }
 }
 
+/**
+ * What `Download` and `Copy` carry while they cannot be used.
+ *
+ * It is not `disabled`, because a browser takes the focus away from a button that is, and
+ * somebody using the keyboard would lose their place with every download.
+ */
+function looksDisabled(waits: boolean): {
+  "aria-disabled": boolean;
+  className: string;
+} {
+  return { "aria-disabled": waits, className: waits ? "Mui-disabled" : "" };
+}
+
 export default function Downloads(props: DownloadsProps): React.JSX.Element {
   const {
     columns,
     data,
     dbIndex,
     isLoggedIn,
+    ready = true,
+    rowsLoaded = true,
     table,
     token,
     totalIsEstimate = true,
@@ -460,17 +485,12 @@ export default function Downloads(props: DownloadsProps): React.JSX.Element {
   ]);
 
   /**
-   * One export at a time: `Download` and `Copy` look disabled while one runs, and ignore
-   * being pressed. It keeps the options it was started with, so the rest of the form stays
-   * live.
-   *
-   * They are not `disabled`, because a browser takes the focus away from a button that is,
-   * and somebody using the keyboard would lose their place with every download.
+   * One export at a time, and none before there is something to export: `Download` and `Copy`
+   * look disabled until then, and ignore being pressed. An export keeps the options it was
+   * started with, so the rest of the form stays live.
    */
-  const unavailableWhileBusy = {
-    "aria-disabled": busy,
-    className: busy ? "Mui-disabled" : "",
-  };
+  const copyWaits = busy || !ready || !rowsLoaded;
+  const downloadWaits = busy || !ready || !(rowsLoaded || batchDownload);
 
   /**
    * Being busy does not stop a double click: rows that are already on screen are saved
@@ -479,7 +499,7 @@ export default function Downloads(props: DownloadsProps): React.JSX.Element {
    */
   const handleDownloadClick = useCallback(
     (event: React.MouseEvent): void => {
-      if (busy || event.detail > 1) {
+      if (downloadWaits || event.detail > 1) {
         return;
       }
       void whileBusy(
@@ -498,7 +518,7 @@ export default function Downloads(props: DownloadsProps): React.JSX.Element {
         }
       );
     },
-    [busy, documentFor, fail, rowsToSave]
+    [documentFor, downloadWaits, fail, rowsToSave]
   );
 
   /**
@@ -511,7 +531,7 @@ export default function Downloads(props: DownloadsProps): React.JSX.Element {
    * indicator spinning forever because `copyLoading` was only cleared on success.
    */
   const handleCopyClick = useCallback((): void => {
-    if (busy) {
+    if (copyWaits) {
       return;
     }
     void whileBusy(
@@ -525,7 +545,7 @@ export default function Downloads(props: DownloadsProps): React.JSX.Element {
       },
       fail
     );
-  }, [busy, data, documentFor, fail]);
+  }, [copyWaits, data, documentFor, fail]);
 
   const handleResetClick = useCallback((): void => {
     setFormat("delimited");
@@ -774,6 +794,7 @@ export default function Downloads(props: DownloadsProps): React.JSX.Element {
             <div style={styleSheet.inlineTextField3}>
               <IconButton
                 onClick={handlePreviousBatch}
+                disabled={!ready}
                 color="primary"
                 style={styleSheet.button}
                 aria-label="Previous batch"
@@ -783,6 +804,7 @@ export default function Downloads(props: DownloadsProps): React.JSX.Element {
               </IconButton>
               <IconButton
                 onClick={handleNextBatch}
+                disabled={!ready}
                 color="primary"
                 style={styleSheet.button}
                 aria-label="Next batch"
@@ -813,7 +835,7 @@ export default function Downloads(props: DownloadsProps): React.JSX.Element {
           <TextField
             variant="standard"
             required
-            disabled={format === "delimitedColumn"}
+            disabled={format === "delimitedColumn" || !ready}
             id="fileNameInput"
             type="text"
             label="File name"
@@ -837,7 +859,7 @@ export default function Downloads(props: DownloadsProps): React.JSX.Element {
           style={styleSheet.button}
           onClick={handleDownloadClick}
           disabled={format === "delimitedColumn"}
-          {...unavailableWhileBusy}
+          {...looksDisabled(downloadWaits)}
         >
           Download
         </Button>
@@ -848,7 +870,7 @@ export default function Downloads(props: DownloadsProps): React.JSX.Element {
             format !== "json" &&
             format !== "xml"
           }
-          {...unavailableWhileBusy}
+          {...looksDisabled(copyWaits)}
           style={styleSheet.button}
           onClick={handleCopyClick}
         >

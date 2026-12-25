@@ -153,7 +153,7 @@ Four things about it are worth knowing:
   is a design change to how this application decides what is on screen, not a lint fix --
   and batch 11 was already doing four other things. There were eight until batch 21, when
   `Downloads.tsx` began to compare its props with `seen` while rendering. Whoever picks up
-  the rest has 45 end-to-end tests to check against, which batch 11 did not. The rule does
+  the rest has 47 end-to-end tests to check against, which batch 11 did not. The rule does
   not recognise a reducer's `dispatch`, so five more places are outside the count:
   `eslint.config.js` names them.
 - **`as` is banned** (`consistent-type-assertions`, `assertionStyle: "never"`). `as const`
@@ -207,7 +207,7 @@ pnpm test               # vitest run
 pnpm test:watch         # vitest
 ```
 
-Vitest with jsdom, configured in the `test` block of `vite.config.ts`. **32 files, 558
+Vitest with jsdom, configured in the `test` block of `vite.config.ts`. **32 files, 565
 tests** (count with a run: `vitest list` prints each `it.each` once) -- and a separate
 Playwright suite, `pnpm test:e2e`, which is described further down. The Vitest suite needs
 no backend and the Playwright one needs nothing else: render smoke tests for `App`,
@@ -228,7 +228,7 @@ batch 9's `src/router.test.tsx` (10, which render the whole application and then
 (22) and `src/components/HistoryPane.test.tsx` (11), and batch 11's
 `src/utils/debounce.test.ts` (4) and `src/data/models/configModel.test.ts` (5, the
 runtime-configuration precedence -- see "Deployment"), and batch 12's
-`src/components/Downloads.test.tsx` (33: every way a download or a copy can end, the batch
+`src/components/Downloads.test.tsx` (37: every way a download or a copy can end, the batch
 window, FASTA and the column picker), and batch 16's seven files, written around the last
 four class components before they were converted: `DbSchema.parent.test.tsx` (21: what the
 schema tree tells its parent, and in what order), `DataTable.edit.test.tsx` (22: staging,
@@ -548,8 +548,10 @@ Batch 8 rewrote the downloads pane. `json2csv`, `js2xmlparser`, `downloadjs` and
   grid is usually an estimate, and a `Range` cut short to fit one left rows out without a
   word. So `queryRowBatch` lets the server stop at the last row, takes a 416 as an answer (no
   rows, and the real total), and the file is named after the rows that came back.
-- **`Download` and `Copy` are `aria-disabled` while an export runs, never `disabled`**: a
-  browser takes the focus away from a button that is. The handlers ignore the press.
+- **`Download` and `Copy` are `aria-disabled` while they cannot be used, never `disabled`**: a
+  browser takes the focus away from a button that is. The handlers ignore the press. That is
+  while an export runs, and until the rows they would save have arrived (`rowsLoaded`). A
+  batch has its own request, so it waits only for the columns.
 - **`blobFromChunks` keeps the thrown error on the side and rethrows it.** A generator
   that throws mid-stream errors the stream, and a `Response` whose body errored rejects
   `.blob()` with a bare `TypeError: Failed to fetch`. Without the `failure` variable the
@@ -623,6 +625,11 @@ be linked to.
   beside it, so there is one render carrying the new columns and the old table; comparing
   with `state.table` read that as "somebody selected no table" and the application
   oscillated between `/` and `/db/0` forever.
+- **The page is drawn before the schema has arrived, and its arrival undoes things.** It
+  empties the builder and starts the batch window and the file name again. So whatever it
+  would undo is disabled until then: `ready` in `RightPane.tsx`. A new control in the builder
+  or the downloads pane whose state follows `url` or `columns` needs it too.
+  `e2e/slow-schema.spec.ts` holds the answer back to check.
 - **`DbSchemaView` tells its parent one commit after the change, on purpose.** `Screen` clears
   its copy of the schema in an effect when the database changes. Coming back to a database
   whose schema is cached, the news is ready in that same commit, and told then it would be
@@ -756,8 +763,8 @@ Batch 11 split the bundle and put a budget in the build so it cannot silently gr
 - **`ChunkPlaceholder.tsx` is the `<Suspense>` fallback.** It reserves the height its call
   site passes so the card does not collapse and jump, and it is a `role="status"`
   `aria-live` region so the swap is not silent to a screen reader.
-- **The numbers.** Initial load (what `dist/index.html` references) is **849.95 kB raw /
-  270.51 kB gzipped**; total shipped is 1,568.70 kB / 487.03 kB. MUI 9 added 7.04 and
+- **The numbers.** Initial load (what `dist/index.html` references) is **850.18 kB raw /
+  270.61 kB gzipped**; total shipped is 1,569.23 kB / 487.30 kB. MUI 9 added 7.04 and
   8.01 kB gzipped to the two, compiling the last four components (batch 16) 1.81 and 3.02,
   the download and filter fixes (batch 21) 0.52 and 1.39, and the row address (batch 23)
   0.85 and 2.63. Batch 10 shipped 1,574.76 kB /
@@ -785,7 +792,7 @@ pnpm test:e2e                     # = pnpm build && playwright test, without the
 pnpm test:e2e:ui                  # the interactive runner
 ```
 
-45 tests in `e2e/`, a suite batch 11 added and wired into CI as a second job (the four gates
+47 tests in `e2e/`, a suite batch 11 added and wired into CI as a second job (the four gates
 run without a database; this one needs one).
 
 - **`e2e-gate.sh` is the run to trust.** Every checkout writes to the same database, and
@@ -829,10 +836,11 @@ run without a database; this one needs one).
 `.github/workflows/ci.yml` runs typecheck, lint, test and build on Node 24 and 26, and the
 end-to-end suite on Node 24.
 
-**It first ran on GitHub for pull request 65, in December 2026.** The four gates passed on both
-Node versions. The end-to-end job failed: the OpenAPI document takes 0.4 to 0.6 seconds there
-against 0.2 on the development machine, and some tests press controls before it has arrived.
-When you change the workflow, run `actionlint` on it.
+**It first ran on GitHub for pull request 65, in December 2026.** The four gates passed and the
+end-to-end job failed. The OpenAPI document takes 0.4 to 0.6 seconds there against 0.2 on the
+development machine, and the tests pressed controls before it had arrived. That was a fault in
+the application; see `ready` under "Routing". When you change the workflow, run `actionlint`
+on it.
 
 ## Accessibility
 

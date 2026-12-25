@@ -126,12 +126,15 @@ export interface QueryBuilderPaneProps {
   fields: QueryField[];
   query: Query;
   onQueryChange: (query: Query) => void;
+  /** Until the table's columns are known. A rule needs one, and is lost when they arrive. */
+  disabled: boolean;
 }
 
 export default function QueryBuilderPane({
   fields,
   query,
   onQueryChange,
+  disabled,
 }: QueryBuilderPaneProps): React.ReactElement {
   /**
    * The query with an id on every rule and group.
@@ -161,6 +164,7 @@ export default function QueryBuilderPane({
         fields={fields}
         query={identified}
         onQueryChange={onQueryChange}
+        disabled={disabled}
         // jQuery-QueryBuilder's `plugins: ["not-group"]`, which is what put the NOT
         // toggle on every group header. `buildFilterParam` still reads `not`.
         showNotToggle
